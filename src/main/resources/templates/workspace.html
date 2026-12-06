@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">BlueMoon</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+    <aside class="sidebar">
+        <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+        <nav class="sidebar-nav" aria-label="Điều hướng chính">
+            <a th:href="@{/}" th:aria-current="${section == 'tong-quan' ? 'page' : null}">Tổng quan</a>
+            <a th:href="@{/cu-tru}" th:aria-current="${section == 'cu-tru' ? 'page' : null}">Cư trú</a>
+            <a th:href="@{/khoan-thu}" th:aria-current="${section == 'khoan-thu' ? 'page' : null}">Khoản thu</a>
+            <a th:href="@{/thong-ke}" th:aria-current="${section == 'thong-ke' ? 'page' : null}">Thống kê</a>
+            <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}"
+               th:aria-current="${section == 'tai-khoan' ? 'page' : null}">Cấp tài khoản</a>
+        </nav>
+    </aside>
+    <div class="workspace-body">
+        <header class="topbar">
+            <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
+            <form th:action="@{/dang-xuat}" method="post">
+                <button type="submit" class="button outline">Đăng xuất</button>
+            </form>
+        </header>
+        <main class="workspace-content">
+            <h1 th:text="${pageTitle}">Tổng quan</h1>
+
+            <section class="overview-grid" th:if="${section == 'tong-quan'}" aria-label="Các phân hệ">
+                <a class="module-card" th:href="@{/cu-tru}"><strong>Cư trú</strong><span>Căn hộ, hộ khẩu và nhân khẩu</span></a>
+                <a class="module-card" th:href="@{/khoan-thu}"><strong>Khoản thu</strong><span>Phí định kỳ và đóng góp</span></a>
+                <a class="module-card" th:href="@{/thong-ke}"><strong>Thống kê</strong><span>Tiền thực nhận và công nợ</span></a>
+            </section>
+
+            <div class="panel" th:if="${section == 'cu-tru' or section == 'khoan-thu' or section == 'thong-ke'}">
+                <p>Phân hệ sẽ có dữ liệu và thao tác ở buổi triển khai tiếp theo.</p>
+            </div>
+
+            <section th:if="${section == 'tai-khoan'}" aria-labelledby="pending-title">
+                <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+                <p class="notice success" role="status" th:if="${param.daTuChoi != null}">Đã từ chối yêu cầu.</p>
+                <div class="notice success" th:if="${activationCode != null}" role="status">
+                    <p>Đã cấp tài khoản. Gửi mã dùng một lần cho người đăng ký qua kênh nội bộ. Mã có hiệu lực 24 giờ.</p>
+                    <code class="activation-code" th:text="${activationCode}"></code>
+                </div>
+                <div class="panel">
+                    <h2 id="pending-title">Yêu cầu chờ duyệt</h2>
+                    <p th:if="${#lists.isEmpty(requests)}">Hiện chưa có yêu cầu chờ duyệt.</p>
+                    <ul class="request-list" th:unless="${#lists.isEmpty(requests)}">
+                        <li th:each="request : ${requests}">
+                            <div class="request-details">
+                                <strong th:text="${request.displayName}"></strong>
+                                <span th:text="${request.username}"></span>
+                                <span th:if="${request.email != null}" th:text="${request.email}"></span>
+                                <span th:if="${request.phone != null}" th:text="${request.phone}"></span>
+                            </div>
+                            <div class="request-actions">
+                                <form th:action="@{/tai-khoan/{id}/duyet(id=${request.id})}" method="post">
+                                    <button class="button primary" type="submit">Duyệt</button>
+                                </form>
+                                <form class="rejection" th:action="@{/tai-khoan/{id}/tu-choi(id=${request.id})}" method="post">
+                                    <label th:for="|reason-${request.id}|" class="sr-only">Lý do từ chối</label>
+                                    <input th:id="|reason-${request.id}|" name="reason" maxlength="255" placeholder="Lý do từ chối" required>
+                                    <button class="button outline" type="submit">Từ chối</button>
+                                </form>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

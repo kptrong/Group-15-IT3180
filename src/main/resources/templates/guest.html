@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, content)">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${title} · BlueMoon|">BlueMoon</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="guest">
+    <main class="guest-shell">
+        <aside class="guest-brand">
+            <div class="brand"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</div>
+            <p>Quản lý chung cư</p>
+        </aside>
+        <div class="guest-content" th:insert="${content}"></div>
+    </main>
+</body>
+</html>

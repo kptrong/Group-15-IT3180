@@ -1,0 +1,239 @@
+package vn.edu.hust.it3180.bluemoon.account;
+
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import javax.sql.DataSource;
+
+final class JdbcAccounts {
+    private final DataSource dataSource;
+
+    JdbcAccounts(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    Optional<StoredAccount> find(String username) throws SQLException {
+        String sql = """
+                SELECT id, ten_dang_nhap, ho_ten, quyen, trang_thai, mat_khau_bam
+                FROM tai_khoan WHERE ten_dang_nhap = ?
+                """;
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, username);
+            try (var result = statement.executeQuery()) {
+                if (!result.next()) {
+                    return Optional.empty();
+                }
+                var identity = new AccountIdentity(result.getLong("id"), result.getString("ten_dang_nhap"),
+                        result.getString("ho_ten"), AccountIdentity.Role.valueOf(result.getString("quyen")));
+                return Optional.of(new StoredAccount(identity, Status.valueOf(result.getString("trang_thai")),
+                        result.getString("mat_khau_bam")));
+            }
+        }
+    }
+
+    boolean createFirstAdmin(String username, String displayName, String passwordHash) throws SQLException {
+        String sql = """
+                INSERT INTO tai_khoan (ten_dang_nhap, ho_ten, mat_khau_bam, quyen, trang_thai,
+                                       tao_luc, doi_mat_khau_luc)
+                SELECT ?, ?, ?, 'CAP_TAI_KHOAN', 'HOAT_DONG', UTC_TIMESTAMP(3), UTC_TIMESTAMP(3)
+                WHERE NOT EXISTS (SELECT 1 FROM tai_khoan)
+                """;
+        try (var connection = dataSource.getConnection()) {
+            lockBootstrap(connection);
+            try (var statement = connection.prepareStatement(sql)) {
+                statement.setString(1, username);
+                statement.setString(2, displayName);
+                statement.setString(3, passwordHash);
+                return statement.executeUpdate() == 1;
+            } finally {
+                try (var statement = connection.createStatement()) {
+                    statement.execute("SELECT RELEASE_LOCK(CONCAT('bluemoon:admin:', SHA1(DATABASE())))");
+                }
+            }
+        }
+    }
+
+    private static void lockBootstrap(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement();
+             var result = statement.executeQuery("SELECT GET_LOCK(CONCAT('bluemoon:admin:', SHA1(DATABASE())), 10)")) {
+            if (!result.next() || result.getInt(1) != 1) {
+                throw new SQLException("Could not acquire BlueMoon first-account lock");
+            }
+        }
+    }
+
+    boolean requestAccount(String username, String displayName, String email, String phone) throws SQLException {
+        String insert = """
+                INSERT INTO yeu_cau_dang_ky (ten_dang_nhap, ho_ten, email, dien_thoai, trang_thai, gui_luc)
+                VALUES (?, ?, ?, ?, 'CHO_DUYET', UTC_TIMESTAMP(3))
+                """;
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                try (var statement = connection.prepareStatement(insert)) {
+                    statement.setString(1, username);
+                    statement.setString(2, displayName);
+                    statement.setString(3, email);
+                    statement.setString(4, phone);
+                    statement.executeUpdate();
+                }
+
+                // Read after reserving the pending name, including when another transaction just approved it.
+                if (accountExists(connection, username)) {
+                    connection.rollback();
+                    return false;
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException failure) {
+                connection.rollback();
+                if (failure.getErrorCode() == 1062) {
+                    return false;
+                }
+                throw failure;
+            }
+        }
+    }
+
+    List<AccountService.PendingRequest> pendingRequests(long reviewerId) throws SQLException {
+        String sql = """
+                SELECT id, ten_dang_nhap, ho_ten, email, dien_thoai
+                FROM yeu_cau_dang_ky WHERE trang_thai = 'CHO_DUYET' ORDER BY gui_luc, id
+                """;
+        try (var connection = dataSource.getConnection()) {
+            requireIssuer(connection, reviewerId);
+            try (var statement = connection.prepareStatement(sql);
+                 var result = statement.executeQuery()) {
+                List<AccountService.PendingRequest> requests = new ArrayList<>();
+                while (result.next()) {
+                    requests.add(readRequest(result));
+                }
+                return requests;
+            }
+        }
+    }
+
+    void approve(long reviewerId, long requestId, String activationHash) throws SQLException {
+        review(reviewerId, requestId, "DA_DUYET", null, activationHash);
+    }
+
+    void reject(long reviewerId, long requestId, String reason) throws SQLException {
+        review(reviewerId, requestId, "TU_CHOI", reason, null);
+    }
+
+    boolean activate(long accountId, String previousHash, String passwordHash) throws SQLException {
+        String sql = """
+                UPDATE tai_khoan
+                SET mat_khau_bam = ?, trang_thai = 'HOAT_DONG', doi_mat_khau_luc = UTC_TIMESTAMP(3)
+                WHERE id = ? AND trang_thai = 'CHO_KICH_HOAT'
+                    AND CAST(mat_khau_bam AS BINARY) = CAST(? AS BINARY)
+                    AND tao_luc >= UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
+                """;
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, passwordHash);
+            statement.setLong(2, accountId);
+            statement.setString(3, previousHash);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    private void review(long reviewerId, long requestId, String state, String reason, String activationHash)
+            throws SQLException {
+        String select = """
+                SELECT id, ten_dang_nhap, ho_ten, email, dien_thoai
+                FROM yeu_cau_dang_ky WHERE id = ? AND trang_thai = 'CHO_DUYET' FOR UPDATE
+                """;
+        String update = """
+                UPDATE yeu_cau_dang_ky
+                SET trang_thai = ?, duyet_boi_id = ?, duyet_luc = UTC_TIMESTAMP(3), ly_do = ? WHERE id = ?
+                """;
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                requireIssuer(connection, reviewerId);
+                AccountService.PendingRequest request;
+                try (var statement = connection.prepareStatement(select)) {
+                    statement.setLong(1, requestId);
+                    try (var result = statement.executeQuery()) {
+                        if (!result.next()) {
+                            throw new IllegalStateException("Yêu cầu đã được xử lý hoặc không tồn tại.");
+                        }
+                        request = readRequest(result);
+                    }
+                }
+                if (activationHash != null) {
+                    createIssuedAccount(connection, request, activationHash);
+                }
+                try (var statement = connection.prepareStatement(update)) {
+                    statement.setString(1, state);
+                    statement.setLong(2, reviewerId);
+                    statement.setString(3, reason);
+                    statement.setLong(4, requestId);
+                    statement.executeUpdate();
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException failure) {
+                connection.rollback();
+                throw failure;
+            }
+        }
+    }
+
+    private static void createIssuedAccount(Connection connection, AccountService.PendingRequest request,
+                                            String activationHash) throws SQLException {
+        String sql = """
+                INSERT INTO tai_khoan (yeu_cau_id, ten_dang_nhap, ho_ten, email, dien_thoai, mat_khau_bam,
+                                       quyen, trang_thai, tao_luc)
+                VALUES (?, ?, ?, ?, ?, ?, 'NGHIEP_VU', 'CHO_KICH_HOAT', UTC_TIMESTAMP(3))
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, request.id());
+            statement.setString(2, request.username());
+            statement.setString(3, request.displayName());
+            statement.setString(4, request.email());
+            statement.setString(5, request.phone());
+            statement.setString(6, activationHash);
+            statement.executeUpdate();
+        }
+    }
+
+    private static boolean accountExists(Connection connection, String username) throws SQLException {
+        String sql = "SELECT id FROM tai_khoan WHERE ten_dang_nhap = ? FOR SHARE";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, username);
+            try (var result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
+    private static void requireIssuer(Connection connection, long reviewerId) throws SQLException {
+        String sql = """
+                SELECT id FROM tai_khoan WHERE id = ? AND quyen = 'CAP_TAI_KHOAN'
+                    AND trang_thai = 'HOAT_DONG' FOR SHARE
+                """;
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, reviewerId);
+            try (var result = statement.executeQuery()) {
+                if (!result.next()) {
+                    throw new SecurityException("Tài khoản không có quyền cấp tài khoản.");
+                }
+            }
+        }
+    }
+
+    private static AccountService.PendingRequest readRequest(ResultSet result) throws SQLException {
+        return new AccountService.PendingRequest(result.getLong("id"), result.getString("ten_dang_nhap"),
+                result.getString("ho_ten"), result.getString("email"), result.getString("dien_thoai"));
+    }
+
+    enum Status { CHO_KICH_HOAT, HOAT_DONG, KHOA }
+
+    record StoredAccount(AccountIdentity identity, Status status, String passwordHash) {
+    }
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{guest :: layout('Đăng nhập', ~{::section})}">
+<body>
+<section>
+    <h1>Đăng nhập</h1>
+    <p class="intro">Dùng tài khoản do Ban quản trị cấp.</p>
+    <p class="notice error" role="alert" th:if="${param.loi != null}">Không thể đăng nhập. Kiểm tra thông tin hoặc liên hệ Ban quản trị.</p>
+    <p class="notice success" role="status" th:if="${param.daThoat != null}">Bạn đã đăng xuất.</p>
+    <p class="notice success" role="status" th:if="${param.daKichHoat != null}">Tài khoản đã kích hoạt. Bạn có thể đăng nhập.</p>
+    <form class="fields" th:action="@{/dang-nhap}" method="post">
+        <label for="username">Tên đăng nhập</label>
+        <input id="username" name="username" autocomplete="username" maxlength="64" required autofocus>
+        <label for="password">Mật khẩu</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button class="button primary" type="submit">Đăng nhập</button>
+    </form>
+    <nav class="guest-links" aria-label="Tùy chọn tài khoản">
+        <a th:href="@{/dang-ky}">Yêu cầu cấp tài khoản</a>
+        <a th:href="@{/kich-hoat}">Kích hoạt tài khoản</a>
+    </nav>
+</section>
+</body>
+</html>

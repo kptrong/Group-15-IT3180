@@ -1,0 +1,147 @@
+package vn.edu.hust.it3180.bluemoon.account;
+
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.sql.SQLException;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import javax.sql.DataSource;
+
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+public final class AccountService {
+    private static final Pattern USERNAME = Pattern.compile("[a-z0-9][a-z0-9._-]{2,63}");
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final JdbcAccounts accounts;
+    private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(12);
+    private final String unusedHash = passwords.encode(UUID.randomUUID().toString());
+
+    public AccountService(DataSource dataSource) {
+        this.accounts = new JdbcAccounts(dataSource);
+    }
+
+    public Optional<AccountIdentity> authenticate(String username, String password) throws SQLException {
+        String normalized = normalize(username);
+        if (!USERNAME.matcher(normalized).matches() || !isValidPasswordInput(password)) {
+            return Optional.empty();
+        }
+
+        Optional<JdbcAccounts.StoredAccount> stored = accounts.find(normalized);
+        String hash = stored.map(JdbcAccounts.StoredAccount::passwordHash).orElse(unusedHash);
+        if (!passwords.matches(password, hash)) {
+            return Optional.empty();
+        }
+
+        return stored.filter(account -> account.status() == JdbcAccounts.Status.HOAT_DONG)
+                .map(JdbcAccounts.StoredAccount::identity);
+    }
+
+    public boolean bootstrapFromEnvironment() throws SQLException {
+        String username = System.getenv("BLUEMOON_ADMIN_USER");
+        String password = System.getenv("BLUEMOON_ADMIN_PASSWORD");
+        if (username == null && password == null) {
+            return false;
+        }
+        if (username == null || password == null) {
+            throw new IllegalStateException("Provide both BLUEMOON_ADMIN_USER and BLUEMOON_ADMIN_PASSWORD");
+        }
+
+        String displayName = System.getenv().getOrDefault("BLUEMOON_ADMIN_NAME", "Quản trị BlueMoon").strip();
+        if (displayName.isEmpty() || displayName.length() > 120) {
+            throw new IllegalArgumentException("BLUEMOON_ADMIN_NAME phải có từ 1 đến 120 ký tự.");
+        }
+
+        return accounts.createFirstAdmin(requireUsername(username), displayName, hashNewPassword(password));
+    }
+
+    public boolean requestAccount(String username, String displayName, String email, String phone) throws SQLException {
+        String name = clean(displayName, 120);
+        String contactEmail = clean(email, 254);
+        String contactPhone = clean(phone, 20);
+        if (name == null || (contactEmail == null && contactPhone == null)) {
+            throw new IllegalArgumentException("Nhập họ tên và ít nhất một thông tin liên hệ.");
+        }
+        return accounts.requestAccount(requireUsername(username), name, contactEmail, contactPhone);
+    }
+
+    public List<PendingRequest> pendingRequests(AccountIdentity reviewer) throws SQLException {
+        return accounts.pendingRequests(reviewer.id());
+    }
+
+    public String approve(AccountIdentity reviewer, long requestId) throws SQLException {
+        byte[] randomBytes = new byte[24];
+        RANDOM.nextBytes(randomBytes);
+        String code = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+        accounts.approve(reviewer.id(), requestId, passwords.encode(code));
+        return code;
+    }
+
+    public void reject(AccountIdentity reviewer, long requestId, String reason) throws SQLException {
+        String rejection = clean(reason, 255);
+        if (rejection == null) {
+            throw new IllegalArgumentException("Nhập lý do từ chối.");
+        }
+        accounts.reject(reviewer.id(), requestId, rejection);
+    }
+
+    public boolean activate(String username, String code, String newPassword) throws SQLException {
+        String normalized = requireUsername(username);
+        if (!isValidPasswordInput(code)) {
+            return false;
+        }
+        var account = accounts.find(normalized);
+        String expected = account.map(JdbcAccounts.StoredAccount::passwordHash).orElse(unusedHash);
+        if (!passwords.matches(code, expected) || account.isEmpty()
+                || account.get().status() != JdbcAccounts.Status.CHO_KICH_HOAT) {
+            return false;
+        }
+        if (code.equals(newPassword)) {
+            throw new IllegalArgumentException("Chọn mật khẩu khác mã kích hoạt.");
+        }
+
+        return accounts.activate(account.get().identity().id(), expected, hashNewPassword(newPassword));
+    }
+
+    public record PendingRequest(long id, String username, String displayName, String email, String phone) {
+    }
+
+    private String hashNewPassword(String password) {
+        if (!isValidPasswordInput(password) || password.codePointCount(0, password.length()) < 12) {
+            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 12 ký tự và tối đa 72 byte UTF-8.");
+        }
+        return passwords.encode(password);
+    }
+
+    private static boolean isValidPasswordInput(String password) {
+        return password != null && !password.isBlank() && password.length() <= 72
+                && password.getBytes(StandardCharsets.UTF_8).length <= 72;
+    }
+
+    private static String requireUsername(String username) {
+        String normalized = normalize(username);
+        if (!USERNAME.matcher(normalized).matches()) {
+            throw new IllegalArgumentException("Tên đăng nhập phải có 3–64 ký tự, dùng chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch nối và bắt đầu bằng chữ hoặc số.");
+        }
+        return normalized;
+    }
+
+    private static String normalize(String username) {
+        return username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static String clean(String input, int maxLength) {
+        if (input == null || input.isBlank()) {
+            return null;
+        }
+        String cleaned = input.strip();
+        if (cleaned.length() > maxLength) {
+            throw new IllegalArgumentException("Thông tin nhập vượt quá độ dài cho phép.");
+        }
+        return cleaned;
+    }
+}

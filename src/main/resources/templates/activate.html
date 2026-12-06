@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{guest :: layout('Kích hoạt tài khoản', ~{::section})}">
+<body>
+<section>
+    <h1>Kích hoạt tài khoản</h1>
+    <p class="intro">Dùng mã nhận từ người duyệt để đặt mật khẩu.</p>
+    <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+    <form class="fields" th:action="@{/kich-hoat}" method="post">
+        <label for="username">Tên đăng nhập</label>
+        <input id="username" name="username" autocomplete="username" maxlength="64" required>
+        <label for="code">Mã kích hoạt</label>
+        <input id="code" name="code" autocomplete="one-time-code" maxlength="72" required>
+        <label for="password">Mật khẩu mới</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-hint">
+        <p id="password-hint" class="form-hint">Ít nhất 12 ký tự, tối đa 72 byte UTF-8.</p>
+        <label for="confirmation">Nhập lại mật khẩu</label>
+        <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required>
+        <button class="button primary" type="submit">Kích hoạt tài khoản</button>
+    </form>
+    <a class="back-link" th:href="@{/dang-nhap}">Quay lại đăng nhập</a>
+</section>
+</body>
+</html>
