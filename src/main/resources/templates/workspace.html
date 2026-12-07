@@ -34,7 +34,32 @@
                 <a class="module-card" th:href="@{/thong-ke}"><strong>Thống kê</strong><span>Tiền thực nhận và công nợ</span></a>
             </section>
 
-            <div class="panel" th:if="${section == 'cu-tru' or section == 'khoan-thu' or section == 'thong-ke'}">
+            <section class="panel" th:if="${section == 'khoan-thu'}">
+                <h2>Sinh phiếu tháng</h2>
+                <form th:action="@{/khoan-thu/sinh-phieu}" method="post">
+                    <label>Kỳ thu <input name="month" type="month" th:value="${month}" required></label>
+                    <label>Mã loại phí <input name="feeCode" maxlength="32" th:value="${feeCode}" placeholder="Để trống để sinh tất cả"></label>
+                    <button class="button primary" type="submit">Sinh phiếu</button>
+                </form>
+                <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+                <div th:if="${result != null}">
+                    <h3 th:text="|Kết quả kỳ ${month} · Lần sinh #${result.run}|"></h3>
+                    <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.count('THIEU_DU_LIEU')} · Miễn ${result.count('MIEN')}|"></p>
+                    <ul class="request-list">
+                        <li th:each="item : ${result.items}">
+                            <div class="request-details">
+                                <strong th:text="|${item.household} · ${item.fee}|"></strong>
+                                <span th:if="${item.id != null}" th:text="|Phiếu #${item.id} · ${item.status == 'TAO_MOI' ? 'Tạo mới' : 'Đã có'}|"></span>
+                                <details th:if="${item.id != null}"><summary>Căn cứ tính và số tiền gốc (đồng)</summary>
+                                    <code th:text="${item.detail}"></code>
+                                </details>
+                                <span th:if="${item.id == null}" th:text="${item.detail}"></span>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+            <div class="panel" th:if="${section == 'cu-tru' or section == 'thong-ke'}">
                 <p>Phân hệ sẽ có dữ liệu và thao tác ở buổi triển khai tiếp theo.</p>
             </div>
 

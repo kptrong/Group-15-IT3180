@@ -1,6 +1,9 @@
 package vn.edu.hust.it3180.bluemoon.web;
 
 import java.util.Optional;
+import java.time.YearMonth;
+import java.util.List;
+import vn.edu.hust.it3180.bluemoon.billing.MonthlyCharges;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({PublicAccountController.class, WorkspaceController.class})
+@WebMvcTest({PublicAccountController.class, WorkspaceController.class, MonthlyChargeController.class})
 @Import(SecurityConfiguration.class)
 class SecurityFlowTest {
     @Autowired
@@ -31,6 +34,22 @@ class SecurityFlowTest {
 
     @MockitoBean
     AccountService accounts;
+
+    @MockitoBean
+    MonthlyCharges charges;
+
+    @Test
+    void operatorGeneratesMonthlyBillFromWorkspace() throws Exception {
+        var session = loginAsOperator();
+        String route = "/khoan-thu/sinh-phieu";
+        mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
+        mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
+        when(charges.generate(YearMonth.of(2026,12), "QL", 1)).thenReturn(new MonthlyCharges.Result(1,
+                List.of(new MonthlyCharges.Item("BM-H01","QL",1L,"TAO_MOI","525000"))));
+        mvc.perform(post(route).session(session).with(csrf()).param("month","2026-12").param("feeCode","QL"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Tạo mới 1")))
+                .andExpect(content().string(containsString("BM-H01"))).andExpect(content().string(containsString("525000")));
+    }
 
     @Test
     void loginRendersWithCsrfToken() throws Exception {

@@ -10,11 +10,15 @@ import vn.edu.hust.it3180.bluemoon.account.AccountService;
 @Configuration(proxyBeanMethods = false)
 public class AccountConfiguration {
     @Bean
-    AccountService accountService() throws SQLException {
+    javax.sql.DataSource dataSource() {
         var flyway = Database.fromEnvironment();
         flyway.migrate();
+        return flyway.getConfiguration().getDataSource();
+    }
 
-        var accounts = new AccountService(flyway.getConfiguration().getDataSource());
+    @Bean
+    AccountService accountService(javax.sql.DataSource dataSource) throws SQLException {
+        var accounts = new AccountService(dataSource);
         if (accounts.bootstrapFromEnvironment()) {
             LoggerFactory.getLogger(AccountConfiguration.class).info("Created the first BlueMoon administrator");
         }
