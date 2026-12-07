@@ -24,12 +24,11 @@ public class WorkspaceController {
         this.accounts = accounts;
     }
 
-    @GetMapping({"/", "/{section:cu-tru|khoan-thu|thong-ke}"})
+    @GetMapping({"/", "/{section:khoan-thu|thong-ke}"})
     String workspace(@PathVariable(required = false) String section,
                      @AuthenticationPrincipal AccountIdentity identity, Model model) {
         String current = section == null ? "tong-quan" : section;
         String title = switch (current) {
-            case "cu-tru" -> "Cư trú";
             case "khoan-thu" -> "Khoản thu";
             case "thong-ke" -> "Thống kê";
             default -> "Tổng quan";
