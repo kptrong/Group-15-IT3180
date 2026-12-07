@@ -34,9 +34,32 @@
                 <a class="module-card" th:href="@{/thong-ke}"><strong>Thống kê</strong><span>Tiền thực nhận và công nợ</span></a>
             </section>
 
-            <div class="panel" th:if="${section == 'cu-tru' or section == 'khoan-thu' or section == 'thong-ke'}">
+            <div class="panel" th:if="${section == 'cu-tru' or section == 'khoan-thu'}">
                 <p>Phân hệ sẽ có dữ liệu và thao tác ở buổi triển khai tiếp theo.</p>
             </div>
+
+            <section th:if="${section == 'thong-ke'}" aria-label="Thống kê thu phí theo kỳ">
+                <p class="notice error" th:if="${reportError != null}" role="alert" th:text="${reportError}"></p>
+                <form class="report-filter" th:action="@{/thong-ke}" method="get">
+                    <div>
+                        <label for="report-month">Kỳ phí</label>
+                        <input id="report-month" type="month" name="ky" th:value="${reportMonth}"
+                               min="1000-01" max="9999-12" placeholder="YYYY-MM"
+                               pattern="[0-9]{4}-[0-9]{2}" required>
+                    </div>
+                    <button type="submit" class="button primary">Xem thống kê</button>
+                </form>
+                <dl class="report-totals" th:if="${reportTotals != null}">
+                    <div class="panel">
+                        <dt>Đã thu</dt>
+                        <dd th:text="|${#numbers.formatInteger(reportTotals.collected, 1, 'POINT')} đồng|">0 đồng</dd>
+                    </div>
+                    <div class="panel">
+                        <dt>Còn phải thu</dt>
+                        <dd th:text="|${#numbers.formatInteger(reportTotals.outstanding, 1, 'POINT')} đồng|">0 đồng</dd>
+                    </div>
+                </dl>
+            </section>
 
             <section th:if="${section == 'tai-khoan'}" aria-labelledby="pending-title">
                 <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>

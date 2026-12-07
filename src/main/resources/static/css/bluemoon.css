@@ -93,6 +93,11 @@ input { min-width: 0; max-width: 100%; padding: .7rem .78rem; color: var(--ink);
 .module-card strong { font-size: 1.1rem; }
 .module-card span, .panel p { color: var(--muted); line-height: 1.45; }
 .panel h2 { margin-bottom: .8rem; }
+.report-filter { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.report-filter label { display: block; margin-bottom: .35rem; font-weight: 650; }
+.report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.report-totals dt { color: var(--muted); }
+.report-totals dd { margin: .4rem 0 0; font-size: 1.45rem; font-weight: 750; overflow-wrap: anywhere; }
 .request-list { margin: 0; padding: 0; list-style: none; }
 .request-list li { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; border-top: 1px solid var(--border); padding: 1rem 0; }
 .request-details { display: grid; gap: .25rem; color: var(--muted); overflow-wrap: anywhere; }
