@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Nhân khẩu</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside class="sidebar">
+    <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+    <nav class="sidebar-nav" aria-label="Điều hướng chính">
+        <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru/nhan-khau}" aria-current="page">Cư trú</a>
+        <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thong-ke}">Thống kê</a>
+        <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
+    </nav>
+</aside>
+<div class="workspace-body">
+    <header class="topbar"><span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
+        <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
+    <main class="workspace-content">
+        <h1>Nhân khẩu và hồ sơ cư trú</h1>
+        <p class="intro">Tra cứu theo ID, họ tên, số định danh hoặc số điện thoại. Số định danh được chuẩn hóa chữ hoa và không được trùng.</p>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <div class="resident-layout">
+            <section class="panel">
+                <h2>Thêm nhân khẩu</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/nhan-khau}">
+                    <label for="name">Họ và tên</label><input id="name" name="name" maxlength="120" required>
+                    <label for="identityNumber">Số định danh</label><input id="identityNumber" name="identityNumber" maxlength="20" autocomplete="off">
+                    <label for="birthDate">Ngày sinh</label><input id="birthDate" name="birthDate" type="date">
+                    <label for="phone">Điện thoại</label><input id="phone" name="phone" maxlength="20">
+                    <label for="note">Ghi chú</label><input id="note" name="note" maxlength="255">
+                    <button class="button primary" type="submit">Tạo hồ sơ</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Danh sách nhân khẩu</h2>
+                <form class="search-form" method="get" th:action="@{/cu-tru/nhan-khau}">
+                    <label for="q">Tìm theo họ tên, số định danh hoặc điện thoại</label>
+                    <div class="search-row"><input id="q" name="q" th:value="${query}" maxlength="120">
+                        <button class="button primary" type="submit">Tìm</button></div>
+                </form>
+                <p class="form-hint" th:if="${#lists.isEmpty(residents)}">Chưa có kết quả phù hợp.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(residents)}">
+                    <table><thead><tr><th>ID</th><th>Họ tên</th><th>Số định danh</th><th>Ngày sinh</th><th></th></tr></thead>
+                        <tbody><tr th:each="resident : ${residents}">
+                            <td th:text="${resident.id}"></td><td th:text="${resident.name}"></td>
+                            <td th:text="${resident.identityNumber ?: '—'}"></td>
+                            <td th:text="${resident.birthDate ?: '—'}"></td>
+                            <td><a th:href="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}">Mở hồ sơ</a></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+</body></html>
