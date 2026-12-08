@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|Căn ${detail.apartment.code} · BlueMoon|">Căn hộ · BlueMoon</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content" th:with="id=${detail.apartment.id}">
+        <a class="back-link" th:href="@{/cu-tru/can-ho}">← Danh sách căn hộ</a>
+        <h1 th:text="|Căn ${detail.apartment.code}|">Căn hộ</h1>
+        <nav th:replace="~{residence-fragments :: tabs('apartments')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <div class="resident-layout">
+            <section class="panel">
+                <h2>Thông tin theo ngày</h2>
+                <form class="search-form" method="get" th:action="@{/cu-tru/can-ho/{id}(id=${id})}">
+                    <label for="asOf">Ngày tra cứu</label>
+                    <div class="search-row"><input id="asOf" name="asOf" type="date" required th:value="${asOf}">
+                        <button class="button outline" type="submit">Xem</button></div>
+                </form>
+                <dl class="facts">
+                    <dt>Tầng</dt><dd th:text="${detail.apartment.floor ?: '—'}"></dd>
+                    <dt>Vị trí</dt><dd th:text="${detail.apartment.location ?: '—'}"></dd>
+                    <dt>Diện tích</dt><dd th:text="${area == null ? 'Chưa có dữ liệu' : area.size + ' m²'}"></dd>
+                    <dt>Hộ đang ở</dt>
+                    <dd th:if="${occupant == null}">Không có hộ cư trú</dd>
+                    <dd th:if="${occupant != null}"><a th:href="@{/cu-tru/ho-khau/{id}(id=${occupant.householdId},asOf=${asOf})}"
+                                                         th:text="${occupant.householdCode}"></a></dd>
+                </dl>
+            </section>
+            <section class="panel">
+                <h2>Ghi diện tích mới</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/can-ho/{id}/dien-tich(id=${id})}">
+                    <label for="area">Diện tích (m²)</label><input id="area" name="area" type="number" min="0.01"
+                                                                 max="99999999.99" step="0.01" required>
+                    <label for="start">Ngày áp dụng</label><input id="start" name="start" type="date" required th:value="${asOf}">
+                    <button class="button primary" type="submit">Lưu diện tích</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Lịch sử hộ cư trú</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(detail.occupancy)}">Chưa có khoảng ở.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(detail.occupancy)}">
+                    <table><thead><tr><th>Hộ khẩu</th><th>Từ ngày</th><th>Đến trước ngày</th></tr></thead>
+                        <tbody><tr th:each="period : ${detail.occupancy}">
+                            <td><a th:href="@{/cu-tru/ho-khau/{id}(id=${period.householdId},asOf=${period.start})}"
+                                   th:text="${period.householdCode}"></a></td>
+                            <td th:text="${period.start}"></td><td th:text="${period.end ?: '—'}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel">
+                <h2>Lịch sử diện tích</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(detail.areas)}">Chưa có diện tích.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(detail.areas)}">
+                    <table><thead><tr><th>Diện tích (m²)</th><th>Từ ngày</th><th>Đến trước ngày</th></tr></thead>
+                        <tbody><tr th:each="period : ${detail.areas}">
+                            <td th:text="${period.size}"></td><td th:text="${period.start}"></td>
+                            <td th:text="${period.end ?: '—'}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+</body></html>

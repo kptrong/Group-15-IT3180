@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
+<aside class="sidebar" th:fragment="sidebar">
+    <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+    <nav class="sidebar-nav" aria-label="Điều hướng chính">
+        <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru}" aria-current="page">Cư trú</a>
+        <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a><a th:href="@{/thong-ke}">Thống kê</a>
+        <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
+    </nav>
+</aside>
+<header class="topbar" th:fragment="topbar">
+    <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
+    <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form>
+</header>
+<nav class="sub-nav" aria-label="Điều hướng cư trú" th:fragment="tabs(current)">
+    <a th:href="@{/cu-tru/nhan-khau}" th:attr="aria-current=${current == 'residents' ? 'page' : null}">Nhân khẩu</a>
+    <a th:href="@{/cu-tru/can-ho}" th:attr="aria-current=${current == 'apartments' ? 'page' : null}">Căn hộ</a>
+    <a th:href="@{/cu-tru/ho-khau}" th:attr="aria-current=${current == 'households' ? 'page' : null}">Hộ khẩu</a>
+</nav>
+<div th:fragment="messages">
+    <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+    <p class="notice success" role="status" th:if="${success != null}" th:text="${success}"></p>
+</div>
+<div th:fragment="residentPicker(field, household, caption)" data-resident-picker
+     th:attr="data-url=@{/api/cu-tru/nhan-khau},data-household-id=${household}">
+    <div class="fields">
+        <label th:for="${field + '-query'}">Tìm theo tên, số định danh hoặc điện thoại</label>
+        <div class="search-row">
+            <input type="search" th:id="${field + '-query'}" data-resident-query maxlength="120">
+            <button type="button" class="button outline" data-resident-search>Tìm</button>
+        </div>
+        <label th:for="${field}" th:text="${caption}">Nhân khẩu</label>
+        <select th:id="${field}" th:name="${field}" data-resident-results required>
+            <option value="">Chọn nhân khẩu</option>
+        </select>
+        <p class="form-hint" data-resident-status role="status"></p>
+    </div>
+</div>
+</body></html>

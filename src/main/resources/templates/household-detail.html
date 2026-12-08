@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|Hộ ${detail.household.code} · BlueMoon|">Hộ khẩu · BlueMoon</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <script th:src="@{/js/resident-picker.js}" defer></script>
+</head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content" th:with="id=${detail.household.id}">
+        <a class="back-link" th:href="@{/cu-tru/ho-khau}">← Danh sách hộ khẩu</a>
+        <h1 th:text="|Hộ ${detail.household.code}|">Hộ khẩu</h1>
+        <nav th:replace="~{residence-fragments :: tabs('households')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <div class="resident-layout">
+            <section class="panel">
+                <h2>Thông tin theo ngày</h2>
+                <form class="search-form" method="get" th:action="@{/cu-tru/ho-khau/{id}(id=${id})}">
+                    <label for="asOf">Ngày tra cứu</label>
+                    <div class="search-row"><input id="asOf" name="asOf" type="date" required th:value="${asOf}">
+                        <button class="button outline" type="submit">Xem</button></div>
+                </form>
+                <dl class="facts">
+                    <dt>Chủ hộ</dt><dd th:text="${head?.name ?: '—'}"></dd>
+                    <dt>Căn hộ</dt><dd th:if="${residence == null}">Không cư trú</dd>
+                    <dd th:if="${residence != null}">
+                        <a th:href="@{/cu-tru/can-ho/{id}(id=${residence.apartmentId},asOf=${asOf})}"
+                           th:text="${residence.apartmentCode}"></a>
+                    </dd>
+                    <dt>Diện tích</dt>
+                    <dd th:text="${residence?.area == null ? '—' : residence.area + ' m²'}"></dd>
+                    <dt>Số thành viên</dt><dd th:text="${#lists.size(effectiveMembers)}"></dd>
+                </dl>
+                <p th:if="${detail.household.note != null}" th:text="${detail.household.note}"></p>
+                <a class="button outline" th:href="@{/thu-phi(ho=${detail.household.code})}">Tra phiếu thu theo mã hộ</a>
+            </section>
+            <section class="panel">
+                <h2>Chuyển đến, chuyển căn hoặc chuyển đi</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/ho-khau/{id}/cu-tru(id=${id})}">
+                    <label for="apartmentId">Căn đích</label>
+                    <select id="apartmentId" name="apartmentId">
+                        <option value="">Chuyển đi, không có căn đích</option>
+                        <option th:each="apartment : ${apartments}" th:value="${apartment.id}" th:text="${apartment.code}"></option>
+                    </select>
+                    <label for="moveDate">Ngày hiệu lực</label>
+                    <input id="moveDate" name="date" type="date" required th:value="${asOf}">
+                    <button class="button primary" type="submit">Ghi biến động cư trú</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Thêm thành viên</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/ho-khau/{id}/thanh-vien(id=${id})}">
+                    <div th:replace="~{residence-fragments :: residentPicker('residentId', ${id}, 'Thành viên')}"></div>
+                    <label for="relationship">Quan hệ</label><input id="relationship" name="relationship" maxlength="40">
+                    <label for="memberStart">Ngày vào hộ</label>
+                    <input id="memberStart" name="start" type="date" required th:value="${asOf}">
+                    <button class="button primary" type="submit">Thêm thành viên</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Đổi chủ hộ</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(openMembers)}">Chưa có thành viên để chọn làm chủ hộ.</p>
+                <form class="fields" method="post" th:action="@{/cu-tru/ho-khau/{id}/chu-ho(id=${id})}"
+                      th:unless="${#lists.isEmpty(openMembers)}">
+                    <label for="memberId">Chủ hộ mới</label>
+                    <select id="memberId" name="memberId" required>
+                        <option value="">Chọn thành viên</option>
+                        <option th:each="member : ${openMembers}" th:value="${member.id}" th:text="${member.name}"></option>
+                    </select>
+                    <label for="headDate">Ngày hiệu lực</label><input id="headDate" name="date" type="date" required th:value="${asOf}">
+                    <button class="button primary" type="submit">Đổi chủ hộ</button>
+                </form>
+            </section>
+        </div>
+        <section class="panel">
+            <h2>Lịch sử căn hộ</h2>
+            <p class="form-hint" th:if="${#lists.isEmpty(detail.occupancy)}">Chưa có khoảng ở.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(detail.occupancy)}">
+                <table><thead><tr><th>Căn hộ</th><th>Từ ngày</th><th>Đến trước ngày</th></tr></thead>
+                    <tbody><tr th:each="period : ${detail.occupancy}">
+                        <td><a th:href="@{/cu-tru/can-ho/{id}(id=${period.apartmentId},asOf=${period.start})}"
+                               th:text="${period.apartmentCode}"></a></td>
+                        <td th:text="${period.start}"></td><td th:text="${period.end ?: '—'}"></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+        <section class="panel">
+            <h2>Lịch sử thành viên</h2>
+            <p class="form-hint" th:if="${#lists.isEmpty(detail.members)}">Chưa có thành viên.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(detail.members)}">
+                <table><thead><tr><th>Nhân khẩu</th><th>Vai trò</th><th>Quan hệ</th><th>Từ ngày</th><th>Đến trước ngày</th><th>Rời hộ</th></tr></thead>
+                    <tbody><tr th:each="member : ${detail.members}">
+                        <td><a th:href="@{/cu-tru/nhan-khau/{id}(id=${member.residentId},asOf=${asOf})}"
+                               th:text="${member.name}"></a></td>
+                        <td th:text="${member.head ? 'Chủ hộ' : 'Thành viên'}"></td>
+                        <td th:text="${member.relationship ?: '—'}"></td>
+                        <td th:text="${member.start}"></td><td th:text="${member.end ?: '—'}"></td>
+                        <td>
+                            <form class="search-row" method="post" th:if="${!member.head && member.end == null}"
+                                  th:action="@{/cu-tru/ho-khau/{id}/thanh-vien/{memberId}/roi-ho(id=${id},memberId=${member.id})}">
+                                <input name="date" type="date" required aria-label="Ngày rời hộ" th:value="${asOf}">
+                                <button class="button outline" type="submit">Ghi rời hộ</button>
+                            </form>
+                        </td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body></html>
