@@ -30,11 +30,21 @@ mvn spring-boot:run
 
 Trên Bash, dùng `export` cho URL và các tên người dùng. Đọc mật khẩu bằng `read -rsp 'MySQL password: ' BLUEMOON_DB_PASSWORD` và `read -rsp 'BlueMoon admin password: ' BLUEMOON_ADMIN_PASSWORD`, sau đó `export BLUEMOON_DB_PASSWORD BLUEMOON_ADMIN_PASSWORD`. Giữ mật khẩu ngoài mã nguồn. Có thể đặt `BLUEMOON_ADMIN_NAME` cho tên hiển thị và `BLUEMOON_PORT` nếu cần dùng cổng khác 8080.
 
-Flyway áp dụng [migration V1](src/main/resources/db/migration/V1__initial_schema.sql) khi khởi động và lưu phiên bản trong `flyway_schema_history`. Mở [trang đăng nhập cục bộ](http://127.0.0.1:8080/dang-nhap) và dùng tài khoản vừa thiết lập. Mật khẩu mới phải có ít nhất 12 ký tự và tối đa 72 byte UTF-8. Khi bảng tài khoản đã có dữ liệu, ứng dụng bỏ qua lần khởi tạo tài khoản để giữ mật khẩu và quyền hiện tại. Các lần chạy sau có thể bỏ hai biến `BLUEMOON_ADMIN_*` dùng để thiết lập tên đăng nhập và mật khẩu.
+Flyway áp dụng các migration trong `src/main/resources/db/migration` khi khởi động và lưu phiên bản trong `flyway_schema_history`. V2 thêm ba hồ sơ nhân khẩu giả để trình bày luồng TV02; định danh demo bắt đầu bằng `99000000000`. Mở [trang đăng nhập cục bộ](http://127.0.0.1:8080/dang-nhap) và dùng tài khoản vừa thiết lập. Mật khẩu mới phải có ít nhất 12 ký tự và tối đa 72 byte UTF-8. Khi bảng tài khoản đã có dữ liệu, ứng dụng bỏ qua lần khởi tạo tài khoản để giữ mật khẩu và quyền hiện tại. Các lần chạy sau có thể bỏ hai biến `BLUEMOON_ADMIN_*` dùng để thiết lập tên đăng nhập và mật khẩu.
+
+## Nhân khẩu và cư trú
+
+Mở **Cư trú** để tìm nhân khẩu theo họ tên, số định danh hoặc điện thoại; tạo và cập nhật hồ sơ; xem lịch sử hộ, vai trò, biến động và hồ sơ tạm trú/tạm vắng. Số định danh được chuẩn hóa chữ hoa và có ràng buộc duy nhất. Hồ sơ cư trú dùng khoảng ngày `[từ ngày, đến ngày)`, vì vậy ngày kết thúc phải sau ngày bắt đầu. Mở một nhân khẩu từ danh sách để ghi hồ sơ cư trú hoặc biến động có ngày hiệu lực.
+
+Trong **Cư trú → Căn hộ / Hộ khẩu**, tạo căn và ghi diện tích theo ngày, lập hộ kèm chủ hộ, quản lý thành viên và ghi chuyển đến, chuyển căn hoặc chuyển đi. Chi tiết căn và hộ cho phép tra cứu theo ngày. Xem [demo BM-H01 và dữ liệu đầu kỳ bàn giao TV05](docs/tv03-can-ho-va-ho-khau.md).
+
+## Thu phí
+
+Mở **Thu phí** để tra phiếu theo mã hộ, kỳ tháng và tình trạng (chưa thu, quá hạn, đã thu, đã hủy), mở phiếu để xác nhận thu đủ, và xem lịch sử điều chỉnh. Tài khoản `CAP_TAI_KHOAN` có thêm sửa, hủy phiếu chưa thu và ghi sai lệch sau thu. Tab **Đóng góp tự nguyện** ghi khoản thực góp theo đợt; tab **Đối soát** so tổng kỳ với danh sách phiếu. Dữ liệu thử: `docs/demo/tv06-tuan1.sql` rồi `docs/demo/tv06-dong-gop.sql`. Quy tắc trạng thái, quyền và kịch bản trình bày xem [docs/tv06-thu-phi.md](docs/tv06-thu-phi.md).
 
 ## Cấp tài khoản và kiểm thử
 
-Luồng **Khoản thu → Sinh phiếu tháng** có [hướng dẫn TV05, dữ liệu thử và phiếu mẫu bàn giao TV06](docs/tv05-sinh-phieu.md). Flyway áp dụng thêm V2 để lưu đăng ký gửi xe, lịch sử giá và nguồn thu hộ.
+Luồng **Khoản thu → Sinh phiếu tháng** có [hướng dẫn TV05, dữ liệu thử và phiếu mẫu bàn giao TV06](docs/tv05-sinh-phieu.md). Flyway áp dụng thêm V3 để lưu đăng ký gửi xe, lịch sử giá và nguồn thu hộ.
 
 1. Người đăng ký chọn **Yêu cầu cấp tài khoản** trên màn hình đăng nhập và gửi thông tin liên hệ.
 2. Người có quyền mở **Cấp tài khoản** để duyệt hoặc từ chối. Khi duyệt, gửi mã kích hoạt hiển thị một lần cho người đăng ký qua kênh nội bộ. Mã có hiệu lực 24 giờ.

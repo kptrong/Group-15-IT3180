@@ -1,4 +1,4 @@
--- Nạp một lần vào database thử riêng đã áp dụng V1 và V2.
+-- Nạp một lần vào database thử riêng đã áp dụng V1, V2 và V3.
 START TRANSACTION;
 INSERT INTO can_ho(ma_can) VALUES ('302');
 SET @apt=LAST_INSERT_ID();

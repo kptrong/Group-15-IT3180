@@ -1,0 +1,306 @@
+package vn.edu.hust.it3180.bluemoon.payment;
+
+import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import javax.sql.DataSource;
+
+import org.springframework.stereotype.Service;
+
+/**
+ * TV06 · Tra cứu phiếu thu theo hộ, kỳ tháng và tình trạng.
+ * Tình trạng QUA_HAN được suy ra khi đọc (QD-08), không lưu vào phiếu.
+ */
+@Service
+public class PaymentSlips {
+    public static final int LIMIT = 500;
+
+    private static final String SEARCH = """
+            SELECT * FROM (
+                SELECT p.id, h.ma_ho, l.ma_loai, l.ten AS ten_loai, l.nhom,
+                       k.loai_ky, k.nam, k.thang, k.ma_dot,
+                       p.so_tien_goc, p.so_tien_hien_hanh, p.han_nop, p.trang_thai, p.ghi_chu,
+                       CAST(p.can_cu_goc AS CHAR) AS can_cu,
+                       t.so_tien_thuc_nhan, t.ngay_thu, t.ghi_luc AS thu_luc, a.ho_ten AS nguoi_thu,
+                       CASE
+                           WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?
+                               THEN 'QUA_HAN'
+                           ELSE p.trang_thai
+                       END AS tinh_trang
+                FROM phieu_thu p
+                JOIN ho_khau h ON h.id = p.ho_khau_id
+                JOIN loai_khoan_thu l ON l.id = p.loai_khoan_thu_id
+                JOIN ky_thu k ON k.id = p.ky_thu_id
+                LEFT JOIN thanh_toan_phieu t ON t.phieu_thu_id = p.id
+                LEFT JOIN tai_khoan a ON a.id = t.xac_nhan_boi_id
+                WHERE (? IS NULL OR p.id = ?)
+                  AND (? IS NULL OR h.ma_ho = ?)
+                  AND (? IS NULL OR (k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?))
+            ) x
+            WHERE (? IS NULL OR x.tinh_trang = ?)
+            ORDER BY x.nam DESC, x.thang DESC, x.ma_ho, x.ma_loai, x.id
+            LIMIT ?
+            """;
+
+    private final DataSource dataSource;
+
+    public PaymentSlips(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    public List<Slip> search(Filter filter, LocalDate asOf) throws SQLException {
+        return query(null, filter, asOf);
+    }
+
+    public Optional<Slip> find(long id, LocalDate asOf) throws SQLException {
+        return query(id, Filter.none(), asOf).stream().findFirst();
+    }
+
+    private List<Slip> query(Long id, Filter filter, LocalDate asOf) throws SQLException {
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(SEARCH)) {
+            int i = 1;
+            statement.setDate(i++, Date.valueOf(asOf));
+            if (id == null) {
+                statement.setNull(i++, Types.BIGINT);
+                statement.setNull(i++, Types.BIGINT);
+            } else {
+                statement.setLong(i++, id);
+                statement.setLong(i++, id);
+            }
+            setNullable(statement, i++, filter.householdCode());
+            setNullable(statement, i++, filter.householdCode());
+            if (filter.month() == null) {
+                statement.setNull(i++, Types.INTEGER);
+                statement.setNull(i++, Types.INTEGER);
+                statement.setNull(i++, Types.INTEGER);
+            } else {
+                statement.setInt(i++, filter.month().getYear());
+                statement.setInt(i++, filter.month().getYear());
+                statement.setInt(i++, filter.month().getMonthValue());
+            }
+            String status = filter.status() == null ? null : filter.status().name();
+            setNullable(statement, i++, status);
+            setNullable(statement, i++, status);
+            statement.setInt(i, LIMIT);
+            try (var rows = statement.executeQuery()) {
+                var result = new ArrayList<Slip>();
+                while (rows.next()) result.add(read(rows));
+                return result;
+            }
+        }
+    }
+
+    /** Lịch sử điều chỉnh của một phiếu, cũ trước mới sau. */
+    public List<Adjustment> history(long slipId) throws SQLException {
+        String sql = """
+                SELECT d.id, d.loai, d.ly_do, CAST(d.truoc AS CHAR) AS truoc, CAST(d.sau AS CHAR) AS sau,
+                       d.ghi_luc, a.ho_ten
+                FROM dieu_chinh_phieu d JOIN tai_khoan a ON a.id = d.thuc_hien_boi_id
+                WHERE d.phieu_thu_id = ? ORDER BY d.ghi_luc, d.id
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, slipId);
+            try (var rows = statement.executeQuery()) {
+                var result = new ArrayList<Adjustment>();
+                while (rows.next()) {
+                    result.add(new Adjustment(rows.getLong("id"), rows.getString("loai"), rows.getString("ly_do"),
+                            rows.getString("truoc"), rows.getString("sau"),
+                            rows.getTimestamp("ghi_luc").toLocalDateTime(), rows.getString("ho_ten")));
+                }
+                return result;
+            }
+        }
+    }
+
+    /**
+     * Tổng đối soát kỳ tháng tính trực tiếp bằng SQL, độc lập với danh sách.
+     * Màn hình Thống kê cũng dùng kết quả này. Đã thu lấy từ thanh_toan_phieu, còn phải thu chỉ gồm BAT_BUOC.
+     */
+    public Reconciliation reconcile(YearMonth month, LocalDate asOf) throws SQLException {
+        String sql = """
+                SELECT COUNT(*) AS so_phieu,
+                       COALESCE(SUM(CASE WHEN p.trang_thai = 'DA_THU' THEN t.so_tien_thuc_nhan END), 0) AS da_thu,
+                       COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'
+                                         THEN p.so_tien_hien_hanh END), 0) AS con_phai_thu,
+                       COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?
+                                         THEN p.so_tien_hien_hanh END), 0) AS qua_han,
+                       COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'THU_HO'
+                                         THEN p.so_tien_hien_hanh END), 0) AS thu_ho_chua_thu,
+                       COALESCE(SUM(p.trang_thai = 'DA_THU'), 0) AS so_da_thu,
+                       COALESCE(SUM(p.trang_thai = 'CHUA_THU'), 0) AS so_chua_thu,
+                       COALESCE(SUM(p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?), 0) AS so_qua_han,
+                       COALESCE(SUM(p.trang_thai = 'DA_HUY'), 0) AS so_huy,
+                       COALESCE(SUM(p.trang_thai = 'DA_THU' AND t.phieu_thu_id IS NULL), 0) AS thieu_thanh_toan,
+                       COALESCE(SUM(p.trang_thai <> 'DA_THU' AND t.phieu_thu_id IS NOT NULL), 0) AS thanh_toan_lech
+                FROM phieu_thu p
+                JOIN ky_thu k ON k.id = p.ky_thu_id
+                JOIN loai_khoan_thu l ON l.id = p.loai_khoan_thu_id
+                LEFT JOIN thanh_toan_phieu t ON t.phieu_thu_id = p.id
+                WHERE k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setDate(1, Date.valueOf(asOf));
+            statement.setDate(2, Date.valueOf(asOf));
+            statement.setInt(3, month.getYear());
+            statement.setInt(4, month.getMonthValue());
+            try (var rows = statement.executeQuery()) {
+                rows.next();
+                return new Reconciliation(month, rows.getInt("so_phieu"), rows.getBigDecimal("da_thu"),
+                        rows.getBigDecimal("con_phai_thu"), rows.getBigDecimal("qua_han"),
+                        rows.getBigDecimal("thu_ho_chua_thu"), rows.getInt("so_da_thu"), rows.getInt("so_chua_thu"),
+                        rows.getInt("so_qua_han"), rows.getInt("so_huy"), rows.getInt("thieu_thanh_toan"),
+                        rows.getInt("thanh_toan_lech"));
+            }
+        }
+    }
+
+    private static void setNullable(java.sql.PreparedStatement statement, int index, String value)
+            throws SQLException {
+        if (value == null) statement.setNull(index, Types.VARCHAR);
+        else statement.setString(index, value);
+    }
+
+    private static Slip read(ResultSet rows) throws SQLException {
+        String period = switch (rows.getString("loai_ky")) {
+            case "THANG" -> String.format("%02d/%d", rows.getInt("thang"), rows.getInt("nam"));
+            case "NAM" -> String.valueOf(rows.getInt("nam"));
+            default -> rows.getString("ma_dot");
+        };
+        Date paidOn = rows.getDate("ngay_thu");
+        java.sql.Timestamp paidAt = rows.getTimestamp("thu_luc");
+        return new Slip(rows.getLong("id"), rows.getString("ma_ho"), rows.getString("ma_loai"),
+                rows.getString("ten_loai"), rows.getString("nhom"), period,
+                rows.getBigDecimal("so_tien_goc"), rows.getBigDecimal("so_tien_hien_hanh"),
+                rows.getDate("han_nop").toLocalDate(), Status.valueOf(rows.getString("tinh_trang")),
+                rows.getString("ghi_chu"), rows.getBigDecimal("so_tien_thuc_nhan"),
+                paidOn == null ? null : paidOn.toLocalDate(), paidAt == null ? null : paidAt.toLocalDateTime(),
+                rows.getString("nguoi_thu"), rows.getString("can_cu"));
+    }
+
+    /** Tổng của đúng danh sách đang hiển thị, để đối chiếu với TV07. */
+    public static Summary summarize(List<Slip> slips) {
+        BigDecimal collected = BigDecimal.ZERO;
+        BigDecimal outstanding = BigDecimal.ZERO;
+        BigDecimal onBehalfOutstanding = BigDecimal.ZERO;
+        int cancelled = 0;
+        for (Slip slip : slips) {
+            switch (slip.status()) {
+                case DA_THU -> collected = collected.add(slip.paidAmount());
+                case CHUA_THU, QUA_HAN -> {
+                    if ("BAT_BUOC".equals(slip.group())) outstanding = outstanding.add(slip.currentAmount());
+                    else if ("THU_HO".equals(slip.group())) {
+                        onBehalfOutstanding = onBehalfOutstanding.add(slip.currentAmount());
+                    }
+                }
+                case DA_HUY -> cancelled++;
+            }
+        }
+        return new Summary(slips.size(), collected, outstanding, onBehalfOutstanding, cancelled);
+    }
+
+    public enum Status {
+        CHUA_THU("Chưa thu"),
+        QUA_HAN("Quá hạn"),
+        DA_THU("Đã thu"),
+        DA_HUY("Đã hủy");
+
+        private final String label;
+
+        Status(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+    }
+
+    /**
+     * Bộ lọc danh sách phiếu. Giá trị trống nghĩa là không lọc theo tiêu chí đó.
+     * Mã hộ được chuẩn hóa bỏ khoảng trắng hai đầu và chữ hoa (QD-02).
+     */
+    public record Filter(String householdCode, YearMonth month, Status status) {
+        public static Filter parse(String household, String month, String status) {
+            String code = household == null || household.isBlank()
+                    ? null : household.strip().toUpperCase(Locale.ROOT);
+            if (code != null && code.length() > 32) {
+                throw new IllegalArgumentException("Mã hộ dài tối đa 32 ký tự.");
+            }
+            YearMonth period = null;
+            if (month != null && !month.isBlank()) {
+                try {
+                    period = YearMonth.parse(month.strip());
+                } catch (DateTimeParseException invalid) {
+                    throw new IllegalArgumentException("Chọn kỳ theo định dạng YYYY-MM.");
+                }
+                if (period.getYear() < 1000 || period.getYear() > 9999) {
+                    throw new IllegalArgumentException("Chọn kỳ theo định dạng YYYY-MM.");
+                }
+            }
+            Status state = null;
+            if (status != null && !status.isBlank()) {
+                try {
+                    state = Status.valueOf(status.strip());
+                } catch (IllegalArgumentException invalid) {
+                    throw new IllegalArgumentException("Tình trạng phiếu không hợp lệ.");
+                }
+            }
+            return new Filter(code, period, state);
+        }
+
+        public static Filter none() {
+            return new Filter(null, null, null);
+        }
+    }
+
+    public record Slip(long id, String householdCode, String typeCode, String typeName, String group,
+                       String period, BigDecimal originalAmount, BigDecimal currentAmount, LocalDate dueDate,
+                       Status status, String note, BigDecimal paidAmount, LocalDate paidOn,
+                       java.time.LocalDateTime recordedAt, String collector, String basis) {
+        public boolean open() {
+            return status == Status.CHUA_THU || status == Status.QUA_HAN;
+        }
+    }
+
+    public record Adjustment(long id, String type, String reason, String before, String after,
+                             java.time.LocalDateTime at, String operator) {
+        public String typeLabel() {
+            return switch (type) {
+                case "CHINH_SUA" -> "Chỉnh sửa";
+                case "HUY" -> "Hủy phiếu";
+                default -> "Ghi nhận sai lệch";
+            };
+        }
+    }
+
+    /** Kết quả đối soát kỳ. consistent() = không có phiếu DA_THU thiếu thanh toán hoặc thanh toán gắn phiếu chưa thu. */
+    public record Reconciliation(YearMonth month, int count, BigDecimal collected, BigDecimal outstanding,
+                                 BigDecimal overdue, BigDecimal onBehalfOutstanding, int paidCount, int openCount,
+                                 int overdueCount, int cancelledCount, int paidWithoutPayment,
+                                 int paymentOnUnpaidSlip) {
+        public boolean consistent() {
+            return paidWithoutPayment == 0 && paymentOnUnpaidSlip == 0;
+        }
+
+        public boolean matches(Summary listed) {
+            return listed.count() == count && listed.collected().compareTo(collected) == 0
+                    && listed.outstanding().compareTo(outstanding) == 0
+                    && listed.onBehalfOutstanding().compareTo(onBehalfOutstanding) == 0
+                    && listed.cancelled() == cancelledCount;
+        }
+    }
+
+    /** outstanding: phí bắt buộc chưa thu. Thu hộ được tổng hợp riêng. */
+    public record Summary(int count, BigDecimal collected, BigDecimal outstanding, BigDecimal onBehalfOutstanding,
+                          int cancelled) {
+    }
+}

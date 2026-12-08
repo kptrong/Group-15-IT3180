@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Hồ sơ nhân khẩu</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside class="sidebar"><a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+    <nav class="sidebar-nav" aria-label="Điều hướng chính"><a th:href="@{/}">Tổng quan</a>
+        <a th:href="@{/cu-tru/nhan-khau}" aria-current="page">Cư trú</a><a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a>
+        <a th:href="@{/thong-ke}">Thống kê</a><a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
+    </nav></aside>
+<div class="workspace-body"><header class="topbar"><span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
+    <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
+    <main class="workspace-content">
+        <a class="back-link" th:href="@{/cu-tru/nhan-khau}">← Danh sách nhân khẩu</a>
+        <h1 th:text="|Hồ sơ #${resident.id}|">Hồ sơ nhân khẩu</h1>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <div class="resident-layout">
+            <section class="panel"><h2>Thông tin nhân khẩu</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}">
+                    <label for="name">Họ và tên</label><input id="name" name="name" maxlength="120" required th:value="${resident.name}">
+                    <label for="identityNumber">Số định danh</label><input id="identityNumber" name="identityNumber" maxlength="20" th:value="${resident.identityNumber}">
+                    <label for="birthDate">Ngày sinh</label><input id="birthDate" name="birthDate" type="date" th:value="${resident.birthDate}">
+                    <label for="phone">Điện thoại</label><input id="phone" name="phone" maxlength="20" th:value="${resident.phone}">
+                    <label for="note">Ghi chú</label><input id="note" name="note" maxlength="255" th:value="${resident.note}">
+                    <button class="button primary" type="submit">Lưu thay đổi</button>
+                </form>
+            </section>
+            <section class="panel"><h2>Ghi hồ sơ tạm trú / tạm vắng</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/nhan-khau/{id}/ho-so-cu-tru(id=${resident.id})}">
+                    <label for="stayType">Loại hồ sơ</label><select id="stayType" name="type"><option value="TAM_TRU">Tạm trú</option><option value="TAM_VANG">Tạm vắng</option></select>
+                    <label for="householdId">Hộ liên quan (nếu có)</label><select id="householdId" name="householdId"><option value="">Không chọn hộ</option>
+                        <option th:each="household : ${households}" th:value="${household.id}" th:text="${household.code}"></option></select>
+                    <label for="start">Từ ngày</label><input id="start" name="start" type="date" required>
+                    <label for="end">Đến ngày (để trống nếu chưa kết thúc)</label><input id="end" name="end" type="date">
+                    <label for="reason">Lý do</label><input id="reason" name="reason" maxlength="255" required>
+                    <button class="button primary" type="submit">Ghi hồ sơ</button>
+                </form>
+            </section>
+            <section class="panel"><h2>Lịch sử hồ sơ cư trú</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(stays)}">Chưa có hồ sơ tạm trú/tạm vắng.</p>
+                <div class="timeline" th:each="stay : ${stays}"><strong th:text="${stay.type == 'TAM_TRU' ? 'Tạm trú' : 'Tạm vắng'}"></strong>
+                    <span th:text="|Từ ${stay.start} đến ${stay.end ?: 'chưa kết thúc'}|"></span>
+                    <span th:if="${stay.householdId > 0}" th:text="|Hộ ID ${stay.householdId}|"></span><span th:text="${stay.reason}"></span>
+                    <form class="end-record" th:if="${stay.end == null}" method="post"
+                          th:action="@{/cu-tru/nhan-khau/{id}/ho-so-cu-tru/{stayId}/ket-thuc(id=${resident.id},stayId=${stay.id})}">
+                        <label th:for="|end-${stay.id}|">Ngày kết thúc</label><input th:id="|end-${stay.id}|" name="end" type="date" required>
+                        <button class="button outline" type="submit">Kết thúc hồ sơ</button>
+                    </form>
+                </div>
+            </section>
+            <section class="panel"><h2>Lịch sử hộ và vai trò</h2>
+                <form class="search-form" method="get" th:action="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}">
+                    <label for="asOf">Tra cứu tình trạng tại ngày</label>
+                    <div class="search-row"><input id="asOf" name="asOf" type="date" required th:value="${asOf}">
+                        <button class="button primary" type="submit">Tra lịch sử</button></div>
+                </form>
+                <h3 th:text="|Tình trạng ngày ${history.date}|"></h3>
+                <p class="form-hint" th:if="${#lists.isEmpty(history.memberships) and #lists.isEmpty(history.stays)}">Không có liên kết hộ hoặc hồ sơ cư trú hiệu lực tại ngày này.</p>
+                <div class="timeline" th:each="membership : ${history.memberships}">
+                    <strong><a th:href="@{/cu-tru/ho-khau/{id}(id=${membership.householdId},asOf=${asOf})}"
+                               th:text="|${membership.householdCode} · ${membership.role == 'CHU_HO' ? 'Chủ hộ' : 'Thành viên'}|"></a></strong>
+                    <span th:text="|Liên kết hộ hiệu lực từ ${membership.start}|"></span>
+                </div>
+                <div class="timeline" th:each="stay : ${history.stays}">
+                    <strong th:text="${stay.type == 'TAM_TRU' ? 'Tạm trú' : 'Tạm vắng'}"></strong>
+                    <span th:text="${stay.reason}"></span>
+                </div>
+                <h3 class="section-heading">Toàn bộ lịch sử hộ</h3>
+                <p class="form-hint" th:if="${#lists.isEmpty(memberships)}">Nhân khẩu chưa có liên kết thành viên hộ.</p>
+                <div class="timeline" th:each="membership : ${memberships}">
+                    <strong><a th:href="@{/cu-tru/ho-khau/{id}(id=${membership.householdId},asOf=${membership.start})}"
+                               th:text="|${membership.householdCode} · ${membership.role == 'CHU_HO' ? 'Chủ hộ' : 'Thành viên'}|"></a></strong>
+                    <span th:text="|Hiệu lực từ ${membership.start} đến ${membership.end ?: 'hiện tại'}|"></span>
+                    <span th:if="${membership.relationship != null}" th:text="${membership.relationship}"></span>
+                </div>
+            </section>
+            <section class="panel"><h2>Biến động nhân khẩu</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/nhan-khau/{id}/bien-dong(id=${resident.id})}">
+                    <label for="changeType">Loại biến động</label><select id="changeType" name="type">
+                        <option value="CHUYEN_DEN">Chuyển đến</option><option value="CHUYEN_DI">Chuyển đi</option>
+                        <option value="CHUYEN_CAN">Chuyển căn</option><option value="THEM_THANH_VIEN">Thêm thành viên</option>
+                        <option value="ROI_HO">Rời hộ</option><option value="DOI_CHU_HO">Đổi chủ hộ</option></select>
+                    <label for="changeHousehold">Hộ liên quan</label><select id="changeHousehold" name="householdId"><option value="">Không chọn hộ</option>
+                        <option th:each="household : ${households}" th:value="${household.id}" th:text="${household.code}"></option></select>
+                    <label for="effective">Ngày hiệu lực</label><input id="effective" name="effective" type="date" required>
+                    <label for="changeReason">Lý do</label><input id="changeReason" name="reason" maxlength="255">
+                    <button class="button primary" type="submit">Ghi biến động</button>
+                </form>
+                <p class="form-hint" th:if="${#lists.isEmpty(changes)}">Chưa có biến động.</p>
+                <div class="timeline" th:each="change : ${changes}"><strong th:text="${change.type}"></strong>
+                    <span th:text="${change.effectiveDate}"></span><span th:if="${change.householdId > 0}" th:text="|Hộ ID ${change.householdId}|"></span>
+                    <span th:text="${change.reason ?: '—'}"></span><span th:text="|Ghi bởi ${change.actor}|"></span>
+                </div>
+            </section>
+        </div>
+    </main>
+</div></body></html>

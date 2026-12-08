@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Đối soát</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{payment-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Đối soát thu phí</h1>
+        <nav th:replace="~{payment-fragments :: tabs('doi-soat')}"></nav>
+        <p class="intro">Tổng tính trực tiếp từ cơ sở dữ liệu theo cùng quy tắc với Thống kê (TV07), so với tổng cộng từ danh sách phiếu cùng kỳ.</p>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+
+        <section class="panel">
+            <form class="filter-form" method="get" th:action="@{/thu-phi/doi-soat}">
+                <div><label for="ky">Kỳ tháng</label><input id="ky" name="ky" type="month" th:value="${ky}"></div>
+                <div class="filter-actions"><button class="button primary" type="submit">Đối soát</button></div>
+            </form>
+        </section>
+
+        <section class="panel" th:if="${totals != null}">
+            <p class="notice success" role="status" th:if="${matches and totals.consistent()}">Khớp: tổng từ cơ sở dữ liệu bằng tổng của danh sách phiếu.</p>
+            <p class="notice error" role="alert" th:unless="${matches and totals.consistent()}">Không khớp hoặc dữ liệu có phiếu lệch. Kiểm tra danh sách phiếu kỳ này trước khi bàn giao.</p>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Chỉ số</th><th>Cơ sở dữ liệu</th><th>Danh sách phiếu</th></tr></thead>
+                    <tbody>
+                    <tr><td>Số phiếu</td><td th:text="${totals.count}"></td><td th:text="${listed.count}"></td></tr>
+                    <tr><td>Đã thu</td><td th:text="${#numbers.formatDecimal(totals.collected, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:text="${#numbers.formatDecimal(listed.collected, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                    <tr><td>Phí bắt buộc còn phải thu</td><td th:text="${#numbers.formatDecimal(totals.outstanding, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:text="${#numbers.formatDecimal(listed.outstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                    <tr><td>· trong đó quá hạn</td><td th:text="|${#numbers.formatDecimal(totals.overdue, 1, 'POINT', 0, 'COMMA')} (${totals.overdueCount} phiếu)|"></td><td>—</td></tr>
+                    <tr><td>Thu hộ chưa thu</td><td th:text="${#numbers.formatDecimal(totals.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:text="${#numbers.formatDecimal(listed.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                    <tr><td>Phiếu hủy (không tính tiền)</td><td th:text="${totals.cancelledCount}"></td><td th:text="${listed.cancelled}"></td></tr>
+                    <tr><td>Phiếu đã thu thiếu bản ghi thanh toán</td><td th:text="${totals.paidWithoutPayment}"></td><td>—</td></tr>
+                    <tr><td>Thanh toán gắn phiếu chưa thu/đã hủy</td><td th:text="${totals.paymentOnUnpaidSlip}"></td><td>—</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="form-hint">Xem chi tiết: <a th:href="@{/thu-phi(ky=${ky})}">danh sách phiếu kỳ này</a> ·
+                <a th:href="@{/thu-phi(ky=${ky},trangThai='QUA_HAN')}">phiếu quá hạn</a> ·
+                <a th:href="@{/thong-ke(ky=${ky})}">Thống kê (TV07)</a></p>
+        </section>
+
+        <section class="panel">
+            <h2>Đóng góp tự nguyện theo đợt</h2>
+            <p class="form-hint">Chỉ gồm tiền thực nhận; không tạo công nợ.</p>
+            <p class="form-hint" th:if="${#lists.isEmpty(batches)}">Chưa có đợt.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(batches)}">
+                <table>
+                    <thead><tr><th>Mã đợt</th><th>Quỹ</th><th>Số lượt</th><th>Số hộ</th><th>Tổng thực nhận</th></tr></thead>
+                    <tbody><tr th:each="b : ${batches}">
+                        <td><a th:href="@{/thu-phi/dong-gop(dot=${b.id})}" th:text="${b.code}"></a></td>
+                        <td th:text="${b.fund}"></td><td th:text="${b.entries}"></td><td th:text="${b.households}"></td>
+                        <td th:text="${#numbers.formatDecimal(b.total, 1, 'POINT', 0, 'COMMA')}"></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body></html>

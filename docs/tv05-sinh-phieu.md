@@ -2,7 +2,7 @@
 
 ## Chạy thử trên giao diện
 
-1. Khởi động ứng dụng theo README với một database thử riêng, trống. Flyway áp dụng V1 và V2.
+1. Khởi động ứng dụng theo README với một database thử riêng, trống. Flyway áp dụng V1, V2 và V3.
 2. Mở [dữ liệu giả tháng 12/2026](../src/test/resources/billing/tv05-december.sql) trong MySQL Workbench, chọn đúng schema thử rồi chạy toàn bộ tệp một lần, trong cùng kết nối.
 3. Đăng nhập BlueMoon, vào **Khoản thu → Sinh phiếu tháng**, chọn tháng 12/2026, nhập mã `QL` rồi bấm **Sinh phiếu**. Mở **Căn cứ tính và số tiền gốc** ở dòng BM-H01. Sinh lại cùng kỳ để xem kết quả **Đã có** cùng ID.
 4. Thử lần lượt `DV`, `XE`, `DIEN`, hoặc để trống mã để sinh tất cả. Tháng 12 hộ mẫu có phí dịch vụ 750.000 đồng, phí xe 70.000 đồng và điện 450.000 đồng. Hạn mặc định là 31/12/2026, riêng thông báo điện có hạn 05/01/2027. Chọn tháng 01/2027 và mã `XE` cho kết quả 0 phiếu. Khoản tự nguyện thuộc đợt góp và chỉ ghi nhận khi thực góp.

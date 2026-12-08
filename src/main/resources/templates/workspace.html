@@ -13,6 +13,7 @@
             <a th:href="@{/}" th:aria-current="${section == 'tong-quan' ? 'page' : null}">Tổng quan</a>
             <a th:href="@{/cu-tru}" th:aria-current="${section == 'cu-tru' ? 'page' : null}">Cư trú</a>
             <a th:href="@{/khoan-thu}" th:aria-current="${section == 'khoan-thu' ? 'page' : null}">Khoản thu</a>
+            <a th:href="@{/thu-phi}" th:aria-current="${section == 'thu-phi' ? 'page' : null}">Thu phí</a>
             <a th:href="@{/thong-ke}" th:aria-current="${section == 'thong-ke' ? 'page' : null}">Thống kê</a>
             <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}"
                th:aria-current="${section == 'tai-khoan' ? 'page' : null}">Cấp tài khoản</a>
@@ -31,6 +32,7 @@
             <section class="overview-grid" th:if="${section == 'tong-quan'}" aria-label="Các phân hệ">
                 <a class="module-card" th:href="@{/cu-tru}"><strong>Cư trú</strong><span>Căn hộ, hộ khẩu và nhân khẩu</span></a>
                 <a class="module-card" th:href="@{/khoan-thu}"><strong>Khoản thu</strong><span>Phí định kỳ và đóng góp</span></a>
+                <a class="module-card" th:href="@{/thu-phi}"><strong>Thu phí</strong><span>Tra cứu phiếu, ghi nhận thu và điều chỉnh</span></a>
                 <a class="module-card" th:href="@{/thong-ke}"><strong>Thống kê</strong><span>Tiền thực nhận và công nợ</span></a>
             </section>
 
@@ -66,9 +68,29 @@
                     </ul>
                 </div>
             </section>
-            <div class="panel" th:if="${section == 'cu-tru' or section == 'thong-ke'}">
-                <p>Phân hệ sẽ có dữ liệu và thao tác ở buổi triển khai tiếp theo.</p>
-            </div>
+
+            <section th:if="${section == 'thong-ke'}" aria-label="Thống kê thu phí theo kỳ">
+                <p class="notice error" th:if="${reportError != null}" role="alert" th:text="${reportError}"></p>
+                <form class="report-filter" th:action="@{/thong-ke}" method="get">
+                    <div>
+                        <label for="report-month">Kỳ phí</label>
+                        <input id="report-month" type="month" name="ky" th:value="${reportMonth}"
+                               min="1000-01" max="9999-12" placeholder="YYYY-MM"
+                               pattern="[0-9]{4}-[0-9]{2}" required>
+                    </div>
+                    <button type="submit" class="button primary">Xem thống kê</button>
+                </form>
+                <dl class="report-totals" th:if="${reportTotals != null}">
+                    <div class="panel">
+                        <dt>Đã thu</dt>
+                        <dd th:text="|${#numbers.formatInteger(reportTotals.collected, 1, 'POINT')} đồng|">0 đồng</dd>
+                    </div>
+                    <div class="panel">
+                        <dt>Còn phải thu</dt>
+                        <dd th:text="|${#numbers.formatInteger(reportTotals.outstanding, 1, 'POINT')} đồng|">0 đồng</dd>
+                    </div>
+                </dl>
+            </section>
 
             <section th:if="${section == 'tai-khoan'}" aria-labelledby="pending-title">
                 <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>

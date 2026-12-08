@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Đóng góp</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{payment-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Đóng góp tự nguyện</h1>
+        <nav th:replace="~{payment-fragments :: tabs('dong-gop')}"></nav>
+        <p class="intro">Chỉ ghi khi hộ thực sự góp. Hộ chưa góp không phát sinh công nợ hay quá hạn. Mỗi hộ ghi một lần cho mỗi đợt.</p>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <p class="notice success" role="status" th:if="${param.daGhi != null}">Đã ghi nhận khoản đóng góp.</p>
+        <p class="notice success" role="status" th:if="${param.daCo != null}">Hộ đã có ghi nhận trong đợt này. Không ghi thêm.</p>
+
+        <section class="panel">
+            <h2>Các đợt</h2>
+            <p class="form-hint" th:if="${#lists.isEmpty(batches)}">Chưa có đợt đóng góp. TV04 mở đợt ở phân hệ Khoản thu.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(batches)}">
+                <table>
+                    <thead><tr><th>Mã đợt</th><th>Tên</th><th>Quỹ</th><th>Thời gian</th><th>Trạng thái</th>
+                        <th>Số lượt</th><th>Số hộ</th><th>Tổng thực nhận</th><th></th></tr></thead>
+                    <tbody><tr th:each="b : ${batches}">
+                        <td th:text="${b.code}"></td><td th:text="${b.name}"></td><td th:text="${b.fund}"></td>
+                        <td th:text="|${#temporals.format(b.opensOn, 'dd/MM/yyyy')} – ${#temporals.format(b.closesOn, 'dd/MM/yyyy')}|"></td>
+                        <td th:text="${b.open ? 'Đang mở' : 'Đã đóng'}"></td>
+                        <td th:text="${b.entries}"></td><td th:text="${b.households}"></td>
+                        <td th:text="${#numbers.formatDecimal(b.total, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td><a th:href="@{/thu-phi/dong-gop(dot=${b.id})}">Chọn</a></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="resident-layout" th:if="${selected != null}">
+            <section class="panel" th:if="${selected.open}">
+                <h2 th:text="|Ghi nhận cho ${selected.name}|">Ghi nhận</h2>
+                <p class="form-hint" th:if="${selected.suggested != null}"
+                   th:text="|Mức gợi ý ${#numbers.formatDecimal(selected.suggested, 1, 'POINT', 0, 'COMMA')} đ, hộ tự quyết số tiền.|"></p>
+                <form class="fields" method="post" th:action="@{/thu-phi/dong-gop}">
+                    <input type="hidden" name="dot" th:value="${selected.id}">
+                    <label for="ho">Mã hộ</label><input id="ho" name="ho" maxlength="32" required autocomplete="off">
+                    <label for="soTien">Số tiền (đồng)</label><input id="soTien" name="soTien" inputmode="numeric" required>
+                    <label for="ngayNhan">Ngày nhận</label>
+                    <input id="ngayNhan" name="ngayNhan" type="date" th:value="${today}" th:min="${selected.opensOn}"
+                           th:max="${today.isBefore(selected.closesOn) ? today : selected.closesOn}" required>
+                    <button class="button primary" type="submit">Ghi nhận</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2 th:text="|Đã góp · ${selected.code}|">Đã góp</h2>
+                <p class="form-hint" th:text="|${selected.entries} lượt · ${selected.households} hộ · tổng ${#numbers.formatDecimal(selected.total, 1, 'POINT', 0, 'COMMA')} đ|"></p>
+                <p class="form-hint" th:if="${#lists.isEmpty(entries)}">Chưa có hộ góp.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(entries)}">
+                    <table>
+                        <thead><tr><th>Hộ</th><th>Số tiền</th><th>Ngày nhận</th><th>Người ghi</th></tr></thead>
+                        <tbody><tr th:each="e : ${entries}">
+                            <td th:text="${e.householdCode}"></td>
+                            <td th:text="${#numbers.formatDecimal(e.amount, 1, 'POINT', 0, 'COMMA')}"></td>
+                            <td th:text="${#temporals.format(e.receivedOn, 'dd/MM/yyyy')}"></td>
+                            <td th:text="${e.recordedBy}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+</body></html>

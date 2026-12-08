@@ -1,9 +1,10 @@
 package vn.edu.hust.it3180.bluemoon.web;
 
-import java.util.Optional;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
-import vn.edu.hust.it3180.bluemoon.billing.MonthlyCharges;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,9 +15,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
+import vn.edu.hust.it3180.bluemoon.billing.MonthlyCharges;
+import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
+import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({PublicAccountController.class, WorkspaceController.class, MonthlyChargeController.class})
+@WebMvcTest({PublicAccountController.class, WorkspaceController.class, ResidentController.class, MonthlyChargeController.class})
 @Import(SecurityConfiguration.class)
 class SecurityFlowTest {
     @Autowired
@@ -36,7 +43,19 @@ class SecurityFlowTest {
     AccountService accounts;
 
     @MockitoBean
+    PaymentSlips slips;
+
+    @MockitoBean
+    ResidentService residents;
+
+    @MockitoBean
     MonthlyCharges charges;
+
+    @org.junit.jupiter.api.BeforeEach
+    void residentPageDefaults() throws Exception {
+        when(residents.search(org.mockito.ArgumentMatchers.anyString())).thenReturn(List.of());
+        when(residents.households()).thenReturn(List.of());
+    }
 
     @Test
     void operatorGeneratesMonthlyBillFromWorkspace() throws Exception {
@@ -89,6 +108,31 @@ class SecurityFlowTest {
                     .andExpect(content().string(containsString("action=\"/dang-xuat\"")));
         }
         mvc.perform(get("/tai-khoan").session(session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void reportingRendersSelectedMonthAndTotals() throws Exception {
+        var session = loginAsOperator();
+        var month = YearMonth.of(2026, 12);
+        when(slips.reconcile(eq(month), any(LocalDate.class)))
+                .thenReturn(new PaymentSlips.Reconciliation(month, 3,
+                        new BigDecimal("525000"), new BigDecimal("750000"), BigDecimal.ZERO, BigDecimal.ZERO,
+                        1, 1, 0, 1, 0, 0));
+
+        mvc.perform(get("/thong-ke").session(session).param("ky", "2026-12")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"2026-12\"")))
+                .andExpect(content().string(containsString("525.000 đồng")))
+                .andExpect(content().string(containsString("750.000 đồng")));
+    }
+
+    @Test
+    void reportingRejectsInvalidMonthsWithoutQueryingData() throws Exception {
+        var session = loginAsOperator();
+        for (String month : new String[] {"", "2026-13", "0999-12", "+02026-12"}) {
+            mvc.perform(get("/thong-ke").session(session).param("ky", month)).andExpect(status().isBadRequest())
+                    .andExpect(content().string(containsString("Chọn kỳ phí theo định dạng YYYY-MM.")));
+        }
+        verifyNoInteractions(slips);
     }
 
     @Test

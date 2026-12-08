@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Thu phí</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{payment-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Tra cứu phiếu thu</h1>
+        <nav th:replace="~{payment-fragments :: tabs('phieu')}"></nav>
+        <p class="intro">Lọc phiếu theo hộ, kỳ tháng và tình trạng. Phiếu bắt buộc chưa thu có hạn trước ngày
+            <span th:text="${#temporals.format(asOf, 'dd/MM/yyyy')}"></span> được hiển thị là quá hạn.</p>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+
+        <section class="panel">
+            <form class="filter-form" method="get" th:action="@{/thu-phi}">
+                <div><label for="ho">Mã hộ</label><input id="ho" name="ho" th:value="${ho}" maxlength="32" autocomplete="off"></div>
+                <div><label for="ky">Kỳ tháng</label><input id="ky" name="ky" type="month" th:value="${ky}"></div>
+                <div><label for="trangThai">Tình trạng</label>
+                    <select id="trangThai" name="trangThai">
+                        <option value="">Tất cả</option>
+                        <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label()}"
+                                th:selected="${s.name() == trangThai}"></option>
+                    </select></div>
+                <div class="filter-actions"><button class="button primary" type="submit">Lọc</button>
+                    <a class="button outline" th:href="@{/thu-phi}">Bỏ lọc</a></div>
+            </form>
+        </section>
+
+        <section class="panel" aria-labelledby="slip-title">
+            <h2 id="slip-title">Danh sách phiếu</h2>
+            <p class="form-hint">
+                <span th:text="${summary.count}">0</span> phiếu ·
+                đã thu <strong th:text="|${#numbers.formatDecimal(summary.collected, 1, 'POINT', 0, 'COMMA')} đ|">0 đ</strong> ·
+                phí bắt buộc còn phải thu <strong th:text="|${#numbers.formatDecimal(summary.outstanding, 1, 'POINT', 0, 'COMMA')} đ|">0 đ</strong> ·
+                thu hộ chưa thu <strong th:text="|${#numbers.formatDecimal(summary.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')} đ|">0 đ</strong> ·
+                <span th:text="${summary.cancelled}">0</span> phiếu hủy (không tính vào số phải thu)
+            </p>
+            <p class="form-hint" th:if="${limited}">Chỉ hiển thị 500 phiếu đầu tiên. Thu hẹp bộ lọc để xem đủ.</p>
+            <p class="form-hint" th:if="${#lists.isEmpty(slips)}">Không có phiếu phù hợp.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(slips)}">
+                <table>
+                    <thead><tr><th>Số phiếu</th><th>Hộ</th><th>Khoản thu</th><th>Kỳ</th><th>Phải thu</th>
+                        <th>Hạn nộp</th><th>Tình trạng</th><th>Đã nhận</th><th>Ngày thu</th><th>Người thu</th><th></th></tr></thead>
+                    <tbody><tr th:each="slip : ${slips}">
+                        <td th:text="${slip.id}"></td>
+                        <td th:text="${slip.householdCode}"></td>
+                        <td th:text="${slip.typeName}" th:title="${slip.note}"></td>
+                        <td th:text="${slip.period}"></td>
+                        <td th:text="${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:text="${#temporals.format(slip.dueDate, 'dd/MM/yyyy')}"></td>
+                        <td><span class="status-tag" th:classappend="${'status-' + slip.status.name()}"
+                                  th:text="${slip.status.label()}"></span></td>
+                        <td th:text="${slip.paidAmount == null ? '—' : #numbers.formatDecimal(slip.paidAmount, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:text="${slip.paidOn == null ? '—' : #temporals.format(slip.paidOn, 'dd/MM/yyyy')}"></td>
+                        <td th:text="${slip.collector ?: '—'}"></td>
+                        <td><a th:href="@{/thu-phi/{id}(id=${slip.id})}" th:text="${slip.open() ? 'Thu / xử lý' : 'Mở'}">Mở</a></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body></html>

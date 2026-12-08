@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Căn hộ · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Căn hộ</h1>
+        <nav th:replace="~{residence-fragments :: tabs('apartments')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <div class="resident-layout">
+            <section class="panel">
+                <h2>Thêm căn hộ</h2>
+                <form class="fields" method="post" th:action="@{/cu-tru/can-ho}">
+                    <label for="code">Mã căn</label><input id="code" name="code" maxlength="32" required th:value="${form?.code}">
+                    <label for="floor">Tầng</label><input id="floor" name="floor" type="number" min="-32768" max="32767" th:value="${form?.floor}">
+                    <label for="location">Vị trí</label><input id="location" name="location" maxlength="120" th:value="${form?.location}">
+                    <label for="area">Diện tích (m²)</label><input id="area" name="area" type="number" step="0.01" min="0.01"
+                                                                 max="99999999.99" required th:value="${form?.area}">
+                    <label for="start">Ngày áp dụng diện tích</label>
+                    <input id="start" name="start" type="date" required th:value="${form?.start ?: today}">
+                    <button class="button primary" type="submit">Tạo căn hộ</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Danh sách căn hộ</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(apartments)}">Chưa có căn hộ.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(apartments)}">
+                    <table><thead><tr><th>Mã căn</th><th>Tầng</th><th>Vị trí</th></tr></thead>
+                        <tbody><tr th:each="apartment : ${apartments}">
+                            <td><a th:href="@{/cu-tru/can-ho/{id}(id=${apartment.id})}" th:text="${apartment.code}"></a></td>
+                            <td th:text="${apartment.floor ?: '—'}"></td><td th:text="${apartment.location ?: '—'}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+</body></html>
