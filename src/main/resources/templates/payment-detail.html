@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Phiếu thu</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{payment-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1 th:text="${pageTitle}">Phiếu thu</h1>
+        <nav th:replace="~{payment-fragments :: tabs('phieu')}"></nav>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+        <p class="notice success" role="status" th:if="${param.daThu != null}">Đã ghi nhận thu đủ.</p>
+        <p class="notice success" role="status" th:if="${param.daThuTruoc != null}">Phiếu đã được thu trước đó. Không ghi thêm lần thu mới.</p>
+        <p class="notice success" role="status" th:if="${param.daSua != null}">Đã lưu chỉnh sửa và lịch sử.</p>
+        <p class="notice success" role="status" th:if="${param.daHuy != null}">Đã hủy phiếu.</p>
+        <p class="notice success" role="status" th:if="${param.daGhiSaiLech != null}">Đã ghi nhận sai lệch để đối soát.</p>
+
+        <div class="resident-layout">
+            <section class="panel" aria-labelledby="info-title">
+                <h2 id="info-title">Thông tin phiếu</h2>
+                <dl class="facts">
+                    <dt>Hộ</dt><dd th:text="${slip.householdCode}"></dd>
+                    <dt>Khoản thu</dt><dd th:text="${slip.typeName}"></dd>
+                    <dt>Kỳ</dt><dd th:text="${slip.period}"></dd>
+                    <dt>Số tiền gốc</dt><dd th:text="|${#numbers.formatDecimal(slip.originalAmount, 1, 'POINT', 0, 'COMMA')} đ|"></dd>
+                    <dt>Phải thu hiện hành</dt><dd th:text="|${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')} đ|"></dd>
+                    <dt>Hạn nộp</dt><dd th:text="${#temporals.format(slip.dueDate, 'dd/MM/yyyy')}"></dd>
+                    <dt>Tình trạng</dt><dd><span class="status-tag" th:classappend="${'status-' + slip.status.name()}" th:text="${slip.status.label()}"></span></dd>
+                    <dt>Ghi chú</dt><dd th:text="${slip.note ?: '—'}"></dd>
+                    <dt>Căn cứ tính</dt><dd><code th:text="${slip.basis}"></code></dd>
+                </dl>
+                <th:block th:if="${slip.paidAmount != null}">
+                    <h2>Lần thu</h2>
+                    <dl class="facts">
+                        <dt>Số tiền nhận</dt><dd th:text="|${#numbers.formatDecimal(slip.paidAmount, 1, 'POINT', 0, 'COMMA')} đ|"></dd>
+                        <dt>Ngày thu</dt><dd th:text="${#temporals.format(slip.paidOn, 'dd/MM/yyyy')}"></dd>
+                        <dt>Người xác nhận</dt><dd th:text="${slip.collector}"></dd>
+                        <dt>Ghi lúc (UTC)</dt><dd th:text="${#temporals.format(slip.recordedAt, 'dd/MM/yyyy HH:mm:ss')}"></dd>
+                    </dl>
+                </th:block>
+            </section>
+
+            <section class="panel" aria-labelledby="action-title">
+                <h2 id="action-title">Thao tác</h2>
+                <p th:if="${slip.status.name() == 'DA_HUY'}">Phiếu đã hủy: chỉ xem, không thu hoặc sửa.</p>
+
+                <form class="fields" method="post" th:if="${slip.open()}" th:action="@{/thu-phi/{id}/thu(id=${slip.id})}">
+                    <h3>Xác nhận thu đủ</h3>
+                    <p class="form-hint">Ghi nhận đúng số phải thu hiện hành
+                        <strong th:text="|${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')} đ|"></strong>. Bấm lại không tạo thêm lần thu.</p>
+                    <label for="ngayThu">Ngày thu</label>
+                    <input id="ngayThu" name="ngayThu" type="date" th:value="${today}" th:max="${today}" required>
+                    <button class="button primary" type="submit">Xác nhận đã thu</button>
+                </form>
+
+                <th:block th:if="${canAdjust and slip.open()}">
+                    <form class="fields" method="post" th:action="@{/thu-phi/{id}/sua(id=${slip.id})}">
+                        <h3>Sửa phiếu chưa thu</h3>
+                        <p class="form-hint">Sai hộ, loại phí hoặc kỳ thì hủy phiếu thay vì sửa. Số tiền gốc luôn được giữ.</p>
+                        <label for="soTien">Số phải thu (đồng)</label>
+                        <input id="soTien" name="soTien" inputmode="numeric" th:value="${slip.currentAmount.toPlainString()}" required>
+                        <label for="hanNop">Hạn nộp</label>
+                        <input id="hanNop" name="hanNop" type="date" th:value="${slip.dueDate}" required>
+                        <label for="ghiChu">Ghi chú</label>
+                        <input id="ghiChu" name="ghiChu" maxlength="255" th:value="${slip.note}">
+                        <label for="lyDoSua">Lý do sửa</label>
+                        <input id="lyDoSua" name="lyDo" maxlength="255" required>
+                        <button class="button outline" type="submit">Lưu chỉnh sửa</button>
+                    </form>
+                    <form class="fields" method="post" th:action="@{/thu-phi/{id}/huy(id=${slip.id})}">
+                        <h3>Hủy phiếu</h3>
+                        <label for="lyDoHuy">Lý do hủy</label>
+                        <input id="lyDoHuy" name="lyDo" maxlength="255" required>
+                        <button class="button outline danger" type="submit">Hủy phiếu</button>
+                    </form>
+                </th:block>
+
+                <form class="fields" method="post" th:if="${canAdjust and slip.status.name() == 'DA_THU'}"
+                      th:action="@{/thu-phi/{id}/sai-lech(id=${slip.id})}">
+                    <h3>Ghi nhận sai lệch sau thu</h3>
+                    <p class="form-hint">Giữ nguyên số tiền, trạng thái và lần thu gốc; chỉ ghi lại để đối soát.</p>
+                    <label for="lyDoSaiLech">Mô tả sai lệch</label>
+                    <input id="lyDoSaiLech" name="lyDo" maxlength="255" required>
+                    <button class="button outline" type="submit">Ghi nhận sai lệch</button>
+                </form>
+
+                <p class="form-hint" th:if="${!canAdjust and slip.status.name() != 'DA_HUY'}">Sửa, hủy và ghi sai lệch cần tài khoản có quyền cấp tài khoản.</p>
+            </section>
+        </div>
+
+        <section class="panel" aria-labelledby="history-title">
+            <h2 id="history-title">Lịch sử điều chỉnh</h2>
+            <p class="form-hint" th:if="${#lists.isEmpty(history)}">Chưa có điều chỉnh.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(history)}">
+                <table>
+                    <thead><tr><th>Lúc (UTC)</th><th>Loại</th><th>Người thực hiện</th><th>Lý do</th><th>Trước</th><th>Sau</th></tr></thead>
+                    <tbody><tr th:each="h : ${history}">
+                        <td th:text="${#temporals.format(h.at, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td th:text="${h.typeLabel()}"></td>
+                        <td th:text="${h.operator}"></td>
+                        <td class="wrap" th:text="${h.reason}"></td>
+                        <td class="wrap"><code th:text="${h.before ?: '—'}"></code></td>
+                        <td class="wrap"><code th:text="${h.after ?: '—'}"></code></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+        <a class="back-link" th:href="@{/thu-phi}">← Về danh sách phiếu</a>
+    </main>
+</div>
+</body></html>
