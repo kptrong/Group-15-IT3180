@@ -9,7 +9,7 @@ Bộ lọc chọn **kỳ phí tháng** từ `ky_thu`. Ví dụ, phiếu của k�
 | Đã thu | Cộng `thanh_toan_phieu.so_tien_thuc_nhan` của phiếu `DA_THU` thuộc kỳ. |
 | Còn phải thu | Cộng `phieu_thu.so_tien_hien_hanh` của phiếu `CHUA_THU` thuộc nhóm `BAT_BUOC` trong kỳ. |
 
-Phiếu hủy được loại khỏi hai tổng. Đợt tự nguyện dùng sổ đóng góp và số tiền gợi ý của đợt không phát sinh công nợ. TV06 có thể đối soát theo các khóa `phieu_thu.ky_thu_id` và `thanh_toan_phieu.phieu_thu_id` sau khi luồng xác nhận thu được ghép.
+Phiếu hủy được loại khỏi hai tổng. Đợt tự nguyện dùng sổ đóng góp và số tiền gợi ý của đợt không phát sinh công nợ. Màn hình Thống kê dùng chung truy vấn tổng hợp với trang Đối soát thu phí của TV06.
 
 ## Chạy ca mẫu
 
