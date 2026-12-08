@@ -73,6 +73,29 @@ class MonthlyChargesDatabaseTest {
                     r -> r.getLong(1))).containsExactly(450000L);
             assertThat(db.rows("SELECT COUNT(*) FROM phieu_thu p JOIN loai_khoan_thu f ON f.id=p.loai_khoan_thu_id WHERE f.nhom='TU_NGUYEN'",
                     r -> r.getInt(1))).containsExactly(0);
+
+            // Scheduled monthly re-run reuses the same idempotent logic and creates no duplicates.
+            var scheduledDec = charges.generateScheduled(dec);
+            assertThat(scheduledDec.count("TAO_MOI")).isEqualTo(0);
+            assertThat(scheduledDec.count("DA_CO")).isEqualTo(6);
+            assertThat(db.rows("SELECT nguon FROM lan_sinh_phieu WHERE id=?", r -> r.getString(1), scheduledDec.run()))
+                    .containsExactly("LICH");
+
+            // Annual period with no configured annual fee creates 0 bills (TK-05).
+            assertThat(charges.generateAnnual(2026, "", actor).items()).isEmpty();
+            // Configure a fixed annual fee effective 2027-01-01 and verify manual + scheduled retry.
+            long annualFeeId = db.insert("""
+                    INSERT INTO loai_khoan_thu(ma_loai,ten,nhom,chu_ky,cach_tinh,tu_ngay)
+                    VALUES ('BTDK','Bảo trì định kỳ năm','BAT_BUOC','NAM','CO_DINH','2027-01-01')
+                    """);
+            db.execute("INSERT INTO don_gia_phi(loai_khoan_thu_id,don_gia,tu_ngay) VALUES (?,500000,'2027-01-01')", annualFeeId);
+            var annualFirst = charges.generateAnnual(2027, "", actor);
+            assertThat(annualFirst.count("TAO_MOI")).isEqualTo(1);
+            var annualRetry = charges.generateAnnualScheduled(2027);
+            assertThat(annualRetry.count("TAO_MOI")).isEqualTo(0);
+            assertThat(annualRetry.count("DA_CO")).isEqualTo(1);
+            assertThat(db.rows("SELECT so_tien_goc FROM phieu_thu WHERE loai_khoan_thu_id=? AND han_nop='2027-12-31'",
+                    r -> r.getLong(1), annualFeeId)).containsExactly(500000L);
         }
     }
 }

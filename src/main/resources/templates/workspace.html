@@ -41,11 +41,18 @@
                     <label>Mã loại phí <input name="feeCode" maxlength="32" th:value="${feeCode}" placeholder="Để trống để sinh tất cả"></label>
                     <button class="button primary" type="submit">Sinh phiếu</button>
                 </form>
+                <h2>Sinh phiếu năm</h2>
+                <form th:action="@{/khoan-thu/sinh-phieu-nam}" method="post">
+                    <label>Năm thu <input name="year" type="number" min="1000" max="9999" th:value="${year}" placeholder="2026" required></label>
+                    <label>Mã loại phí năm <input name="annualFeeCode" maxlength="32" th:value="${annualFeeCode}" placeholder="Để trống để sinh tất cả"></label>
+                    <button class="button outline" type="submit">Sinh phiếu năm</button>
+                </form>
                 <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
                 <div th:if="${result != null}">
-                    <h3 th:text="|Kết quả kỳ ${month} · Lần sinh #${result.run}|"></h3>
+                    <h3 th:text="|Kết quả kỳ ${periodLabel != null ? periodLabel : month} · Lần sinh #${result.run}|"></h3>
                     <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.count('THIEU_DU_LIEU')} · Miễn ${result.count('MIEN')}|"></p>
-                    <ul class="request-list">
+                    <p th:if="${#lists.isEmpty(result.items)}">Không có phiếu nào phát sinh cho kỳ đã chọn.</p>
+                    <ul class="request-list" th:unless="${#lists.isEmpty(result.items)}">
                         <li th:each="item : ${result.items}">
                             <div class="request-details">
                                 <strong th:text="|${item.household} · ${item.fee}|"></strong>

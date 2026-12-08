@@ -28,10 +28,31 @@ public class MonthlyChargeController {
         model.addAttribute("account", identity);
         model.addAttribute("month", month);
         model.addAttribute("feeCode", feeCode);
+        model.addAttribute("periodLabel", month);
         try {
             model.addAttribute("result", charges.generate(YearMonth.parse(month), feeCode.strip(), identity.id()));
         } catch (DateTimeParseException invalid) {
             model.addAttribute("error", "Chọn kỳ tháng hợp lệ.");
+        } catch (IllegalArgumentException invalid) {
+            model.addAttribute("error", invalid.getMessage());
+        }
+        return "workspace";
+    }
+
+    @PostMapping("/khoan-thu/sinh-phieu-nam")
+    String generateAnnual(@RequestParam String year, @RequestParam(defaultValue = "") String annualFeeCode,
+                          @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        model.addAttribute("section", "khoan-thu");
+        model.addAttribute("pageTitle", "Khoản thu");
+        model.addAttribute("account", identity);
+        model.addAttribute("year", year);
+        model.addAttribute("annualFeeCode", annualFeeCode);
+        model.addAttribute("periodLabel", "năm " + year.strip());
+        try {
+            int parsedYear = Integer.parseInt(year.strip());
+            model.addAttribute("result", charges.generateAnnual(parsedYear, annualFeeCode.strip(), identity.id()));
+        } catch (NumberFormatException invalid) {
+            model.addAttribute("error", "Nhập năm hợp lệ (1000–9999).");
         } catch (IllegalArgumentException invalid) {
             model.addAttribute("error", invalid.getMessage());
         }

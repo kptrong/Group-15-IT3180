@@ -52,6 +52,22 @@ class SecurityFlowTest {
     }
 
     @Test
+    void operatorGeneratesAnnualBillFromWorkspace() throws Exception {
+        var session = loginAsOperator();
+        String route = "/khoan-thu/sinh-phieu-nam";
+        mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
+        mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
+        when(charges.generateAnnual(2026, "", 1)).thenReturn(new MonthlyCharges.Result(2, List.of()));
+        mvc.perform(post(route).session(session).with(csrf()).param("year", "2026").param("annualFeeCode", ""))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Kết quả kỳ năm 2026")))
+                .andExpect(content().string(containsString("Tạo mới 0")));
+        mvc.perform(post(route).session(session).with(csrf()).param("year", "abc"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Nhập năm hợp lệ")));
+    }
+
+    @Test
     void loginRendersWithCsrfToken() throws Exception {
         mvc.perform(get("/dang-nhap")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("name=\"_csrf\"")));
