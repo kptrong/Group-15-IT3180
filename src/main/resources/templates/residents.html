@@ -19,6 +19,7 @@
         <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
     <main class="workspace-content">
         <h1>Nhân khẩu và hồ sơ cư trú</h1>
+        <nav th:replace="~{residence-fragments :: tabs('residents')}"></nav>
         <p class="intro">Tra cứu theo ID, họ tên, số định danh hoặc số điện thoại. Số định danh được chuẩn hóa chữ hoa và không được trùng.</p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
         <div class="resident-layout">

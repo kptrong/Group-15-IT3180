@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hộ khẩu · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <script th:src="@{/js/resident-picker.js}" defer></script>
+</head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Hộ khẩu</h1>
+        <nav th:replace="~{residence-fragments :: tabs('households')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <div class="resident-layout">
+            <section class="panel">
+                <h2>Thêm hộ khẩu</h2>
+                <p th:if="${#lists.isEmpty(apartments)}"><a th:href="@{/cu-tru/can-ho}">Thêm căn hộ</a> để tạo hộ khẩu.</p>
+                <form class="fields" method="post" th:action="@{/cu-tru/ho-khau}" th:unless="${#lists.isEmpty(apartments)}">
+                    <label for="code">Mã hộ</label><input id="code" name="code" maxlength="32" required th:value="${form?.code}">
+                    <label for="apartmentId">Căn hộ</label>
+                    <select id="apartmentId" name="apartmentId" required>
+                        <option value="">Chọn căn hộ</option>
+                        <option th:each="apartment : ${apartments}" th:value="${apartment.id}" th:text="${apartment.code}"
+                                th:selected="${form?.apartmentId == apartment.id}"></option>
+                    </select>
+                    <div th:replace="~{residence-fragments :: residentPicker('headId', null, 'Chủ hộ')}"></div>
+                    <label for="start">Ngày bắt đầu cư trú</label>
+                    <input id="start" name="start" type="date" required th:value="${form?.start ?: today}">
+                    <label for="note">Ghi chú</label><input id="note" name="note" maxlength="255" th:value="${form?.note}">
+                    <button class="button primary" type="submit">Tạo hộ khẩu</button>
+                </form>
+            </section>
+            <section class="panel">
+                <h2>Danh sách hộ khẩu</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(households)}">Chưa có hộ khẩu.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(households)}">
+                    <table><thead><tr><th>Mã hộ</th><th>Ghi chú</th></tr></thead>
+                        <tbody><tr th:each="household : ${households}">
+                            <td><a th:href="@{/cu-tru/ho-khau/{id}(id=${household.id})}" th:text="${household.code}"></a></td>
+                            <td th:text="${household.note ?: '—'}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+</div>
+</body></html>

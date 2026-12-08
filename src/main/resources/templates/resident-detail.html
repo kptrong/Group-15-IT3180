@@ -60,7 +60,8 @@
                 <h3 th:text="|Tình trạng ngày ${history.date}|"></h3>
                 <p class="form-hint" th:if="${#lists.isEmpty(history.memberships) and #lists.isEmpty(history.stays)}">Không có liên kết hộ hoặc hồ sơ cư trú hiệu lực tại ngày này.</p>
                 <div class="timeline" th:each="membership : ${history.memberships}">
-                    <strong th:text="|${membership.householdCode} · ${membership.role == 'CHU_HO' ? 'Chủ hộ' : 'Thành viên'}|"></strong>
+                    <strong><a th:href="@{/cu-tru/ho-khau/{id}(id=${membership.householdId},asOf=${asOf})}"
+                               th:text="|${membership.householdCode} · ${membership.role == 'CHU_HO' ? 'Chủ hộ' : 'Thành viên'}|"></a></strong>
                     <span th:text="|Liên kết hộ hiệu lực từ ${membership.start}|"></span>
                 </div>
                 <div class="timeline" th:each="stay : ${history.stays}">
@@ -70,7 +71,8 @@
                 <h3 class="section-heading">Toàn bộ lịch sử hộ</h3>
                 <p class="form-hint" th:if="${#lists.isEmpty(memberships)}">Nhân khẩu chưa có liên kết thành viên hộ.</p>
                 <div class="timeline" th:each="membership : ${memberships}">
-                    <strong th:text="|${membership.householdCode} · ${membership.role == 'CHU_HO' ? 'Chủ hộ' : 'Thành viên'}|"></strong>
+                    <strong><a th:href="@{/cu-tru/ho-khau/{id}(id=${membership.householdId},asOf=${membership.start})}"
+                               th:text="|${membership.householdCode} · ${membership.role == 'CHU_HO' ? 'Chủ hộ' : 'Thành viên'}|"></a></strong>
                     <span th:text="|Hiệu lực từ ${membership.start} đến ${membership.end ?: 'hiện tại'}|"></span>
                     <span th:if="${membership.relationship != null}" th:text="${membership.relationship}"></span>
                 </div>

@@ -1,0 +1,95 @@
+package vn.edu.hust.it3180.bluemoon.web;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
+import vn.edu.hust.it3180.bluemoon.account.AccountService;
+import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(HouseholdController.class)
+@Import(SecurityConfiguration.class)
+class HouseholdControllerTest {
+    private static final LocalDate DATE = LocalDate.of(2026, 12, 1);
+    private static final BigDecimal AREA = new BigDecimal("75.00");
+    private static final String HOUSEHOLDS = "/cu-tru/ho-khau";
+    private static final String APARTMENTS = "/cu-tru/can-ho";
+
+    @Autowired MockMvc mvc;
+    @MockitoBean AccountService accounts;
+    @MockitoBean HouseholdService service;
+
+    @Test
+    void rendersListsAndDatedDetailsWithResidentPickerAndLinks() throws Exception {
+        var apartment = new HouseholdService.Apartment(2, "302", (short) 3, null);
+        var household = new HouseholdService.Household(1, "BM-H01", null);
+        var area = new HouseholdService.Area(AREA, DATE, null);
+        var occupancy = new HouseholdService.Occupancy(3, 2, 1, "302", "BM-H01", DATE, null);
+        var head = new HouseholdService.Member(4, 5, "Nguyễn Minh An", true, null, DATE, null);
+        var member = new HouseholdService.Member(5, 6, "Trần Thu Hà", false, "Người thân", DATE, null);
+        var billing = new HouseholdService.BillingResidence(1, "BM-H01", 2, "302", 3, DATE, null, AREA, 2);
+        when(service.apartments()).thenReturn(List.of(apartment));
+        when(service.households()).thenReturn(List.of(household));
+        when(service.apartmentDetail(2)).thenReturn(new HouseholdService.ApartmentDetail(apartment, List.of(area),
+                List.of(occupancy)));
+        when(service.householdDetail(1, DATE)).thenReturn(new HouseholdService.HouseholdDetail(household,
+                List.of(occupancy), List.of(head, member), billing));
+
+        mvc.perform(get(HOUSEHOLDS).with(operator())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"headId\"")))
+                .andExpect(content().string(containsString("data-url=\"/api/cu-tru/nhan-khau\"")));
+        mvc.perform(get(APARTMENTS).with(operator())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/cu-tru/can-ho/2\"")));
+        mvc.perform(get(APARTMENTS + "/2").with(operator()).param("asOf", DATE.toString()))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("75.00 m²")))
+                .andExpect(content().string(containsString("value=\"2026-12-01\"")))
+                .andExpect(content().string(containsString("BM-H01")));
+        mvc.perform(get(HOUSEHOLDS + "/1").with(operator()).param("asOf", DATE.toString()))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Nguyễn Minh An")))
+                .andExpect(content().string(containsString("75.00 m²")))
+                .andExpect(content().string(containsString("data-household-id=\"1\"")))
+                .andExpect(content().string(containsString("href=\"/thu-phi?ho=BM-H01\"")));
+    }
+
+    @Test
+    void protectsWritesAndReturnsActionableValidation() throws Exception {
+        when(service.createHousehold("BM-H01", 2, 5L, DATE, null, 10L)).thenReturn(1L);
+        when(service.createHousehold("BM-H01", 2, null, DATE, null, 10L))
+                .thenThrow(new IllegalArgumentException("Hãy chọn chủ hộ."));
+        mvc.perform(get(HOUSEHOLDS)).andExpect(redirectedUrlPattern("**/dang-nhap"));
+        mvc.perform(post(HOUSEHOLDS).with(operator())).andExpect(status().isForbidden());
+        mvc.perform(post(HOUSEHOLDS).with(operator()).with(csrf()).param("code", "BM-H01")
+                        .param("apartmentId", "2").param("start", DATE.toString()))
+                .andExpect(redirectedUrl(HOUSEHOLDS)).andExpect(flash().attribute("error", "Hãy chọn chủ hộ."));
+        mvc.perform(post(HOUSEHOLDS).with(operator()).with(csrf()).param("code", "BM-H01")
+                        .param("apartmentId", "2").param("headId", "5").param("start", DATE.toString()))
+                .andExpect(redirectedUrl(HOUSEHOLDS + "/1?asOf=2026-12-01"));
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor operator() {
+        var account = new AccountIdentity(10L, "operator", "Nghiệp vụ", AccountIdentity.Role.NGHIEP_VU);
+        return authentication(UsernamePasswordAuthenticationToken.authenticated(account, null,
+                List.of(new SimpleGrantedAuthority("ROLE_NGHIEP_VU"))));
+    }
+}
