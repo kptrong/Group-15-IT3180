@@ -1,7 +1,12 @@
 package vn.edu.hust.it3180.bluemoon.web;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -15,25 +20,48 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
+import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 
 @Controller
 public class WorkspaceController {
-    private final AccountService accounts;
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
-    public WorkspaceController(AccountService accounts) {
+    private final AccountService accounts;
+    private final PaymentSlips slips;
+
+    public WorkspaceController(AccountService accounts, PaymentSlips slips) {
         this.accounts = accounts;
+        this.slips = slips;
     }
 
-    @GetMapping({"/", "/{section:khoan-thu|thong-ke}"})
+    @GetMapping({"/", "/{section:khoan-thu}"})
     String workspace(@PathVariable(required = false) String section,
                      @AuthenticationPrincipal AccountIdentity identity, Model model) {
         String current = section == null ? "tong-quan" : section;
         String title = switch (current) {
             case "khoan-thu" -> "Khoản thu";
-            case "thong-ke" -> "Thống kê";
             default -> "Tổng quan";
         };
         return view(model, identity, current, title);
+    }
+
+    @GetMapping("/thong-ke")
+    String reporting(@RequestParam(required = false) String ky,
+                     @AuthenticationPrincipal AccountIdentity identity,
+                     Model model, HttpServletResponse response) throws SQLException {
+        try {
+            LocalDate today = LocalDate.now(VIETNAM);
+            YearMonth month = ky == null ? YearMonth.from(today) : YearMonth.parse(ky);
+            if (ky != null && (month.getYear() < 1000 || month.getYear() > 9999 || !month.toString().equals(ky))) {
+                throw new DateTimeParseException("Kỳ phí không hợp lệ", ky, 0);
+            }
+            model.addAttribute("reportMonth", month.toString());
+            model.addAttribute("reportTotals", slips.reconcile(month, today));
+        } catch (DateTimeParseException invalidMonth) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            model.addAttribute("reportError", "Chọn kỳ phí theo định dạng YYYY-MM.");
+        }
+        return view(model, identity, "thong-ke", "Thống kê");
     }
 
     @GetMapping("/tai-khoan")

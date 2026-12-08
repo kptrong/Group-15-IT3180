@@ -123,7 +123,7 @@ public class PaymentSlips {
 
     /**
      * Tổng đối soát kỳ tháng tính trực tiếp bằng SQL, độc lập với danh sách.
-     * Quy tắc giống FeeReport của TV07: đã thu lấy từ thanh_toan_phieu, còn phải thu chỉ gồm BAT_BUOC.
+     * Màn hình Thống kê cũng dùng kết quả này. Đã thu lấy từ thanh_toan_phieu, còn phải thu chỉ gồm BAT_BUOC.
      */
     public Reconciliation reconcile(YearMonth month, LocalDate asOf) throws SQLException {
         String sql = """
@@ -299,7 +299,7 @@ public class PaymentSlips {
         }
     }
 
-    /** outstanding: phí bắt buộc chưa thu (cùng quy tắc với FeeReport của TV07); thu hộ tách riêng. */
+    /** outstanding: phí bắt buộc chưa thu. Thu hộ được tổng hợp riêng. */
     public record Summary(int count, BigDecimal collected, BigDecimal outstanding, BigDecimal onBehalfOutstanding,
                           int cancelled) {
     }
