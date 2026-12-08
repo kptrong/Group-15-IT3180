@@ -125,3 +125,26 @@ th { color: var(--muted); font-size: .82rem; }
     .sidebar-nav { display: flex; flex-wrap: wrap; }
     .sidebar-nav a { padding: .58rem .68rem; }
 }
+
+/* TV06 · Thu phí */
+.workspace-content > .panel + .panel { margin-top: 1rem; }
+.filter-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; align-items: end; }
+.filter-form label { display: block; margin-bottom: .35rem; font-size: .91rem; font-weight: 650; }
+.filter-form input, .filter-form select { width: 100%; }
+.filter-actions { display: flex; gap: .5rem; }
+.filter-actions .button { text-decoration: none; display: inline-flex; align-items: center; }
+.status-tag { display: inline-block; padding: .18rem .5rem; border-radius: 999px; font-size: .8rem; font-weight: 650; background: #edf2fb; color: #304b86; }
+.status-DA_THU { background: #eef9f4; color: #215c4a; }
+.status-QUA_HAN { background: #fff1f4; color: #82283c; }
+.status-DA_HUY { background: #f1f2f4; color: #5b6170; text-decoration: line-through; }
+.sub-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.6rem 0 1.2rem; }
+.sub-nav a { padding: .45rem .75rem; border-radius: .5rem; border: 1px solid var(--border); color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9rem; background: #fff; }
+.sub-nav a[aria-current="page"] { background: #304b86; border-color: #304b86; color: #fff; }
+.workspace-content > .resident-layout + .panel, .workspace-content > .panel + .resident-layout { margin-top: 1rem; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; margin: 0 0 1.2rem; }
+.facts dt { color: var(--muted); font-size: .88rem; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.panel form + form { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+.panel h3 { margin: 0 0 .3rem; font-size: 1rem; }
+td.wrap { white-space: normal; max-width: 18rem; overflow-wrap: anywhere; }
+.danger { color: #82283c; border-color: #efc5cf; }

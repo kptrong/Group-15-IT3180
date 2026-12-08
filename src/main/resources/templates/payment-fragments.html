@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="sidebar" th:fragment="sidebar">
+    <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+    <nav class="sidebar-nav" aria-label="Điều hướng chính">
+        <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru}">Cư trú</a>
+        <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}" aria-current="page">Thu phí</a>
+        <a th:href="@{/thong-ke}">Thống kê</a>
+        <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
+    </nav>
+</aside>
+<header class="topbar" th:fragment="topbar"><span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
+    <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
+<nav class="sub-nav" aria-label="Thu phí" th:fragment="tabs(current)">
+    <a th:href="@{/thu-phi}" th:aria-current="${current == 'phieu' ? 'page' : null}">Phiếu thu</a>
+    <a th:href="@{/thu-phi/dong-gop}" th:aria-current="${current == 'dong-gop' ? 'page' : null}">Đóng góp tự nguyện</a>
+    <a th:href="@{/thu-phi/doi-soat}" th:aria-current="${current == 'doi-soat' ? 'page' : null}">Đối soát</a>
+</nav>
+</body>
+</html>

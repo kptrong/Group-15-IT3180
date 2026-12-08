@@ -10,7 +10,7 @@
     <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
     <nav class="sidebar-nav" aria-label="Điều hướng chính">
         <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru/nhan-khau}" aria-current="page">Cư trú</a>
-        <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thong-ke}">Thống kê</a>
+        <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a><a th:href="@{/thong-ke}">Thống kê</a>
         <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
     </nav>
 </aside>
