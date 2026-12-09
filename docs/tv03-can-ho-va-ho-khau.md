@@ -1,5 +1,7 @@
 # TV03 · Căn hộ, hộ khẩu và thành viên
 
+Xem [nghiệm thu Ngày 2 và bàn giao TV05](tv03-buoi-2.md) để chạy luồng từ cư dân nhập trên ứng dụng đến phiếu quản lý của hộ ở đầu kỳ.
+
 ## Chạy thử
 
 Khởi động BlueMoon theo [README](../README.md) với cơ sở dữ liệu thử riêng. Flyway V2 thêm các hồ sơ nhân khẩu hư cấu để chọn trên giao diện. Dùng cơ sở dữ liệu thử chưa nạp bộ demo TV05 hoặc TV07 vì các bộ đó cũng dùng mã hộ `BM-H01`.
