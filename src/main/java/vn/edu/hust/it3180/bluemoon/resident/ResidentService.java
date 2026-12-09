@@ -31,25 +31,25 @@ public class ResidentService {
         String normalized = clean(query);
         Long idMatch = parsePositiveId(normalized);
         String likePattern = "%" + escapeLike(normalized) + "%";
-        String upperLikePattern = "%" + escapeLike(normalized.toUpperCase(Locale.ROOT)) + "%";
+        String identityPattern = "%" + escapeLike(normalizeIdentity(query)) + "%";
         String sql = """
                 SELECT id, ho_ten, so_dinh_danh, ngay_sinh, dien_thoai, ghi_chu
                 FROM nhan_khau
                 WHERE (? = ''
-                       OR (? IS NOT NULL AND id = ?)
+                       OR id = ?
                        OR ho_ten LIKE ? ESCAPE '!'
                        OR UPPER(so_dinh_danh) LIKE ? ESCAPE '!'
                        OR dien_thoai LIKE ? ESCAPE '!')
-                ORDER BY id DESC
+                ORDER BY (id = ?) DESC, id DESC
                 LIMIT 200
                 """;
         try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setString(1, normalized);
             setOptionalId(statement, 2, idMatch);
-            setOptionalId(statement, 3, idMatch);
-            statement.setString(4, likePattern);
-            statement.setString(5, upperLikePattern);
-            statement.setString(6, likePattern);
+            statement.setString(3, likePattern);
+            statement.setString(4, identityPattern);
+            statement.setString(5, likePattern);
+            setOptionalId(statement, 6, idMatch);
             try (var rows = statement.executeQuery()) {
                 var result = new ArrayList<Resident>();
                 while (rows.next()) {
@@ -64,7 +64,7 @@ public class ResidentService {
         String normalized = clean(query);
         Long idMatch = parsePositiveId(normalized);
         String likePattern = "%" + escapeLike(normalized) + "%";
-        String upperLikePattern = "%" + escapeLike(normalized.toUpperCase(Locale.ROOT)) + "%";
+        String identityPattern = "%" + escapeLike(normalizeIdentity(query)) + "%";
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
 
         String sql = """
@@ -78,11 +78,11 @@ public class ResidentService {
                        ) AS du_dieu_kien
                 FROM nhan_khau n
                 WHERE (? = ''
-                       OR (? IS NOT NULL AND n.id = ?)
+                       OR n.id = ?
                        OR n.ho_ten LIKE ? ESCAPE '!'
                        OR UPPER(n.so_dinh_danh) LIKE ? ESCAPE '!'
                        OR n.dien_thoai LIKE ? ESCAPE '!')
-                ORDER BY n.ho_ten, n.id
+                ORDER BY (n.id = ?) DESC, n.ho_ten, n.id
                 LIMIT 100
                 """;
         try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
@@ -92,10 +92,10 @@ public class ResidentService {
             setOptionalId(statement, 4, householdId);
             statement.setString(5, normalized);
             setOptionalId(statement, 6, idMatch);
-            setOptionalId(statement, 7, idMatch);
-            statement.setString(8, likePattern);
-            statement.setString(9, upperLikePattern);
-            statement.setString(10, likePattern);
+            statement.setString(7, likePattern);
+            statement.setString(8, identityPattern);
+            statement.setString(9, likePattern);
+            setOptionalId(statement, 10, idMatch);
             try (var rows = statement.executeQuery()) {
                 var result = new ArrayList<ResidentCandidate>();
                 while (rows.next()) {
@@ -506,7 +506,7 @@ public class ResidentService {
             errors.put("name", "Họ và tên tối đa 120 ký tự.");
         }
 
-        String normalizedIdentity = clean(identity).replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        String normalizedIdentity = normalizeIdentity(identity);
         if (!normalizedIdentity.isEmpty() && !normalizedIdentity.matches("[A-Z0-9-]{6,20}")) {
             errors.put("identityNumber", "Số định danh chỉ gồm chữ, số hoặc dấu gạch nối (6–20 ký tự).");
         }
@@ -552,6 +552,10 @@ public class ResidentService {
 
     private static String clean(String value) {
         return value == null ? "" : value.strip();
+    }
+
+    private static String normalizeIdentity(String value) {
+        return clean(value).replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
     }
 
     private static String blankToNull(String value) {
