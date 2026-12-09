@@ -30,6 +30,45 @@ class MonthlyChargesTest {
                 .hasMessageContaining("đơn giá");
     }
 
+    @Test void missingAreaAndRateIdentifyBothInputs() {
+        assertThatThrownBy(() -> MonthlyCharges.areaAmount(null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("diện tích")
+                .hasMessageContaining("đơn giá");
+    }
+
+    @Test void missingInputMessagesIdentifyFieldAndOwner() {
+        LocalDate dec1 = LocalDate.of(2026, 12, 1);
+        assertThat(MonthlyCharges.missingAreaMessage("302", dec1))
+                .contains("diện tích", "302", "2026-12-01", "TV03");
+        assertThat(MonthlyCharges.missingRateMessage("QL", "DIEN_TICH", dec1))
+                .contains("đơn giá", "QL", "2026-12-01", "TV04");
+        assertThat(MonthlyCharges.missingRateMessage("DV", "CO_DINH", dec1))
+                .contains("đơn giá cố định", "DV", "TV04");
+        assertThat(MonthlyCharges.missingRateMessage("TV", "THANH_VIEN", dec1))
+                .contains("đơn giá theo thành viên", "TV", "TV04");
+    }
+
+    @Test void normalizesFeeCodeToUppercaseTrimmed() {
+        assertThat(MonthlyCharges.normalizeFeeCode(null)).isEmpty();
+        assertThat(MonthlyCharges.normalizeFeeCode("   ")).isEmpty();
+        assertThat(MonthlyCharges.normalizeFeeCode(" ql ")).isEqualTo("QL");
+        assertThat(MonthlyCharges.normalizeFeeCode("tv04_dv")).isEqualTo("TV04_DV");
+    }
+
+    @Test void itemExposesHandoffMetadataAndStatusLabel() {
+        var slip = new MonthlyCharges.Item("BM-H01", "QL", 1L, "TAO_MOI", "{}",
+                new BigDecimal("525000"), LocalDate.of(2026, 12, 31), "CHUA_THU");
+        assertThat(slip.amount()).isEqualByComparingTo("525000");
+        assertThat(slip.dueDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(slip.slipStatusLabel()).isEqualTo("Chưa thu");
+        assertThat(new MonthlyCharges.Item("BM-H01", "QL", 1L, "DA_CO", "{}",
+                new BigDecimal("525000"), LocalDate.of(2026, 12, 31), "DA_THU").slipStatusLabel())
+                .isEqualTo("Đã thu");
+        assertThat(new MonthlyCharges.Item("BM-H01", "QL", null, "THIEU_DU_LIEU", "Thiếu diện tích")
+                .slipStatusLabel()).isEmpty();
+    }
+
     @Test void roundsHalfDongUp() {
         assertThat(MonthlyCharges.areaAmount(new BigDecimal("1.5"), BigDecimal.ONE))
                 .isEqualByComparingTo("2");

@@ -57,12 +57,17 @@
                 <div th:if="${result != null}">
                     <h3 th:text="|Kết quả kỳ ${periodLabel != null ? periodLabel : month} · Lần sinh #${result.run}|"></h3>
                     <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.count('THIEU_DU_LIEU')} · Miễn ${result.count('MIEN')}|"></p>
+                    <p th:if="${month != null and !#strings.isEmpty(month)}">
+                        <a th:href="@{/thu-phi(ky=${month})}">Mở danh sách Thu phí kỳ này</a>
+                    </p>
                     <p th:if="${#lists.isEmpty(result.items)}">Không có phiếu nào phát sinh cho kỳ đã chọn.</p>
                     <ul class="request-list" th:unless="${#lists.isEmpty(result.items)}">
                         <li th:each="item : ${result.items}">
                             <div class="request-details">
                                 <strong th:text="|${item.household} · ${item.fee}|"></strong>
-                                <span th:if="${item.id != null}" th:text="|Phiếu #${item.id} · ${item.status == 'TAO_MOI' ? 'Tạo mới' : 'Đã có'}|"></span>
+                                <span th:if="${item.id != null}"
+                                      th:text="|Phiếu #${item.id} · ${item.status == 'TAO_MOI' ? 'Tạo mới' : 'Đã có'}${item.amount != null ? ' · ' + #numbers.formatInteger(item.amount, 1, 'POINT') + ' đồng' : ''}${item.dueDate != null ? ' · Hạn ' + item.dueDate.toString() : ''}${item.slipStatus != null ? ' · ' + item.slipStatusLabel() : ''}|"></span>
+                                <a th:if="${item.id != null}" th:href="@{/thu-phi/{id}(id=${item.id})}">Mở phiếu bên Thu phí</a>
                                 <details th:if="${item.id != null}"><summary>Căn cứ tính và số tiền gốc (đồng)</summary>
                                     <code th:text="${item.detail}"></code>
                                 </details>

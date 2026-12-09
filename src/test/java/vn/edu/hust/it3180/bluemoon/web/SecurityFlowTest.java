@@ -63,11 +63,26 @@ class SecurityFlowTest {
         String route = "/khoan-thu/sinh-phieu";
         mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
         mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
-        when(charges.generate(YearMonth.of(2026,12), "QL", 1)).thenReturn(new MonthlyCharges.Result(1,
-                List.of(new MonthlyCharges.Item("BM-H01","QL",1L,"TAO_MOI","525000"))));
-        mvc.perform(post(route).session(session).with(csrf()).param("month","2026-12").param("feeCode","QL"))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("Tạo mới 1")))
-                .andExpect(content().string(containsString("BM-H01"))).andExpect(content().string(containsString("525000")));
+        var firstItem = new MonthlyCharges.Item("BM-H01", "QL", 1L, "TAO_MOI",
+                "{\"ma_can\":\"302\",\"dien_tich_m2\":75.00,\"don_gia_vnd_m2\":7000,\"so_tien\":525000}",
+                new BigDecimal("525000"), LocalDate.of(2026, 12, 31), "CHUA_THU");
+        when(charges.generate(YearMonth.of(2026, 12), "QL", 1))
+                .thenReturn(new MonthlyCharges.Result(1, List.of(firstItem)))
+                .thenReturn(new MonthlyCharges.Result(2, List.of(new MonthlyCharges.Item("BM-H01", "QL", 1L, "DA_CO",
+                        firstItem.detail(), new BigDecimal("525000"), LocalDate.of(2026, 12, 31), "CHUA_THU"))));
+        mvc.perform(post(route).session(session).with(csrf()).param("month", "2026-12").param("feeCode", " ql "))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tạo mới 1")))
+                .andExpect(content().string(containsString("BM-H01")))
+                .andExpect(content().string(containsString("525.000 đồng")))
+                .andExpect(content().string(containsString("Hạn 2026-12-31")))
+                .andExpect(content().string(containsString("Chưa thu")))
+                .andExpect(content().string(containsString("/thu-phi/1")))
+                .andExpect(content().string(containsString("/thu-phi?ky=2026-12")));
+        mvc.perform(post(route).session(session).with(csrf()).param("month", "2026-12").param("feeCode", "QL"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Đã có 1")))
+                .andExpect(content().string(containsString("Phiếu #1")));
     }
 
     @Test
