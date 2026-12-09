@@ -80,8 +80,7 @@ public class MonthlyCharges {
     }
 
     private Result generateMonthly(YearMonth month, String feeCode, Long operator, String sourceMode) throws SQLException {
-        if (month.getYear() < 1000 || month.getYear() > 9999)
-            throw new IllegalArgumentException("Năm phải từ 1000 đến 9999.");
+        MonthlyPeriods.validate(month);
         LocalDate day = month.atDay(1), end = month.atEndOfMonth();
         try (var connection = source.getConnection()) {
             connection.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
@@ -89,10 +88,7 @@ public class MonthlyCharges {
             var db = new BillingSql(connection);
             try {
                 // The unique period row serializes generation for the same month, including retries.
-                db.execute("INSERT INTO ky_thu(loai_ky,nam,thang) VALUES ('THANG',?,?) ON DUPLICATE KEY UPDATE id=id",
-                        month.getYear(), month.getMonthValue());
-                long period = db.rows("SELECT id FROM ky_thu WHERE loai_ky='THANG' AND nam=? AND thang=? FOR UPDATE",
-                        r -> r.getLong(1), month.getYear(), month.getMonthValue()).get(0);
+                long period = MonthlyPeriods.ensureLocked(db, month);
                 var fees = db.rows("""
                         SELECT id,ma_loai,cach_tinh FROM loai_khoan_thu
                         WHERE chu_ky='THANG' AND cach_tinh IN ('DIEN_TICH','CO_DINH','THANH_VIEN','GUI_XE','THONG_BAO')

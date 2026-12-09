@@ -29,6 +29,7 @@ public class SecurityConfiguration {
         return http.authorizeHttpRequests(rules -> rules
                         .requestMatchers("/css/**", "/dang-nhap", "/dang-ky", "/kich-hoat", "/error").permitAll()
                         .requestMatchers("/tai-khoan", "/tai-khoan/**").hasRole("CAP_TAI_KHOAN")
+                        .requestMatchers("/khoan-thu/thiet-lap", "/khoan-thu/thiet-lap/**").hasRole("CAP_TAI_KHOAN")
                         // TV06: sửa, hủy và ghi sai lệch phiếu chỉ dành cho người có quyền cấp tài khoản.
                         .requestMatchers(HttpMethod.POST, "/thu-phi/*/sua", "/thu-phi/*/huy", "/thu-phi/*/sai-lech")
                         .hasRole("CAP_TAI_KHOAN")

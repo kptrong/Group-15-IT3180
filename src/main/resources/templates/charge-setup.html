@@ -1,0 +1,132 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+    <section id="don-gia" class="panel">
+        <h2>Đơn giá theo diện tích</h2>
+        <p class="notice success" role="status" th:if="${rateSuccess != null}" th:text="${rateSuccess}"></p>
+        <p class="notice error" role="alert" th:if="${rateError != null}" th:text="${rateError}"></p>
+        <form class="filter-form" method="post" th:action="@{/khoan-thu/thiet-lap/don-gia}">
+            <div>
+                <label for="rate-code">Loại phí</label>
+                <select id="rate-code" name="code" required>
+                    <option value="">Chọn loại phí</option>
+                    <option th:each="option : ${rateOptions}" th:value="${option.code}"
+                            th:text="|${option.name} (${option.code})|" th:selected="${option.code == rateForm?.code}"></option>
+                </select>
+            </div>
+            <div>
+                <label for="rate-amount">Đơn giá (đồng/m²)</label>
+                <input id="rate-amount" name="amount" inputmode="decimal" maxlength="18" placeholder="7000" required
+                       th:value="${rateForm?.amount}">
+            </div>
+            <div>
+                <label for="rate-start">Ngày hiệu lực</label>
+                <input id="rate-start" name="start" type="date" min="1000-01-01" max="9999-12-31" required
+                       th:value="${rateForm?.start}">
+            </div>
+            <button type="submit" class="button primary">Lưu đơn giá</button>
+        </form>
+        <p class="form-hint">TV05 áp dụng đơn giá có hiệu lực vào ngày đầu tháng. Ngày hết hiệu lực là ngày đầu tiên ngừng áp dụng.</p>
+        <ul class="request-list">
+            <li th:each="option : ${rateOptions}">
+                <div class="request-details">
+                    <h3 th:text="|${option.name} (${option.code})|"></h3>
+                    <p th:if="${#lists.isEmpty(option.history)}">Chưa có đơn giá.</p>
+                    <div class="table-wrap" th:unless="${#lists.isEmpty(option.history)}">
+                        <table>
+                            <thead><tr><th scope="col">Đơn giá (đồng/m²)</th><th scope="col">Từ ngày</th><th scope="col">Hết hiệu lực</th></tr></thead>
+                            <tbody>
+                            <tr th:each="rate : ${option.history}">
+                                <td th:text="${#numbers.formatDecimal(rate.amount, 1, 'POINT', 4, 'COMMA')}"></td>
+                                <td th:text="${rate.start}"></td>
+                                <td th:text="${rate.end ?: 'Chưa xác định'}"></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </li>
+        </ul>
+    </section>
+
+    <section id="ky-thu" class="panel">
+        <h2>Kỳ thu tháng</h2>
+        <p class="notice success" role="status" th:if="${periodSuccess != null}" th:text="${periodSuccess}"></p>
+        <p class="notice error" role="alert" th:if="${periodError != null}" th:text="${periodError}"></p>
+        <form class="report-filter" method="get" th:action="@{/khoan-thu/thiet-lap#ky-thu}">
+            <div>
+                <label for="period-filter">Tháng và năm cần tra</label>
+                <input id="period-filter" name="periodMonth" type="month" min="1000-01" max="9999-12"
+                       th:value="${periodMonth}" required>
+            </div>
+            <button type="submit" class="button outline">Tra cứu</button>
+            <a th:href="@{/khoan-thu/thiet-lap#ky-thu}">Tất cả kỳ</a>
+        </form>
+        <form class="report-filter" method="post" th:action="@{/khoan-thu/thiet-lap/ky-thu}">
+            <div>
+                <label for="period-create">Tháng và năm cần tạo hoặc chọn</label>
+                <input id="period-create" name="periodMonth" type="month" min="1000-01" max="9999-12"
+                       th:value="${periodMonth}" required>
+            </div>
+            <button type="submit" class="button primary">Tạo hoặc chọn kỳ</button>
+        </form>
+        <p th:if="${#lists.isEmpty(periods) and periodError == null}">Chưa có kỳ thu phù hợp.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(periods)}">
+            <table>
+                <thead><tr><th scope="col">Kỳ tháng</th><th scope="col">Hạn nộp mặc định</th><th scope="col">Thao tác</th></tr></thead>
+                <tbody>
+                <tr th:each="period : ${periods}">
+                    <td th:text="${period.month}"></td>
+                    <td th:text="${period.dueDate()}"></td>
+                    <td><a th:href="@{/khoan-thu(month=${period.month.toString()})}">Chọn kỳ để sinh phiếu</a></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="dot-dong-gop" class="panel">
+        <h2>Đợt đóng góp tự nguyện</h2>
+        <p class="notice success" role="status" th:if="${campaignSuccess != null}" th:text="${campaignSuccess}"></p>
+        <p class="notice error" role="alert" th:if="${campaignError != null}" th:text="${campaignError}"></p>
+        <form class="fields" method="post" th:action="@{/khoan-thu/thiet-lap/dot-dong-gop}">
+            <label for="fund-code">Mã quỹ</label>
+            <input id="fund-code" name="fundCode" list="fund-options" maxlength="32" required th:value="${campaignForm?.fundCode}">
+            <datalist id="fund-options">
+                <option th:each="fund : ${funds}" th:value="${fund.code}" th:label="${fund.name}"></option>
+            </datalist>
+            <label for="fund-name">Tên quỹ (nếu tạo quỹ mới)</label>
+            <input id="fund-name" name="fundName" maxlength="120" th:value="${campaignForm?.fundName}">
+            <label for="batch-code">Mã đợt</label>
+            <input id="batch-code" name="batchCode" maxlength="40" required th:value="${campaignForm?.batchCode}">
+            <label for="batch-name">Tên đợt</label>
+            <input id="batch-name" name="batchName" maxlength="120" required th:value="${campaignForm?.batchName}">
+            <label for="batch-purpose">Mục đích (tùy chọn)</label>
+            <input id="batch-purpose" name="purpose" maxlength="255" th:value="${campaignForm?.purpose}">
+            <label for="batch-start">Ngày mở</label>
+            <input id="batch-start" name="start" type="date" min="1000-01-01" max="9999-12-31" required
+                   th:value="${campaignForm?.start}">
+            <label for="batch-end">Ngày kết thúc</label>
+            <input id="batch-end" name="end" type="date" min="1000-01-01" max="9999-12-31" required
+                   th:value="${campaignForm?.end}">
+            <label for="batch-suggested">Mức gợi ý (đồng, tùy chọn)</label>
+            <input id="batch-suggested" name="suggested" inputmode="numeric" maxlength="16" th:value="${campaignForm?.suggested}">
+            <button type="submit" class="button primary">Mở đợt đóng góp</button>
+        </form>
+        <p th:if="${#lists.isEmpty(campaigns)}">Chưa có đợt đóng góp.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(campaigns)}">
+            <table>
+                <thead><tr><th scope="col">Đợt</th><th scope="col">Quỹ</th><th scope="col">Mục đích</th>
+                    <th scope="col">Thời gian</th><th scope="col">Mức gợi ý</th><th scope="col">Trạng thái</th></tr></thead>
+                <tbody>
+                <tr th:each="campaign : ${campaigns}">
+                    <td th:text="|${campaign.name} (${campaign.code})|"></td>
+                    <td th:text="${campaign.fund}"></td>
+                    <td th:text="${campaign.purpose ?: '—'}"></td>
+                    <td th:text="|${campaign.start} – ${campaign.end}|"></td>
+                    <td th:text="${campaign.suggested == null ? '—' : #numbers.formatInteger(campaign.suggested, 1, 'POINT')}"></td>
+                    <td th:text="${campaign.open ? 'Mở' : 'Đóng'}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</th:block>
