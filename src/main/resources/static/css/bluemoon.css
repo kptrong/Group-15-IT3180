@@ -73,6 +73,8 @@ input, select { min-width: 0; max-width: 100%; padding: .7rem .78rem; color: var
 .notice { padding: .78rem .9rem; border-radius: .58rem; margin-bottom: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
 .error { color: #82283c; border: 1px solid #efc5cf; background: #fff1f4; }
 .success { color: #215c4a; border: 1px solid #bcded1; background: #eef9f4; }
+.field-error { color: #82283c; font-size: .86rem; margin: -.25rem 0 .4rem; line-height: 1.35; }
+.input-invalid { border-color: #c84b67; background: #fff9fa; }
 .activation-code { display: inline-block; margin-top: .5rem; padding: .3rem .5rem; background: #fff; border-radius: .3rem; }
 
 .workspace { display: grid; grid-template-columns: 15.25rem minmax(0, 1fr); min-height: 100vh; }

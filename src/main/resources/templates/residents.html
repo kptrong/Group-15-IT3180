@@ -21,23 +21,58 @@
         <h1>Nhân khẩu và hồ sơ cư trú</h1>
         <nav th:replace="~{residence-fragments :: tabs('residents')}"></nav>
         <p class="intro">Tra cứu theo ID, họ tên, số định danh hoặc số điện thoại. Số định danh được chuẩn hóa chữ hoa và không được trùng.</p>
+        <p class="notice success" role="status" th:if="${createdId != null}">
+            Đã tạo hồ sơ nhân khẩu <strong th:text="|#${createdId}|"></strong>.
+            <a th:href="@{/cu-tru/nhan-khau/{id}(id=${createdId})}">Mở hồ sơ chi tiết</a>
+        </p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
         <div class="resident-layout">
             <section class="panel">
                 <h2>Thêm nhân khẩu</h2>
                 <form class="fields" method="post" th:action="@{/cu-tru/nhan-khau}">
-                    <label for="name">Họ và tên</label><input id="name" name="name" maxlength="120" required>
-                    <label for="identityNumber">Số định danh</label><input id="identityNumber" name="identityNumber" maxlength="20" autocomplete="off">
-                    <label for="birthDate">Ngày sinh</label><input id="birthDate" name="birthDate" type="date">
-                    <label for="phone">Điện thoại</label><input id="phone" name="phone" maxlength="20">
-                    <label for="note">Ghi chú</label><input id="note" name="note" maxlength="255">
+                    <label for="name">Họ và tên <span aria-hidden="true">*</span></label>
+                    <input id="name" name="name" maxlength="120" required th:value="${formName}"
+                           th:classappend="${fieldErrors['name'] != null ? 'input-invalid' : ''}"
+                           aria-describedby="name-error">
+                    <p id="name-error" class="field-error" role="alert"
+                       th:if="${fieldErrors['name'] != null}" th:text="${fieldErrors['name']}"></p>
+
+                    <label for="identityNumber">Số định danh</label>
+                    <input id="identityNumber" name="identityNumber" maxlength="20" autocomplete="off"
+                           th:value="${formIdentityNumber}"
+                           th:classappend="${fieldErrors['identityNumber'] != null ? 'input-invalid' : ''}"
+                           aria-describedby="identity-error">
+                    <p id="identity-error" class="field-error" role="alert"
+                       th:if="${fieldErrors['identityNumber'] != null}" th:text="${fieldErrors['identityNumber']}"></p>
+
+                    <label for="birthDate">Ngày sinh</label>
+                    <input id="birthDate" name="birthDate" type="date" th:value="${formBirthDate}"
+                           th:classappend="${fieldErrors['birthDate'] != null ? 'input-invalid' : ''}"
+                           aria-describedby="birthDate-error">
+                    <p id="birthDate-error" class="field-error" role="alert"
+                       th:if="${fieldErrors['birthDate'] != null}" th:text="${fieldErrors['birthDate']}"></p>
+
+                    <label for="phone">Điện thoại</label>
+                    <input id="phone" name="phone" maxlength="20" th:value="${formPhone}"
+                           th:classappend="${fieldErrors['phone'] != null ? 'input-invalid' : ''}"
+                           aria-describedby="phone-error">
+                    <p id="phone-error" class="field-error" role="alert"
+                       th:if="${fieldErrors['phone'] != null}" th:text="${fieldErrors['phone']}"></p>
+
+                    <label for="note">Ghi chú</label>
+                    <input id="note" name="note" maxlength="255" th:value="${formNote}"
+                           th:classappend="${fieldErrors['note'] != null ? 'input-invalid' : ''}"
+                           aria-describedby="note-error">
+                    <p id="note-error" class="field-error" role="alert"
+                       th:if="${fieldErrors['note'] != null}" th:text="${fieldErrors['note']}"></p>
+
                     <button class="button primary" type="submit">Tạo hồ sơ</button>
                 </form>
             </section>
             <section class="panel">
                 <h2>Danh sách nhân khẩu</h2>
                 <form class="search-form" method="get" th:action="@{/cu-tru/nhan-khau}">
-                    <label for="q">Tìm theo họ tên, số định danh hoặc điện thoại</label>
+                    <label for="q">Tìm theo ID, họ tên, số định danh hoặc điện thoại</label>
                     <div class="search-row"><input id="q" name="q" th:value="${query}" maxlength="120">
                         <button class="button primary" type="submit">Tìm</button></div>
                 </form>

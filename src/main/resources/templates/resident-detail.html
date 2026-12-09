@@ -20,11 +20,31 @@
         <div class="resident-layout">
             <section class="panel"><h2>Thông tin nhân khẩu</h2>
                 <form class="fields" method="post" th:action="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}">
-                    <label for="name">Họ và tên</label><input id="name" name="name" maxlength="120" required th:value="${resident.name}">
-                    <label for="identityNumber">Số định danh</label><input id="identityNumber" name="identityNumber" maxlength="20" th:value="${resident.identityNumber}">
-                    <label for="birthDate">Ngày sinh</label><input id="birthDate" name="birthDate" type="date" th:value="${resident.birthDate}">
-                    <label for="phone">Điện thoại</label><input id="phone" name="phone" maxlength="20" th:value="${resident.phone}">
-                    <label for="note">Ghi chú</label><input id="note" name="note" maxlength="255" th:value="${resident.note}">
+                    <label for="name">Họ và tên</label>
+                    <input id="name" name="name" maxlength="120" required th:value="${resident.name}"
+                           th:classappend="${fieldErrors != null and fieldErrors['name'] != null ? 'input-invalid' : ''}">
+                    <p class="field-error" role="alert"
+                       th:if="${fieldErrors != null and fieldErrors['name'] != null}" th:text="${fieldErrors['name']}"></p>
+                    <label for="identityNumber">Số định danh</label>
+                    <input id="identityNumber" name="identityNumber" maxlength="20" th:value="${resident.identityNumber}"
+                           th:classappend="${fieldErrors != null and fieldErrors['identityNumber'] != null ? 'input-invalid' : ''}">
+                    <p class="field-error" role="alert"
+                       th:if="${fieldErrors != null and fieldErrors['identityNumber'] != null}" th:text="${fieldErrors['identityNumber']}"></p>
+                    <label for="birthDate">Ngày sinh</label>
+                    <input id="birthDate" name="birthDate" type="date" th:value="${resident.birthDate}"
+                           th:classappend="${fieldErrors != null and fieldErrors['birthDate'] != null ? 'input-invalid' : ''}">
+                    <p class="field-error" role="alert"
+                       th:if="${fieldErrors != null and fieldErrors['birthDate'] != null}" th:text="${fieldErrors['birthDate']}"></p>
+                    <label for="phone">Điện thoại</label>
+                    <input id="phone" name="phone" maxlength="20" th:value="${resident.phone}"
+                           th:classappend="${fieldErrors != null and fieldErrors['phone'] != null ? 'input-invalid' : ''}">
+                    <p class="field-error" role="alert"
+                       th:if="${fieldErrors != null and fieldErrors['phone'] != null}" th:text="${fieldErrors['phone']}"></p>
+                    <label for="note">Ghi chú</label>
+                    <input id="note" name="note" maxlength="255" th:value="${resident.note}"
+                           th:classappend="${fieldErrors != null and fieldErrors['note'] != null ? 'input-invalid' : ''}">
+                    <p class="field-error" role="alert"
+                       th:if="${fieldErrors != null and fieldErrors['note'] != null}" th:text="${fieldErrors['note']}"></p>
                     <button class="button primary" type="submit">Lưu thay đổi</button>
                 </form>
             </section>
@@ -58,12 +78,20 @@
                         <button class="button primary" type="submit">Tra lịch sử</button></div>
                 </form>
                 <h3 th:text="|Tình trạng ngày ${history.date}|"></h3>
-                <p class="form-hint" th:if="${#lists.isEmpty(history.memberships) and #lists.isEmpty(history.stays)}">Không có liên kết hộ hoặc hồ sơ cư trú hiệu lực tại ngày này.</p>
+                <p class="form-hint" th:if="${#lists.isEmpty(history.memberships)}">Không có liên kết thành viên hộ hiệu lực tại ngày này.</p>
                 <div class="timeline" th:each="membership : ${history.memberships}">
                     <strong><a th:href="@{/cu-tru/ho-khau/{id}(id=${membership.householdId},asOf=${asOf})}"
                                th:text="|${membership.householdCode} · ${membership.role == 'CHU_HO' ? 'Chủ hộ' : 'Thành viên'}|"></a></strong>
                     <span th:text="|Liên kết hộ hiệu lực từ ${membership.start}|"></span>
                 </div>
+                <h4>Căn hộ đang ở tại ngày tra cứu</h4>
+                <p class="form-hint" th:if="${#lists.isEmpty(history.residences)}">Không có căn hộ hiệu lực tại ngày này.</p>
+                <div class="timeline" th:each="residence : ${history.residences}">
+                    <strong th:text="|Hộ ${residence.householdCode} · Căn ${residence.apartmentCode}|"></strong>
+                    <span th:text="|Khoảng ở bắt đầu ${residence.start}; kết thúc ${residence.end ?: 'chưa kết thúc'}|"></span>
+                </div>
+                <h4>Hồ sơ tạm trú/tạm vắng hiệu lực</h4>
+                <p class="form-hint" th:if="${#lists.isEmpty(history.stays)}">Không có hồ sơ hiệu lực tại ngày này.</p>
                 <div class="timeline" th:each="stay : ${history.stays}">
                     <strong th:text="${stay.type == 'TAM_TRU' ? 'Tạm trú' : 'Tạm vắng'}"></strong>
                     <span th:text="${stay.reason}"></span>
