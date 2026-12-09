@@ -36,12 +36,14 @@ public class WorkspaceController {
 
     @GetMapping({"/", "/{section:khoan-thu}"})
     String workspace(@PathVariable(required = false) String section,
+                     @RequestParam(required = false) String month,
                      @AuthenticationPrincipal AccountIdentity identity, Model model) {
         String current = section == null ? "tong-quan" : section;
         String title = switch (current) {
             case "khoan-thu" -> "Khoản thu";
             default -> "Tổng quan";
         };
+        if ("khoan-thu".equals(current)) model.addAttribute("month", month);
         return view(model, identity, current, title);
     }
 

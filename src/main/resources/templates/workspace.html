@@ -12,7 +12,8 @@
         <nav class="sidebar-nav" aria-label="Điều hướng chính">
             <a th:href="@{/}" th:aria-current="${section == 'tong-quan' ? 'page' : null}">Tổng quan</a>
             <a th:href="@{/cu-tru}" th:aria-current="${section == 'cu-tru' ? 'page' : null}">Cư trú</a>
-            <a th:href="@{/khoan-thu}" th:aria-current="${section == 'khoan-thu' ? 'page' : null}">Khoản thu</a>
+            <a th:href="@{/khoan-thu}"
+               th:aria-current="${section == 'khoan-thu' or section == 'thiet-lap-khoan-thu' ? 'page' : null}">Khoản thu</a>
             <a th:href="@{/thu-phi}" th:aria-current="${section == 'thu-phi' ? 'page' : null}">Thu phí</a>
             <a th:href="@{/thong-ke}" th:aria-current="${section == 'thong-ke' ? 'page' : null}">Thống kê</a>
             <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}"
@@ -37,6 +38,9 @@
             </section>
 
             <section class="panel" th:if="${section == 'khoan-thu'}">
+                <p th:if="${account.role.name() == 'CAP_TAI_KHOAN'}">
+                    <a th:href="@{/khoan-thu/thiet-lap}">Thiết lập khoản thu</a>
+                </p>
                 <h2>Sinh phiếu tháng</h2>
                 <form th:action="@{/khoan-thu/sinh-phieu}" method="post">
                     <label>Kỳ thu <input name="month" type="month" th:value="${month}" required></label>
@@ -68,6 +72,10 @@
                     </ul>
                 </div>
             </section>
+
+            <th:block th:if="${section == 'thiet-lap-khoan-thu'}">
+                <div th:replace="~{charge-setup :: content}"></div>
+            </th:block>
 
             <section th:if="${section == 'thong-ke'}" aria-label="Thống kê thu phí theo kỳ">
                 <p class="notice error" th:if="${reportError != null}" role="alert" th:text="${reportError}"></p>
