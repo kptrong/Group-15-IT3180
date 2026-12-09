@@ -44,6 +44,8 @@ Mở **Thu phí** để tra phiếu theo mã hộ, kỳ tháng và tình trạng
 
 ## Cấp tài khoản và kiểm thử
 
+Luồng **Khoản thu → Sinh phiếu tháng** có [hướng dẫn TV05, dữ liệu thử và phiếu mẫu bàn giao TV06](docs/tv05-sinh-phieu.md). Flyway áp dụng thêm V3 để lưu đăng ký gửi xe, lịch sử giá và nguồn thu hộ.
+
 1. Người đăng ký chọn **Yêu cầu cấp tài khoản** trên màn hình đăng nhập và gửi thông tin liên hệ.
 2. Người có quyền mở **Cấp tài khoản** để duyệt hoặc từ chối. Khi duyệt, gửi mã kích hoạt hiển thị một lần cho người đăng ký qua kênh nội bộ. Mã có hiệu lực 24 giờ.
 3. Người đăng ký dùng **Kích hoạt tài khoản** để đặt mật khẩu. Sau khi kích hoạt mới có thể đăng nhập với quyền nghiệp vụ.

@@ -15,6 +15,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
+import vn.edu.hust.it3180.bluemoon.billing.MonthlyCharges;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 
@@ -32,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({PublicAccountController.class, WorkspaceController.class, ResidentController.class})
+@WebMvcTest({PublicAccountController.class, WorkspaceController.class, ResidentController.class, MonthlyChargeController.class})
 @Import(SecurityConfiguration.class)
 class SecurityFlowTest {
     @Autowired
@@ -47,10 +48,42 @@ class SecurityFlowTest {
     @MockitoBean
     ResidentService residents;
 
+    @MockitoBean
+    MonthlyCharges charges;
+
     @org.junit.jupiter.api.BeforeEach
     void residentPageDefaults() throws Exception {
         when(residents.search(org.mockito.ArgumentMatchers.anyString())).thenReturn(List.of());
         when(residents.households()).thenReturn(List.of());
+    }
+
+    @Test
+    void operatorGeneratesMonthlyBillFromWorkspace() throws Exception {
+        var session = loginAsOperator();
+        String route = "/khoan-thu/sinh-phieu";
+        mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
+        mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
+        when(charges.generate(YearMonth.of(2026,12), "QL", 1)).thenReturn(new MonthlyCharges.Result(1,
+                List.of(new MonthlyCharges.Item("BM-H01","QL",1L,"TAO_MOI","525000"))));
+        mvc.perform(post(route).session(session).with(csrf()).param("month","2026-12").param("feeCode","QL"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Tạo mới 1")))
+                .andExpect(content().string(containsString("BM-H01"))).andExpect(content().string(containsString("525000")));
+    }
+
+    @Test
+    void operatorGeneratesAnnualBillFromWorkspace() throws Exception {
+        var session = loginAsOperator();
+        String route = "/khoan-thu/sinh-phieu-nam";
+        mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
+        mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
+        when(charges.generateAnnual(2026, "", 1)).thenReturn(new MonthlyCharges.Result(2, List.of()));
+        mvc.perform(post(route).session(session).with(csrf()).param("year", "2026").param("annualFeeCode", ""))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Kết quả kỳ năm 2026")))
+                .andExpect(content().string(containsString("Tạo mới 0")));
+        mvc.perform(post(route).session(session).with(csrf()).param("year", "abc"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Nhập năm hợp lệ")));
     }
 
     @Test
