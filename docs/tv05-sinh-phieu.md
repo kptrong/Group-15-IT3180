@@ -1,6 +1,21 @@
 # TV05 · Sinh phiếu tháng và bàn giao TV06
 
-## Chạy thử trên giao diện
+## Chạy thử Buổi 2 (dữ liệu thực từ TV03 + TV04, bàn giao TV06)
+
+Không cần nạp SQL giả khi phần TV03 và TV04 đã có trên `main`. Dùng cùng kỳ tháng do TV01 chốt (ví dụ `2026-12`) trên một database thử sạch đã chạy Flyway (`V1`, `V2`, `V3`):
+
+1. **Đầu vào từ TV03 (Cư trú):** Tạo căn `302` diện tích `75 m²` (từ ngày trước hoặc bằng đầu kỳ, ví dụ `2026-11-01`), lập hộ `BM-H01` ở căn `302` với cư dân giả đã lưu (ví dụ `990000000001` – Nguyễn Minh An) làm chủ hộ.
+2. **Đầu vào từ TV04 (Khoản thu → Thiết lập khoản thu):** Tạo đơn giá `QL` = `7.000 đồng/m²` và `DV` = `10.000 đồng/m²` có hiệu lực tại đầu kỳ, tạo/chọn kỳ tháng đã chốt, và mở 1 đợt góp quỹ tự nguyện mà `BM-H01` chưa góp.
+3. **Sinh phiếu lần đầu (TV05):** Vào **Khoản thu → Sinh phiếu tháng**, chọn kỳ đã chốt (hoặc bấm *Chọn kỳ để sinh phiếu* từ màn hình TV04), nhập `QL` (hỗ trợ tự chuẩn hóa chữ hoa) rồi bấm **Sinh phiếu**:
+   - Kết quả hiển thị `Tạo mới 1 · Đã có 0 · Cần xử lý 0`, dòng `BM-H01 · QL`, **ID phiếu**, **525.000 đồng**, **hạn cuối kỳ**, **trạng thái Chưa thu**, phần mở rộng **Căn cứ tính và số tiền gốc** (`75 × 7.000 = 525.000`), và liên kết **Mở phiếu bên Thu phí** (`/thu-phi/{id}`).
+4. **Kiểm tra chạy lặp:** Bấm **Sinh phiếu** lại với cùng kỳ và mã `QL`:
+   - Kết quả hiển thị `Tạo mới 0 · Đã có 1`, giữ nguyên cùng **ID phiếu** và số tiền `525.000 đồng`, không sinh phiếu trùng.
+5. **Sinh phí dịch vụ cùng luồng:** Nhập `DV` (hoặc để trống mã loại phí để sinh toàn bộ phí tháng) rồi bấm **Sinh phiếu**:
+   - Phí dịch vụ `75 × 10.000 = 750.000 đồng` được sinh trực tiếp bằng cùng luồng TV05 (không cần nạp từ SQL mẫu); đợt đóng góp tự nguyện không phát sinh phiếu thu.
+6. **Kiểm tra thiếu dữ liệu đầu vào:** Nếu căn thiếu diện tích hiệu lực tại đầu kỳ, TV05 báo rõ thiếu diện tích kèm mã căn, mốc xét và hướng xử lý bên **TV03**; nếu thiếu loại phí hoặc đơn giá hiệu lực tại đầu kỳ, TV05 báo rõ mã loại phí, mốc xét và hướng xử lý bên **TV04**. TV04/TV05 cũng có thể gọi `MonthlyCharges.inspectMonthlyConfig(month, feeCode)` để kiểm tra cấu hình và đơn giá hiệu lực trước khi sinh.
+7. **Bàn giao TV06:** Bấm **Mở danh sách Thu phí kỳ này** (`/thu-phi?ky=<YYYY-MM>`) hoặc **Mở phiếu bên Thu phí** (`/thu-phi/{id}`) để xác nhận TV06 thấy ngay phiếu thực `525.000 đồng` (QL) và `750.000 đồng` (DV) trong cùng kỳ.
+
+## Chạy thử độc lập bằng dữ liệu mẫu (khi cần tái hiện nhanh v2.0)
 
 1. Khởi động ứng dụng theo README với một database thử riêng, trống. Flyway áp dụng V1, V2 và V3.
 2. Mở [dữ liệu giả tháng 12/2026](../src/test/resources/billing/tv05-december.sql) trong MySQL Workbench, chọn đúng schema thử rồi chạy toàn bộ tệp một lần, trong cùng kết nối.
@@ -42,13 +57,19 @@ WHERE h.ma_ho = 'BM-H01' AND f.ma_loai = 'QL' AND k.nam = 2026 AND k.thang = 12;
 
 ## Nghiệm thu tự động
 
-Chạy `mvn verify` để kiểm tra phép tính (diện tích, cố định, thành viên, làm tròn, thiếu dữ liệu), biên mốc đầu kỳ, biên đăng ký gửi xe, lịch tự động, giao diện (tháng & năm) và quyền truy cập / CSRF. Để chạy cả ca MySQL, cấp một schema thử trống mới cho mỗi lần chạy và đặt các biến sau trong terminal Maven. Ca này tạo các bản ghi thử, đổi đơn giá và giữ dữ liệu sau kiểm tra để đối soát.
+Chạy `mvn verify` để kiểm tra phép tính (diện tích, cố định, thành viên, làm tròn, chuẩn hóa mã phí, thiếu dữ liệu TV03/TV04), biên mốc đầu kỳ, biên đăng ký gửi xe, lịch tự động, giao diện (tháng, năm, liên kết bàn giao TV06) và quyền truy cập / CSRF.
+
+Để chạy ca MySQL độc lập (`MonthlyChargesDatabaseTest`) hoặc ca tích hợp đầy đủ Buổi 2 qua TV03 → TV04 → TV05 → TV06 (`MonthlyChargesIntegrationTest`), cấp một schema thử trống riêng rồi đặt các biến tương ứng:
 
 ```powershell
+# Ca tích hợp đầy đủ Buổi 2 (TV03 HouseholdService + TV04 ChargeSetup + TV05 MonthlyCharges + TV06 PaymentSlips)
+$env:TV05_INTEGRATION_DB_URL = 'jdbc:mysql://127.0.0.1:3306/tv05_int_test'
+$env:TV05_INTEGRATION_DB_USER = 'tv05_test'
+$env:TV05_INTEGRATION_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'MySQL test password' -AsSecureString)).Password
+
+# Ca MySQL chi tiết (dữ liệu mẫu + đồng thời + sinh bù + xe + thu hộ + năm + lịch)
 $env:TV05_TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3306/tv05_test'
 $env:TV05_TEST_DB_USER = 'tv05_test'
-$env:TV05_TEST_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'MySQL test password' -AsSecureString)).Password
+$env:TV05_TEST_DB_PASSWORD = $env:TV05_INTEGRATION_DB_PASSWORD
 mvn verify
 ```
-
-Đã chạy kiểm thử biên dịch Java 17 trên JDK 21: 20/20 kiểm thử đơn vị & giao diện đạt (cùng 1 ca tích hợp MySQL khi cấp `TV05_TEST_DB_URL`, tổng 21 kiểm thử). Ca tích hợp kiểm tra chạy đồng thời, báo lỗi diện tích của hộ thứ hai, sinh bù sau khi sửa, giữ nguyên tiền gốc của hộ thứ nhất, biên cư trú, phí xe qua năm mới, đăng ký lại cùng biển số, gửi chưa có ngày cuối, tiền điện theo hạn nguồn, công nợ tự nguyện, sinh phiếu năm (`NAM`) và chạy lặp lịch tự động (`LICH`).

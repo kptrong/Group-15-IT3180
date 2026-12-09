@@ -24,7 +24,28 @@ public class MonthlyCharges {
         this.json = json;
     }
 
-    public record Item(String household, String fee, Long id, String status, String detail) {}
+    public record Item(String household, String fee, Long id, String status, String detail,
+                       BigDecimal amount, LocalDate dueDate, String slipStatus) {
+        public Item(String household, String fee, Long id, String status, String detail) {
+            this(household, fee, id, status, detail, null, null, null);
+        }
+
+        public String slipStatusLabel() {
+            if (slipStatus == null) return "";
+            return switch (slipStatus) {
+                case "CHUA_THU" -> "Chưa thu";
+                case "DA_THU" -> "Đã thu";
+                case "DA_HUY" -> "Đã hủy";
+                default -> slipStatus;
+            };
+        }
+    }
+    public record FeeConfig(long id, String code, String method, YearMonth month, LocalDate dueDate,
+                            BigDecimal effectiveRate, String error) {
+        public boolean ready() {
+            return error == null;
+        }
+    }
     public record Result(long run, List<Item> items) {
         public long count(String status) {
             return items.stream().filter(i -> i.status.equals(status)).count();
@@ -37,10 +58,31 @@ public class MonthlyCharges {
                            String start, String end, boolean otherHome) {}
     private record Bill(BigDecimal amount, Object basis, Long stay, Long notice, LocalDate due, List<Vehicle> cars) {}
 
+    static String normalizeFeeCode(String feeCode) {
+        return feeCode == null ? "" : feeCode.strip().toUpperCase(Locale.ROOT);
+    }
+
     static BigDecimal areaAmount(BigDecimal area, BigDecimal rate) {
+        if (area == null && rate == null)
+            throw new IllegalArgumentException("Thiếu diện tích căn hộ và đơn giá theo diện tích.");
         if (area == null) throw new IllegalArgumentException("Thiếu diện tích căn hộ.");
         if (rate == null) throw new IllegalArgumentException("Thiếu đơn giá theo diện tích.");
         return area.multiply(rate).setScale(0, RoundingMode.HALF_UP);
+    }
+
+    static String missingAreaMessage(String apartment, LocalDate day) {
+        return "Thiếu diện tích căn hộ " + apartment + " tại mốc " + day + " (kiểm tra căn hộ/diện tích bên TV03).";
+    }
+
+    static String missingRateMessage(String feeCode, String method, LocalDate day) {
+        String kind = switch (method) {
+            case "DIEN_TICH" -> "theo diện tích ";
+            case "CO_DINH" -> "cố định ";
+            case "THANH_VIEN" -> "theo thành viên ";
+            default -> "";
+        };
+        return "Thiếu đơn giá " + kind + "hiệu lực cho loại phí " + feeCode
+                + " tại mốc " + day + " (kiểm tra cấu hình đơn giá bên TV04).";
     }
 
     static BigDecimal fixedAmount(BigDecimal rate) {
@@ -63,8 +105,34 @@ public class MonthlyCharges {
         return !start.isAfter(month.atEndOfMonth()) && (end == null || !end.isBefore(month.atDay(1)));
     }
 
+    public List<FeeConfig> inspectMonthlyConfig(YearMonth month, String feeCode) throws SQLException {
+        MonthlyPeriods.validate(month);
+        String normalized = normalizeFeeCode(feeCode);
+        LocalDate day = month.atDay(1), end = month.atEndOfMonth();
+        try (var connection = source.getConnection()) {
+            var db = new BillingSql(connection);
+            var fees = monthlyFees(db, day, normalized);
+            var configs = new ArrayList<FeeConfig>(fees.size());
+            for (var fee : fees) {
+                BigDecimal rate = null;
+                String error = null;
+                if (fee.method.equals("DIEN_TICH") || fee.method.equals("CO_DINH") || fee.method.equals("THANH_VIEN")) {
+                    try {
+                        rate = effectiveRate(db, fee.id, day,
+                                "Đơn giá hiệu lực của loại phí " + fee.code + " bị chồng lấn tại mốc " + day + " (TV04).");
+                        if (rate == null) error = missingRateMessage(fee.code, fee.method, day);
+                    } catch (IllegalArgumentException overlap) {
+                        error = overlap.getMessage();
+                    }
+                }
+                configs.add(new FeeConfig(fee.id, fee.code, fee.method, month, end, rate, error));
+            }
+            return List.copyOf(configs);
+        }
+    }
+
     public Result generate(YearMonth month, String feeCode, long operator) throws SQLException {
-        return generateMonthly(month, feeCode == null ? "" : feeCode.strip(), operator, SOURCE_MANUAL);
+        return generateMonthly(month, normalizeFeeCode(feeCode), operator, SOURCE_MANUAL);
     }
 
     public Result generateScheduled(YearMonth month) throws SQLException {
@@ -72,7 +140,7 @@ public class MonthlyCharges {
     }
 
     public Result generateAnnual(int year, String feeCode, long operator) throws SQLException {
-        return generateAnnual(year, feeCode == null ? "" : feeCode.strip(), operator, SOURCE_MANUAL);
+        return generateAnnual(year, normalizeFeeCode(feeCode), operator, SOURCE_MANUAL);
     }
 
     public Result generateAnnualScheduled(int year) throws SQLException {
@@ -89,14 +157,12 @@ public class MonthlyCharges {
             try {
                 // The unique period row serializes generation for the same month, including retries.
                 long period = MonthlyPeriods.ensureLocked(db, month);
-                var fees = db.rows("""
-                        SELECT id,ma_loai,cach_tinh FROM loai_khoan_thu
-                        WHERE chu_ky='THANG' AND cach_tinh IN ('DIEN_TICH','CO_DINH','THANH_VIEN','GUI_XE','THONG_BAO')
-                        AND tu_ngay<=? AND (den_ngay IS NULL OR den_ngay>?) AND (?='' OR ma_loai=?)
-                        ORDER BY id
-                        """, r -> new Fee(r.getLong(1), r.getString(2), r.getString(3)), day, day, feeCode, feeCode);
-                if (fees.isEmpty() && SOURCE_MANUAL.equals(sourceMode))
-                    throw new IllegalArgumentException("Không có loại phí tháng phù hợp có hiệu lực trong kỳ.");
+                var fees = monthlyFees(db, day, feeCode);
+                if (fees.isEmpty() && SOURCE_MANUAL.equals(sourceMode)) {
+                    String target = feeCode.isEmpty() ? "phù hợp" : "'" + feeCode + "'";
+                    throw new IllegalArgumentException(
+                            "Không có loại phí tháng " + target + " có hiệu lực tại mốc " + day + " (kiểm tra cấu hình loại phí bên TV04).");
+                }
                 long run = db.insert("""
                         INSERT INTO lan_sinh_phieu(ky_thu_id,nguon,pham_vi,kich_hoat_boi_id,bat_dau_luc,trang_thai)
                         VALUES (?,?,?,?,UTC_TIMESTAMP(3),'DANG_CHAY')
@@ -186,8 +252,10 @@ public class MonthlyCharges {
         }
         for (var home : homes) {
             var existing = db.rows("""
-                    SELECT id,can_cu_goc FROM phieu_thu WHERE ho_khau_id=? AND loai_khoan_thu_id=? AND ky_thu_id=?
-                    """, r -> new Item(home.code, fee.code, r.getLong(1), "DA_CO", r.getString(2)), home.id, fee.id, period);
+                    SELECT id,can_cu_goc,so_tien_hien_hanh,han_nop,trang_thai FROM phieu_thu
+                    WHERE ho_khau_id=? AND loai_khoan_thu_id=? AND ky_thu_id=?
+                    """, r -> new Item(home.code, fee.code, r.getLong(1), "DA_CO", r.getString(2),
+                    r.getBigDecimal(3), r.getObject(4, LocalDate.class), r.getString(5)), home.id, fee.id, period);
             Item item;
             if (!existing.isEmpty()) item = existing.get(0);
             else {
@@ -216,7 +284,7 @@ public class MonthlyCharges {
                                     INSERT INTO chi_tiet_phi_gui_xe(phieu_thu_id,dang_ky_gui_xe_id,don_gia_gui_xe_id,
                                     bien_so_goc,ma_loai_xe_goc,gia_goc) VALUES (?,?,?,?,?,?)
                                     """, id, car.registration, car.priceId, car.plate, car.type, car.price);
-                        item = new Item(home.code, fee.code, id, "TAO_MOI", basis);
+                        item = new Item(home.code, fee.code, id, "TAO_MOI", basis, bill.amount, bill.due, "CHUA_THU");
                     }
                 } catch (IllegalArgumentException invalid) {
                     item = new Item(home.code, fee.code, null, "THIEU_DU_LIEU", invalid.getMessage());
@@ -230,6 +298,15 @@ public class MonthlyCharges {
         }
     }
 
+    private static List<Fee> monthlyFees(BillingSql db, LocalDate day, String feeCode) throws SQLException {
+        return db.rows("""
+                SELECT id,ma_loai,cach_tinh FROM loai_khoan_thu
+                WHERE chu_ky='THANG' AND cach_tinh IN ('DIEN_TICH','CO_DINH','THANH_VIEN','GUI_XE','THONG_BAO')
+                AND tu_ngay<=? AND (den_ngay IS NULL OR den_ngay>?) AND (?='' OR ma_loai=?)
+                ORDER BY id
+                """, r -> new Fee(r.getLong(1), r.getString(2), r.getString(3)), day, day, feeCode, feeCode);
+    }
+
     private Bill area(BillingSql db, Fee fee, Home home, LocalDate day, LocalDate end) throws SQLException {
         record Area(long stay, String apartment, BigDecimal size) {}
         var areas = db.rows("""
@@ -237,10 +314,18 @@ public class MonthlyCharges {
                 LEFT JOIN dien_tich_can_ho a ON a.can_ho_id=c.id AND a.tu_ngay<=? AND (a.den_ngay IS NULL OR a.den_ngay>?)
                 WHERE k.ho_khau_id=? AND k.tu_ngay<=? AND (k.den_ngay IS NULL OR k.den_ngay>?)
                 """, r -> new Area(r.getLong(1), r.getString(2), r.getBigDecimal(3)), day, day, home.id, day, day);
-        if (areas.isEmpty()) throw new IllegalArgumentException("Thiếu thông tin cư trú hoặc căn hộ tại mốc xét.");
-        if (areas.size() > 1) throw new IllegalArgumentException("Cư trú hoặc diện tích chồng lấn tại mốc xét.");
+        if (areas.isEmpty())
+            throw new IllegalArgumentException("Thiếu thông tin cư trú hoặc căn hộ tại mốc " + day + " (kiểm tra hộ khẩu bên TV03).");
+        if (areas.size() > 1)
+            throw new IllegalArgumentException("Cư trú hoặc diện tích chồng lấn tại mốc " + day + " (kiểm tra hộ khẩu/căn hộ bên TV03).");
         var area = areas.get(0);
-        BigDecimal rate = effectiveRate(db, fee.id, day, "Đơn giá theo diện tích chồng lấn.");
+        BigDecimal rate = effectiveRate(db, fee.id, day, "Đơn giá theo diện tích chồng lấn tại mốc " + day + " (TV04).");
+        if (area.size == null && rate == null) {
+            throw new IllegalArgumentException("Thiếu diện tích căn hộ " + area.apartment + " (TV03) và đơn giá hiệu lực cho loại phí "
+                    + fee.code + " (TV04) tại mốc " + day + ".");
+        }
+        if (area.size == null) throw new IllegalArgumentException(missingAreaMessage(area.apartment, day));
+        if (rate == null) throw new IllegalArgumentException(missingRateMessage(fee.code, fee.method, day));
         BigDecimal amount = areaAmount(area.size, rate);
         return new Bill(amount, Map.of("cach_tinh", fee.method, "ma_can", area.apartment,
                 "dien_tich_m2", area.size, "don_gia_vnd_m2", rate, "so_tien", amount), area.stay, null, end, List.of());
@@ -248,7 +333,8 @@ public class MonthlyCharges {
 
     private Bill fixed(BillingSql db, Fee fee, Home home, LocalDate day, LocalDate end) throws SQLException {
         Stay stay = activeStay(db, home.id, day);
-        BigDecimal rate = effectiveRate(db, fee.id, day, "Đơn giá cố định chồng lấn.");
+        BigDecimal rate = effectiveRate(db, fee.id, day, "Đơn giá cố định chồng lấn tại mốc " + day + " (TV04).");
+        if (rate == null) throw new IllegalArgumentException(missingRateMessage(fee.code, fee.method, day));
         BigDecimal amount = fixedAmount(rate);
         return new Bill(amount, Map.of("cach_tinh", fee.method, "ma_can", stay.apartment,
                 "don_gia_vnd", rate, "so_tien", amount), stay.id, null, end, List.of());
@@ -260,7 +346,14 @@ public class MonthlyCharges {
                 SELECT COUNT(DISTINCT nhan_khau_id) FROM thanh_vien_ho
                 WHERE ho_khau_id=? AND tu_ngay<=? AND (den_ngay IS NULL OR den_ngay>?)
                 """, r -> r.getInt(1), home.id, day, day).get(0);
-        BigDecimal rate = effectiveRate(db, fee.id, day, "Đơn giá theo thành viên chồng lấn.");
+        BigDecimal rate = effectiveRate(db, fee.id, day, "Đơn giá theo thành viên chồng lấn tại mốc " + day + " (TV04).");
+        if (members <= 0 && rate == null) {
+            throw new IllegalArgumentException("Thiếu thành viên cư trú hiệu lực (TV03) và đơn giá theo thành viên cho loại phí "
+                    + fee.code + " (TV04) tại mốc " + day + ".");
+        }
+        if (members <= 0)
+            throw new IllegalArgumentException("Thiếu thành viên cư trú hiệu lực tại mốc " + day + " (kiểm tra thành viên hộ bên TV03).");
+        if (rate == null) throw new IllegalArgumentException(missingRateMessage(fee.code, fee.method, day));
         BigDecimal amount = memberAmount(members, rate);
         return new Bill(amount, Map.of("cach_tinh", fee.method, "ma_can", stay.apartment,
                 "so_thanh_vien", members, "don_gia_vnd_nguoi", rate, "so_tien", amount), stay.id, null, end, List.of());
