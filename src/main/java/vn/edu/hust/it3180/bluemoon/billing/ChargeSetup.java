@@ -46,7 +46,8 @@ public class ChargeSetup {
     }
 
     public void addRate(String code, BigDecimal rate, LocalDate start) throws SQLException {
-        AreaFee type = AreaFee.fromCode(code);
+        AreaFee type = AreaFee.find(code);
+        if (type == null) throw new IllegalArgumentException("Chọn phí quản lý hoặc phí dịch vụ.");
         validateDate(start, "ngày hiệu lực");
         validateAmount(rate, 13, 4, "Đơn giá");
 
@@ -255,27 +256,6 @@ public class ChargeSetup {
     }
 
     private interface Work<T> { T run(BillingSql db) throws SQLException; }
-
-    private enum AreaFee {
-        MANAGEMENT("QL", "TV04_QL", "Phí quản lý"), SERVICE("DV", "TV04_DV", "Phí dịch vụ");
-
-        private final String code;
-        private final String demoCode;
-        private final String label;
-
-        AreaFee(String code, String demoCode, String label) {
-            this.code = code;
-            this.demoCode = demoCode;
-            this.label = label;
-        }
-
-        static AreaFee fromCode(String code) {
-            for (var type : values()) {
-                if (type.code.equals(code) || type.demoCode.equals(code)) return type;
-            }
-            throw new IllegalArgumentException("Chọn phí quản lý hoặc phí dịch vụ.");
-        }
-    }
 
     private record Fee(long id, String code, String name, LocalDate start, LocalDate end) {
         boolean activeOn(LocalDate day) {

@@ -129,7 +129,8 @@ public class HouseholdController {
     @PostMapping("/ho-khau/{id}/cu-tru")
     String move(@PathVariable long id, @RequestParam(required = false) Long apartmentId, @RequestParam LocalDate date,
                 @AuthenticationPrincipal AccountIdentity account, RedirectAttributes redirect) throws SQLException {
-        return apply(HOUSEHOLDS + "/" + id, date, redirect, () -> households.move(id, apartmentId, date, account.id()));
+        Long destination = apartmentId != null && apartmentId == 0L ? null : apartmentId;
+        return apply(HOUSEHOLDS + "/" + id, date, redirect, () -> households.move(id, destination, date, account.id()));
     }
 
     @PostMapping("/ho-khau/{id}/thanh-vien")

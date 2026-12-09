@@ -210,11 +210,29 @@ public class HouseholdService {
             }
             if (destination != null) {
                 insertOccupancy(connection, householdId, destination, date);
+            } else {
+                endMembershipsOnDeparture(connection, householdId, date);
             }
             String change = destination == null ? "CHUYEN_DI" : active == null ? "CHUYEN_DEN" : "CHUYEN_CAN";
             log(connection, householdId, null, change, date, actorId);
             return null;
         });
+    }
+
+    private static void endMembershipsOnDeparture(Connection connection, long householdId, LocalDate date)
+            throws SQLException {
+        var memberships = rows(connection, """
+                SELECT id, nhan_khau_id, vai_tro, quan_he, tu_ngay, den_ngay FROM thanh_vien_ho
+                WHERE ho_khau_id = ? AND (den_ngay IS NULL OR den_ngay > ?)
+                ORDER BY nhan_khau_id, id
+                """, HouseholdService::membership, householdId, date);
+        for (var member : memberships) {
+            if (!member.start().isBefore(date)) {
+                throw new IllegalArgumentException("Ngày rời hẳn phải sau ngày bắt đầu của các liên kết thành viên còn hiệu lực hoặc đã lên lịch.");
+            }
+            lockResident(connection, member.residentId());
+            closeMember(connection, member.id(), date);
+        }
     }
 
     public void addMember(long householdId, long residentId, String relationship, LocalDate start, long actorId)

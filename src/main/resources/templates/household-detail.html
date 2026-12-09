@@ -40,9 +40,10 @@
             <section class="panel">
                 <h2>Chuyển đến, chuyển căn hoặc chuyển đi</h2>
                 <form class="fields" method="post" th:action="@{/cu-tru/ho-khau/{id}/cu-tru(id=${id})}">
-                    <label for="apartmentId">Căn đích</label>
-                    <select id="apartmentId" name="apartmentId">
-                        <option value="">Chuyển đi, không có căn đích</option>
+                    <label for="apartmentId">Căn đích hoặc rời hẳn</label>
+                    <select id="apartmentId" name="apartmentId" required>
+                        <option value="" disabled selected>Chọn căn đích hoặc rời hẳn</option>
+                        <option value="0">Rời hẳn và kết thúc liên kết thành viên</option>
                         <option th:each="apartment : ${apartments}" th:value="${apartment.id}" th:text="${apartment.code}"></option>
                     </select>
                     <label for="moveDate">Ngày hiệu lực</label>

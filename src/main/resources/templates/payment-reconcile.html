@@ -24,22 +24,24 @@
 
         <section class="panel" th:if="${totals != null}">
             <p class="notice success" role="status" th:if="${matches and totals.consistent()}">Khớp: tổng từ cơ sở dữ liệu bằng tổng của danh sách phiếu.</p>
-            <p class="notice error" role="alert" th:unless="${matches and totals.consistent()}">Không khớp hoặc dữ liệu có phiếu lệch. Kiểm tra danh sách phiếu kỳ này trước khi bàn giao.</p>
+            <p class="notice error" role="alert" th:if="${!totals.consistent() or (listed != null and !matches)}">Không khớp hoặc dữ liệu có phiếu lệch. Kiểm tra danh sách phiếu kỳ này trước khi bàn giao.</p>
+            <p class="form-hint" role="status" th:if="${listed == null}"
+               th:text="|Danh sách Thu phí hiển thị tối đa ${listLimit} trong ${totals.count} phiếu của kỳ. Chưa đủ dữ liệu danh sách để đối soát toàn kỳ.|"></p>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Chỉ số</th><th>Cơ sở dữ liệu</th><th>Danh sách phiếu</th></tr></thead>
+                    <thead><tr><th>Chỉ số</th><th>Cơ sở dữ liệu toàn kỳ</th><th th:if="${listed != null}">Danh sách phiếu</th></tr></thead>
                     <tbody>
-                    <tr><td>Số phiếu</td><td th:text="${totals.count}"></td><td th:text="${listed.count}"></td></tr>
+                    <tr><td>Số phiếu</td><td th:text="${totals.count}"></td><td th:if="${listed != null}" th:text="${listed.count}"></td></tr>
                     <tr><td>Đã thu</td><td th:text="${#numbers.formatDecimal(totals.collected, 1, 'POINT', 0, 'COMMA')}"></td>
-                        <td th:text="${#numbers.formatDecimal(listed.collected, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                        <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.collected, 1, 'POINT', 0, 'COMMA')}"></td></tr>
                     <tr><td>Phí bắt buộc còn phải thu</td><td th:text="${#numbers.formatDecimal(totals.outstanding, 1, 'POINT', 0, 'COMMA')}"></td>
-                        <td th:text="${#numbers.formatDecimal(listed.outstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
-                    <tr><td>· trong đó quá hạn</td><td th:text="|${#numbers.formatDecimal(totals.overdue, 1, 'POINT', 0, 'COMMA')} (${totals.overdueCount} phiếu)|"></td><td>—</td></tr>
+                        <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.outstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                    <tr><td>· trong đó quá hạn</td><td th:text="|${#numbers.formatDecimal(totals.overdue, 1, 'POINT', 0, 'COMMA')} (${totals.overdueCount} phiếu)|"></td><td th:if="${listed != null}">—</td></tr>
                     <tr><td>Thu hộ chưa thu</td><td th:text="${#numbers.formatDecimal(totals.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td>
-                        <td th:text="${#numbers.formatDecimal(listed.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
-                    <tr><td>Phiếu hủy (không tính tiền)</td><td th:text="${totals.cancelledCount}"></td><td th:text="${listed.cancelled}"></td></tr>
-                    <tr><td>Phiếu đã thu thiếu bản ghi thanh toán</td><td th:text="${totals.paidWithoutPayment}"></td><td>—</td></tr>
-                    <tr><td>Thanh toán gắn phiếu chưa thu/đã hủy</td><td th:text="${totals.paymentOnUnpaidSlip}"></td><td>—</td></tr>
+                        <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                    <tr><td>Phiếu hủy (không tính tiền)</td><td th:text="${totals.cancelledCount}"></td><td th:if="${listed != null}" th:text="${listed.cancelled}"></td></tr>
+                    <tr><td>Phiếu đã thu thiếu bản ghi thanh toán</td><td th:text="${totals.paidWithoutPayment}"></td><td th:if="${listed != null}">—</td></tr>
+                    <tr><td>Thanh toán gắn phiếu chưa thu/đã hủy</td><td th:text="${totals.paymentOnUnpaidSlip}"></td><td th:if="${listed != null}">—</td></tr>
                     </tbody>
                 </table>
             </div>
