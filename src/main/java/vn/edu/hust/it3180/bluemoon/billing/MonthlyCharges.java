@@ -50,8 +50,14 @@ public class MonthlyCharges {
         public long count(String status) {
             return items.stream().filter(i -> i.status.equals(status)).count();
         }
+
+        public long needsAttention() {
+            return count("THIEU_DU_LIEU") + count("LOI");
+        }
     }
     private record Fee(long id, String code, String method) {}
+    private record MonthlyFee(Fee fee, boolean hasRate) {}
+    private record ExistingSlip(long feeId, Item item) {}
     private record Home(long id, String code) {}
     private record Stay(long id, String apartment) {}
     private record Vehicle(long registration, Long priceId, String plate, String type, BigDecimal price,
@@ -170,11 +176,12 @@ public class MonthlyCharges {
                         fees.size() == 1 && fees.get(0).method.equals("GUI_XE") ? "GUI_XE" : "TAT_CA", operator);
                 var items = new ArrayList<Item>();
                 for (var fee : fees) {
-                    generateFee(db, fee, period, run, operator, day, end, items);
+                    var areaFee = AreaFee.find(fee.code);
+                    generateFee(db, fee, areaFee, period, run, operator, day, end, items);
                 }
                 var result = new Result(run, List.copyOf(items));
                 db.execute("UPDATE lan_sinh_phieu SET trang_thai=?,ket_thuc_luc=UTC_TIMESTAMP(3) WHERE id=?",
-                        result.count("THIEU_DU_LIEU") > 0 ? "CO_LOI" : "HOAN_TAT", run);
+                        result.needsAttention() > 0 ? "CO_LOI" : "HOAN_TAT", run);
                 connection.commit();
                 return result;
             } catch (RuntimeException | SQLException failure) {
@@ -211,7 +218,7 @@ public class MonthlyCharges {
                         """, period, sourceMode, operator);
                 var items = new ArrayList<Item>();
                 for (var fee : fees) {
-                    generateFee(db, fee, period, run, operator, day, end, items);
+                    generateFee(db, fee, null, period, run, operator, day, end, items);
                 }
                 var result = new Result(run, List.copyOf(items));
                 db.execute("UPDATE lan_sinh_phieu SET trang_thai=?,ket_thuc_luc=UTC_TIMESTAMP(3) WHERE id=?",
@@ -225,8 +232,10 @@ public class MonthlyCharges {
         }
     }
 
-    private void generateFee(BillingSql db, Fee fee, long period, long run, Long operator,
+    private void generateFee(BillingSql db, Fee fee, AreaFee areaFee, long period, long run, Long operator,
                              LocalDate day, LocalDate end, List<Item> items) throws SQLException {
+        String standardCode = areaFee == null ? fee.code : areaFee.code;
+        String demoCode = areaFee == null ? fee.code : areaFee.demoCode;
         String candidates = switch (fee.method) {
             case "DIEN_TICH", "CO_DINH", "THANH_VIEN" ->
                     "SELECT ho_khau_id FROM khoang_o WHERE tu_ngay<=? AND (den_ngay IS NULL OR den_ngay>?)";
@@ -238,9 +247,11 @@ public class MonthlyCharges {
         };
         boolean notice = fee.method.equals("THONG_BAO");
         var homes = db.rows("SELECT id,ma_ho FROM ho_khau WHERE id IN (" + candidates + """
-                 UNION SELECT ho_khau_id FROM phieu_thu WHERE ky_thu_id=? AND loai_khoan_thu_id=?) ORDER BY id
+                 UNION SELECT p.ho_khau_id FROM phieu_thu p JOIN loai_khoan_thu l ON l.id=p.loai_khoan_thu_id
+                 WHERE p.ky_thu_id=? AND l.ma_loai IN (?,?)) ORDER BY id
                 """, r -> new Home(r.getLong(1), r.getString(2)),
-                notice ? period : fee.method.equals("GUI_XE") ? end : day, notice ? fee.id : day, period, fee.id);
+                 notice ? period : fee.method.equals("GUI_XE") ? end : day, notice ? fee.id : day,
+                 period, standardCode, demoCode);
         if (notice) {
             items.addAll(db.rows("""
                     SELECT t.ma_thong_bao,d.so_dong,d.ma_doi_chieu FROM dong_thong_bao_thu_ho d
@@ -252,13 +263,25 @@ public class MonthlyCharges {
         }
         for (var home : homes) {
             var existing = db.rows("""
-                    SELECT id,can_cu_goc,so_tien_hien_hanh,han_nop,trang_thai FROM phieu_thu
-                    WHERE ho_khau_id=? AND loai_khoan_thu_id=? AND ky_thu_id=?
-                    """, r -> new Item(home.code, fee.code, r.getLong(1), "DA_CO", r.getString(2),
-                    r.getBigDecimal(3), r.getObject(4, LocalDate.class), r.getString(5)), home.id, fee.id, period);
+                    SELECT p.id,l.id,l.ma_loai,p.can_cu_goc,p.so_tien_hien_hanh,p.han_nop,p.trang_thai
+                    FROM phieu_thu p JOIN loai_khoan_thu l ON l.id=p.loai_khoan_thu_id
+                    WHERE p.ho_khau_id=? AND p.ky_thu_id=? AND l.ma_loai IN (?,?) ORDER BY p.id
+                    """, r -> new ExistingSlip(r.getLong(2), new Item(home.code, r.getString(3), r.getLong(1),
+                    "DA_CO", r.getString(4), r.getBigDecimal(5), r.getObject(6, LocalDate.class), r.getString(7))),
+                    home.id, period, standardCode, demoCode);
             Item item;
-            if (!existing.isEmpty()) item = existing.get(0);
-            else {
+            long resultFeeId = fee.id;
+            if (existing.size() > 1) {
+                var references = existing.stream()
+                        .map(slip -> "#" + slip.item.id + " (" + slip.item.fee + ")").toList();
+                item = new Item(home.code, standardCode, null, "LOI",
+                        "Hộ đã có nhiều phiếu cho cùng khoản phí trong kỳ: " + String.join(", ", references)
+                                + ". Kiểm tra các phiếu này trong Thu phí.");
+            } else if (!existing.isEmpty()) {
+                var slip = existing.get(0);
+                item = slip.item;
+                resultFeeId = slip.feeId;
+            } else {
                 try {
                     Bill bill = switch (fee.method) {
                         case "DIEN_TICH" -> area(db, fee, home, day, end);
@@ -293,18 +316,35 @@ public class MonthlyCharges {
             db.execute("""
                     INSERT INTO ket_qua_sinh_phieu(lan_sinh_id,ho_khau_id,loai_khoan_thu_id,phieu_thu_id,
                     ket_qua,chi_tiet,ghi_luc) VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(3))
-                    """, run, home.id, fee.id, item.id, item.status, item.id == null ? item.detail : null);
+                    """, run, home.id, resultFeeId, item.id, item.status, item.id == null ? item.detail : null);
             items.add(item);
         }
     }
 
     private static List<Fee> monthlyFees(BillingSql db, LocalDate day, String feeCode) throws SQLException {
-        return db.rows("""
-                SELECT id,ma_loai,cach_tinh FROM loai_khoan_thu
-                WHERE chu_ky='THANG' AND cach_tinh IN ('DIEN_TICH','CO_DINH','THANH_VIEN','GUI_XE','THONG_BAO')
-                AND tu_ngay<=? AND (den_ngay IS NULL OR den_ngay>?) AND (?='' OR ma_loai=?)
-                ORDER BY id
-                """, r -> new Fee(r.getLong(1), r.getString(2), r.getString(3)), day, day, feeCode, feeCode);
+        var requested = AreaFee.find(feeCode);
+        var options = db.rows("""
+                SELECT l.id,l.ma_loai,l.cach_tinh,EXISTS (
+                    SELECT 1 FROM don_gia_phi g WHERE g.loai_khoan_thu_id=l.id
+                    AND g.tu_ngay<=? AND (g.den_ngay IS NULL OR g.den_ngay>?)
+                ) AS co_gia
+                FROM loai_khoan_thu l
+                WHERE l.chu_ky='THANG' AND l.cach_tinh IN ('DIEN_TICH','CO_DINH','THANH_VIEN','GUI_XE','THONG_BAO')
+                AND l.tu_ngay<=? AND (l.den_ngay IS NULL OR l.den_ngay>?) AND (?='' OR l.ma_loai IN (?,?))
+                ORDER BY l.id
+                """, r -> new MonthlyFee(new Fee(r.getLong(1), r.getString(2), r.getString(3)), r.getBoolean(4)),
+                day, day, day, day, feeCode, requested == null ? feeCode : requested.code,
+                requested == null ? feeCode : requested.demoCode);
+        var selected = new LinkedHashMap<String, MonthlyFee>();
+        for (var option : options) {
+            var areaFee = AreaFee.find(option.fee.code);
+            String code = areaFee == null ? option.fee.code : areaFee.code;
+            selected.merge(code, option, (previous, candidate) -> {
+                if (candidate.hasRate != previous.hasRate) return candidate.hasRate ? candidate : previous;
+                return candidate.fee.code.equals(code) ? candidate : previous;
+            });
+        }
+        return selected.values().stream().map(MonthlyFee::fee).toList();
     }
 
     private Bill area(BillingSql db, Fee fee, Home home, LocalDate day, LocalDate end) throws SQLException {

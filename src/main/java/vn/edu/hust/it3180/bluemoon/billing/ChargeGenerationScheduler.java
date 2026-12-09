@@ -44,9 +44,9 @@ public class ChargeGenerationScheduler {
         YearMonth month = YearMonth.now(clock);
         try {
             var result = charges.generateScheduled(month);
-            log.info("Lịch sinh phiếu tháng {} hoàn tất (lần #{}): tạo mới {}, đã có {}, thiếu dữ liệu {}, miễn {}",
+            log.info("Lịch sinh phiếu tháng {} hoàn tất (lần #{}): tạo mới {}, đã có {}, cần xử lý {}, miễn {}",
                     month, result.run(), result.count("TAO_MOI"), result.count("DA_CO"),
-                    result.count("THIEU_DU_LIEU"), result.count("MIEN"));
+                    result.needsAttention(), result.count("MIEN"));
         } catch (SQLException | RuntimeException failure) {
             log.error("Lịch sinh phiếu tháng {} gặp lỗi: {}", month, failure.getMessage(), failure);
         }

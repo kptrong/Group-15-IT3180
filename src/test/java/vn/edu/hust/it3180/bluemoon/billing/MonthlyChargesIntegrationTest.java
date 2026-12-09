@@ -70,6 +70,33 @@ class MonthlyChargesIntegrationTest {
         assertThat(period.dueDate()).isEqualTo(decEnd);
         setup.openCampaign("QUY", "Quỹ cộng đồng", "QUY-202612", "Đợt quỹ tháng 12",
                 "Góp quỹ chung cư", decStart, decEnd, new BigDecimal("50000"), adminId);
+        long demoManagementId;
+        try (var connection = source.getConnection()) {
+            var db = new BillingSql(connection);
+            demoManagementId = db.insert("""
+                    INSERT INTO loai_khoan_thu(ma_loai,ten,nhom,chu_ky,cach_tinh,tu_ngay)
+                    VALUES ('TV04_QL','Phí quản lý demo','BAT_BUOC','THANG','DIEN_TICH',?)
+                    """, moveIn);
+            db.execute("""
+                    INSERT INTO loai_khoan_thu(ma_loai,ten,nhom,chu_ky,cach_tinh,tu_ngay)
+                    VALUES ('TV04_DV','Phí dịch vụ demo','BAT_BUOC','THANG','DIEN_TICH',?)
+                    """, decStart);
+        }
+        setup.addRate("TV04_QL", new BigDecimal("7100"), moveIn);
+        setup.addRate("TV04_DV", new BigDecimal("11000"), decStart);
+
+        var november = YearMonth.from(moveIn);
+        var legacy = charges.generate(november, "QL", adminId).items().get(0);
+        assertThat(legacy.fee()).isEqualTo("TV04_QL");
+        assertThat(legacy.amount()).isEqualByComparingTo("532500");
+        try (var connection = source.getConnection()) {
+            new BillingSql(connection).execute("UPDATE loai_khoan_thu SET tu_ngay=? WHERE ma_loai='QL'", moveIn);
+        }
+        setup.addRate("QL", new BigDecimal("7000"), moveIn);
+        var legacyRetry = charges.generate(november, "tv04_ql", adminId).items().get(0);
+        assertThat(legacyRetry.status()).isEqualTo("DA_CO");
+        assertThat(legacyRetry.id()).isEqualTo(legacy.id());
+        assertThat(legacyRetry.amount()).isEqualByComparingTo("532500");
 
         // 3. TV05 tra cấu hình từ đúng điểm gọi của luồng sinh phiếu (kể cả ca thiếu đơn giá hiệu lực).
         var configs = charges.inspectMonthlyConfig(dec2026, "");
@@ -81,8 +108,8 @@ class MonthlyChargesIntegrationTest {
         assertThat(configs.get(1).effectiveRate()).isEqualByComparingTo("10000");
         assertThat(configs.get(1).ready()).isTrue();
 
-        // Trước khi có loại phí hiệu lực ở kỳ 11/2026 -> báo rõ thiếu cấu hình loại phí bên TV04.
-        assertThatThrownBy(() -> charges.generate(YearMonth.of(2026, 11), "QL", adminId))
+        // Trước khi có loại phí hiệu lực ở kỳ 10/2026 -> báo rõ thiếu cấu hình loại phí bên TV04.
+        assertThatThrownBy(() -> charges.generate(YearMonth.of(2026, 10), "QL", adminId))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("QL")
                 .hasMessageContaining("TV04");
@@ -109,9 +136,10 @@ class MonthlyChargesIntegrationTest {
         assertThat(qlRepeat.items().get(0).amount()).isEqualByComparingTo("525000");
 
         // 5. Dùng cùng luồng cho phí dịch vụ -> 75 x 10.000 = 750.000 đồng, và chạy lặp.
-        var dvFirst = charges.generate(dec2026, "DV", adminId);
+        var dvFirst = charges.generate(dec2026, "TV04_DV", adminId);
         assertThat(dvFirst.count("TAO_MOI")).isEqualTo(1);
         var dvItem = dvFirst.items().get(0);
+        assertThat(dvItem.fee()).isEqualTo("DV");
         assertThat(dvItem.amount()).isEqualByComparingTo("750000");
         assertThat(dvItem.dueDate()).isEqualTo(decEnd);
         assertThat(dvItem.slipStatus()).isEqualTo("CHUA_THU");
@@ -159,5 +187,23 @@ class MonthlyChargesIntegrationTest {
         assertThat(qlSlip.dueDate()).isEqualTo(decEnd);
         assertThat(qlSlip.status()).isEqualTo(PaymentSlips.Status.CHUA_THU);
         assertThat(qlSlip.basis()).contains("302", "75.00", "7000", "525000");
+
+        long duplicateId;
+        try (var connection = source.getConnection()) {
+            duplicateId = new BillingSql(connection).insert("""
+                    INSERT INTO phieu_thu(ho_khau_id,loai_khoan_thu_id,ky_thu_id,khoang_o_id,ngay_xet,so_tien_goc,
+                                         so_tien_hien_hanh,can_cu_goc,han_nop,trang_thai,tao_boi_id,tao_luc)
+                    SELECT ho_khau_id,?,ky_thu_id,khoang_o_id,ngay_xet,so_tien_goc,
+                           so_tien_hien_hanh,can_cu_goc,han_nop,trang_thai,tao_boi_id,tao_luc
+                    FROM phieu_thu WHERE id=?
+                    """, demoManagementId, qlItem.id());
+        }
+        var duplicateRun = charges.generate(dec2026, "QL", adminId);
+        assertThat(duplicateRun.count("TAO_MOI")).isZero();
+        assertThat(duplicateRun.count("LOI")).isEqualTo(1);
+        var conflict = duplicateRun.items().stream().filter(i -> i.status().equals("LOI")).findFirst().orElseThrow();
+        assertThat(conflict.detail()).contains("#" + qlItem.id(), "#" + duplicateId, "TV04_QL");
+        assertThat(slips.find(qlItem.id(), decEnd).orElseThrow().currentAmount()).isEqualByComparingTo("525000");
+        assertThat(slips.find(duplicateId, decEnd).orElseThrow().currentAmount()).isEqualByComparingTo("525000");
     }
 }

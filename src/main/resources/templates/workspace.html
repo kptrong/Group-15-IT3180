@@ -56,7 +56,7 @@
                 <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
                 <div th:if="${result != null}">
                     <h3 th:text="|Kết quả kỳ ${periodLabel != null ? periodLabel : month} · Lần sinh #${result.run}|"></h3>
-                    <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.count('THIEU_DU_LIEU')} · Miễn ${result.count('MIEN')}|"></p>
+                    <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.needsAttention()} · Miễn ${result.count('MIEN')}|"></p>
                     <p th:if="${month != null and !#strings.isEmpty(month)}">
                         <a th:href="@{/thu-phi(ky=${month})}">Mở danh sách Thu phí kỳ này</a>
                     </p>
