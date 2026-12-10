@@ -35,6 +35,60 @@ final class JdbcAccounts {
         }
     }
 
+    Optional<AccountService.Profile> profile(long accountId) throws SQLException {
+        String sql = """
+                SELECT ten_dang_nhap, ho_ten, email, dien_thoai
+                FROM tai_khoan WHERE id = ? AND trang_thai = 'HOAT_DONG'
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, accountId);
+            try (var result = statement.executeQuery()) {
+                if (!result.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new AccountService.Profile(result.getString("ten_dang_nhap"),
+                        result.getString("ho_ten"), result.getString("email"), result.getString("dien_thoai")));
+            }
+        }
+    }
+
+    boolean updateProfile(long accountId, String name, String email, String phone) throws SQLException {
+        String sql = """
+                UPDATE tai_khoan SET ho_ten = ?, email = ?, dien_thoai = ?
+                WHERE id = ? AND trang_thai = 'HOAT_DONG'
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name);
+            statement.setString(2, email);
+            statement.setString(3, phone);
+            statement.setLong(4, accountId);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
+    Optional<String> activePasswordHash(long accountId) throws SQLException {
+        String sql = "SELECT mat_khau_bam FROM tai_khoan WHERE id = ? AND trang_thai = 'HOAT_DONG'";
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, accountId);
+            try (var result = statement.executeQuery()) {
+                return result.next() ? Optional.of(result.getString("mat_khau_bam")) : Optional.empty();
+            }
+        }
+    }
+
+    boolean changePassword(long accountId, String previousHash, String passwordHash) throws SQLException {
+        String sql = """
+                UPDATE tai_khoan SET mat_khau_bam = ?, doi_mat_khau_luc = UTC_TIMESTAMP(3)
+                WHERE id = ? AND trang_thai = 'HOAT_DONG' AND CAST(mat_khau_bam AS BINARY) = CAST(? AS BINARY)
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, passwordHash);
+            statement.setLong(2, accountId);
+            statement.setString(3, previousHash);
+            return statement.executeUpdate() == 1;
+        }
+    }
+
     boolean createFirstAdmin(String username, String displayName, String passwordHash) throws SQLException {
         String sql = """
                 INSERT INTO tai_khoan (ten_dang_nhap, ho_ten, mat_khau_bam, quyen, trang_thai,

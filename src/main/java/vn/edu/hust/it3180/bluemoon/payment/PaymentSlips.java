@@ -46,6 +46,7 @@ public class PaymentSlips {
                 WHERE (? IS NULL OR p.id = ?)
                   AND (? IS NULL OR h.ma_ho = ?)
                   AND (? IS NULL OR (k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?))
+                  AND (? = FALSE OR (p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'))
             ) x
             WHERE (? IS NULL OR x.tinh_trang = ?)
             ORDER BY x.nam DESC, x.thang DESC, x.ma_ho, x.ma_loai, x.id
@@ -94,6 +95,7 @@ public class PaymentSlips {
                 statement.setInt(i++, filter.month().getYear());
                 statement.setInt(i++, filter.month().getMonthValue());
             }
+            statement.setBoolean(i++, filter.mandatoryOutstanding());
             String status = filter.status() == null ? null : filter.status().name();
             setNullable(statement, i++, status);
             setNullable(statement, i++, status);
@@ -261,8 +263,13 @@ public class PaymentSlips {
     /**
      * Bộ lọc danh sách phiếu. Giá trị trống nghĩa là không lọc theo tiêu chí đó.
      * Mã hộ được chuẩn hóa bỏ khoảng trắng hai đầu và chữ hoa (QD-02).
+     * CON_PHAI_THU lọc phí bắt buộc theo trạng thái lưu CHUA_THU, gồm cả phiếu quá hạn.
      */
-    public record Filter(String householdCode, YearMonth month, Status status) {
+    public record Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding) {
+        public Filter(String householdCode, YearMonth month, Status status) {
+            this(householdCode, month, status, false);
+        }
+
         public static Filter parse(String household, String month, String status) {
             String code = household == null || household.isBlank()
                     ? null : household.strip().toUpperCase(Locale.ROOT);
@@ -281,9 +288,13 @@ public class PaymentSlips {
                 }
             }
             Status state = null;
-            if (status != null && !status.isBlank()) {
+            String selected = status == null ? "" : status.strip();
+            if ("CON_PHAI_THU".equals(selected)) {
+                return new Filter(code, period, null, true);
+            }
+            if (!selected.isEmpty()) {
                 try {
-                    state = Status.valueOf(status.strip());
+                    state = Status.valueOf(selected);
                 } catch (IllegalArgumentException invalid) {
                     throw new IllegalArgumentException("Tình trạng phiếu không hợp lệ.");
                 }

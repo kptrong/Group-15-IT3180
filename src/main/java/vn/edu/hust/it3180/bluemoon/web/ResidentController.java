@@ -155,7 +155,7 @@ public class ResidentController {
     String closeStay(@PathVariable long id, @PathVariable long stayId, @RequestParam LocalDate end,
                      @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
         try {
-            residents.closeStay(stayId, end);
+            residents.closeStay(id, stayId, end);
             return "redirect:/cu-tru/nhan-khau/" + id;
         } catch (IllegalArgumentException error) {
             return populateDetail(id, account, model, error.getMessage(), Map.of(), null);

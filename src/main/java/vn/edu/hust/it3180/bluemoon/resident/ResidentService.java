@@ -218,15 +218,19 @@ public class ResidentService {
         }
     }
 
-    public void closeStay(long stayId, LocalDate endDate) throws SQLException {
+    public void closeStay(long residentId, long stayId, LocalDate endDate) throws SQLException {
         if (endDate == null) {
             throw new IllegalArgumentException("Ngày kết thúc là bắt buộc.");
         }
-        String sql = "UPDATE tam_tru_tam_vang SET den_ngay = ? WHERE id = ? AND den_ngay IS NULL AND tu_ngay < ?";
+        String sql = """
+                UPDATE tam_tru_tam_vang SET den_ngay = ?
+                WHERE id = ? AND nhan_khau_id = ? AND den_ngay IS NULL AND tu_ngay < ?
+                """;
         try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setDate(1, Date.valueOf(endDate));
             statement.setLong(2, stayId);
-            statement.setDate(3, Date.valueOf(endDate));
+            statement.setLong(3, residentId);
+            statement.setDate(4, Date.valueOf(endDate));
             if (statement.executeUpdate() != 1) {
                 throw new IllegalArgumentException("Không thể kết thúc hồ sơ ở ngày này.");
             }

@@ -11,8 +11,8 @@
         <a th:href="@{/cu-tru/nhan-khau}" aria-current="page">Cư trú</a><a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a>
         <a th:href="@{/thong-ke}">Thống kê</a><a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
     </nav></aside>
-<div class="workspace-body"><header class="topbar"><span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
-    <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
     <main class="workspace-content">
         <a class="back-link" th:href="@{/cu-tru/nhan-khau}">← Danh sách nhân khẩu</a>
         <h1 th:text="|Hồ sơ #${resident.id}|">Hồ sơ nhân khẩu</h1>

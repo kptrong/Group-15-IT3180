@@ -1,0 +1,38 @@
+<div class="resident-layout" xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+    <section class="panel" aria-labelledby="profile-title">
+        <h2 id="profile-title">Thông tin cá nhân</h2>
+        <p class="notice success" role="status" th:if="${profileSuccess != null}" th:text="${profileSuccess}"></p>
+        <p class="notice error" role="alert" th:if="${profileError != null}" th:text="${profileError}"></p>
+        <form class="fields" method="post" th:action="@{/ca-nhan/thong-tin}">
+            <label for="profile-username">Tên đăng nhập</label>
+            <input id="profile-username" th:value="${profile.username}" readonly>
+            <label for="profile-name">Họ và tên</label>
+            <input id="profile-name" name="displayName" autocomplete="name" maxlength="120" required
+                   th:value="${profileForm == null ? profile.displayName : profileForm.displayName}">
+            <label for="profile-email">Email</label>
+            <input id="profile-email" name="email" type="email" autocomplete="email" maxlength="254"
+                   th:value="${profileForm == null ? profile.email : profileForm.email}">
+            <label for="profile-phone">Điện thoại</label>
+            <input id="profile-phone" name="phone" type="tel" autocomplete="tel" maxlength="20"
+                   th:value="${profileForm == null ? profile.phone : profileForm.phone}">
+            <button class="button primary" type="submit">Lưu hồ sơ</button>
+        </form>
+    </section>
+
+    <section class="panel" aria-labelledby="password-title">
+        <h2 id="password-title">Đổi mật khẩu</h2>
+        <p class="notice success" role="status" th:if="${passwordSuccess != null}" th:text="${passwordSuccess}"></p>
+        <p class="notice error" role="alert" th:if="${passwordError != null}" th:text="${passwordError}"></p>
+        <form class="fields" method="post" th:action="@{/ca-nhan/doi-mat-khau}">
+            <label for="current-password">Mật khẩu hiện tại</label>
+            <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>
+            <label for="new-password">Mật khẩu mới</label>
+            <input id="new-password" name="newPassword" type="password" autocomplete="new-password"
+                   aria-describedby="new-password-hint" required>
+            <p id="new-password-hint" class="form-hint">Ít nhất 12 ký tự và tối đa 72 byte UTF-8.</p>
+            <label for="confirm-password">Xác nhận mật khẩu mới</label>
+            <input id="confirm-password" name="confirmation" type="password" autocomplete="new-password" required>
+            <button class="button primary" type="submit">Đổi mật khẩu</button>
+        </form>
+    </section>
+</div>
