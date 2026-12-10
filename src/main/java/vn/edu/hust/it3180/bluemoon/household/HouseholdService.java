@@ -122,7 +122,7 @@ public class HouseholdService {
             long id = insertWithCode(connection, """
                     INSERT INTO can_ho (ma_can, tang, vi_tri) VALUES (?, ?, ?)
                     """, "Mã căn đã tồn tại.", normalized, floor, address);
-            insertArea(connection, id, size, start);
+            insertArea(connection, id, size, start, null);
             return id;
         });
     }
@@ -161,6 +161,17 @@ public class HouseholdService {
                     """, HouseholdService::period, apartmentId);
             if (!periods.isEmpty()) {
                 var latest = periods.get(0);
+                if (start.isBefore(latest.start())) {
+                    LocalDate firstStart = rows(connection, """
+                            SELECT tu_ngay FROM dien_tich_can_ho
+                            WHERE can_ho_id = ? ORDER BY tu_ngay LIMIT 1
+                            """, row -> row.getObject(1, LocalDate.class), apartmentId).get(0);
+                    if (!start.isBefore(firstStart)) {
+                        throw new IllegalArgumentException("Mốc bổ sung phải trước ngày áp dụng đầu tiên đã ghi.");
+                    }
+                    insertArea(connection, apartmentId, size, start, firstStart);
+                    return null;
+                }
                 requireAfter(start, latest.start());
                 if (latest.end() == null) {
                     update(connection, "UPDATE dien_tich_can_ho SET den_ngay = ? WHERE id = ?", start, latest.id());
@@ -168,7 +179,7 @@ public class HouseholdService {
                     throw new IllegalArgumentException("Ngày áp dụng trùng với khoảng diện tích đã ghi.");
                 }
             }
-            insertArea(connection, apartmentId, size, start);
+            insertArea(connection, apartmentId, size, start, null);
             return null;
         });
     }
@@ -403,10 +414,11 @@ public class HouseholdService {
                 householdId, apartmentId, start);
     }
 
-    private static void insertArea(Connection connection, long apartmentId, BigDecimal area, LocalDate start)
-            throws SQLException {
-        update(connection, "INSERT INTO dien_tich_can_ho (can_ho_id, dien_tich_m2, tu_ngay) VALUES (?, ?, ?)",
-                apartmentId, area, start);
+    private static void insertArea(Connection connection, long apartmentId, BigDecimal area, LocalDate start,
+                                   LocalDate end) throws SQLException {
+        update(connection, """
+                INSERT INTO dien_tich_can_ho (can_ho_id, dien_tich_m2, tu_ngay, den_ngay) VALUES (?, ?, ?, ?)
+                """, apartmentId, area, start, end);
     }
 
     private static void log(Connection connection, long householdId, Long person, String type, LocalDate date,

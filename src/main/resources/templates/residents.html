@@ -15,8 +15,7 @@
     </nav>
 </aside>
 <div class="workspace-body">
-    <header class="topbar"><span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
-        <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
+    <header th:replace="~{residence-fragments :: topbar}"></header>
     <main class="workspace-content">
         <h1>Nhân khẩu và hồ sơ cư trú</h1>
         <nav th:replace="~{residence-fragments :: tabs('residents')}"></nav>

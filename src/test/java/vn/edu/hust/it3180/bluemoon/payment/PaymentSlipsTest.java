@@ -25,6 +25,16 @@ class PaymentSlipsTest {
         assertThat(filter.householdCode()).isEqualTo("TV06-H01");
         assertThat(filter.month()).isEqualTo(YearMonth.of(2026, 12));
         assertThat(filter.status()).isEqualTo(Status.QUA_HAN);
+        assertThat(filter.mandatoryOutstanding()).isFalse();
+    }
+
+    @Test
+    void reportOutstandingFilterKeepsMonthAndDoesNotRestrictDisplayedStatus() {
+        var filter = Filter.parse(null, "2026-12", "CON_PHAI_THU");
+
+        assertThat(filter.month()).isEqualTo(YearMonth.of(2026, 12));
+        assertThat(filter.mandatoryOutstanding()).isTrue();
+        assertThat(filter.status()).isNull();
     }
 
     @Test

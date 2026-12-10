@@ -137,7 +137,9 @@ class SecurityFlowTest {
         mvc.perform(get("/thong-ke").session(session).param("ky", "2026-12")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("value=\"2026-12\"")))
                 .andExpect(content().string(containsString("525.000 đồng")))
-                .andExpect(content().string(containsString("750.000 đồng")));
+                .andExpect(content().string(containsString("750.000 đồng")))
+                .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=DA_THU")))
+                .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=CON_PHAI_THU")));
     }
 
     @Test
