@@ -1,6 +1,7 @@
 # TV03 · Căn hộ, hộ khẩu và thành viên
 
 Xem [nghiệm thu Ngày 2 và bàn giao TV05](tv03-buoi-2.md) để chạy luồng từ cư dân nhập trên ứng dụng đến phiếu quản lý của hộ ở đầu kỳ.
+Xem [bàn giao Ngày 4 cho phí gửi xe và thu hộ](tv03-buoi-4.md) để tra mã hộ theo ngày và kiểm tra lịch sử sau khi căn có hộ mới.
 
 ## Chạy thử
 

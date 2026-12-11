@@ -31,9 +31,27 @@ public class HouseholdController {
     }
 
     @GetMapping("/ho-khau")
-    String households(@AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+    String households(@RequestParam(required = false) String maHo, @RequestParam(required = false) LocalDate asOf,
+                      @AuthenticationPrincipal AccountIdentity account, Model model, RedirectAttributes redirect)
+            throws SQLException {
+        LocalDate today = HouseholdService.today();
+        LocalDate date = asOf == null ? today : asOf;
+        if (maHo != null) {
+            try {
+                var match = households.lookupByCode(maHo, date);
+                if (match.isPresent()) {
+                    redirect.addAttribute("asOf", date.toString());
+                    return "redirect:" + HOUSEHOLDS + "/" + match.get().householdId();
+                }
+                model.addAttribute("lookupError", "Không tìm thấy hộ theo mã đã nhập.");
+            } catch (IllegalArgumentException invalid) {
+                model.addAttribute("lookupError", invalid.getMessage());
+            }
+        }
         model.addAttribute("account", account);
-        model.addAttribute("today", HouseholdService.today());
+        model.addAttribute("today", today);
+        model.addAttribute("lookupCode", maHo);
+        model.addAttribute("lookupDate", date);
         model.addAttribute("households", households.households());
         model.addAttribute("apartments", households.apartments());
         return "households";
