@@ -22,7 +22,8 @@
     </aside>
     <div class="workspace-body">
         <header class="topbar">
-            <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
+            <span class="user-name" th:text="${profile == null ? account.displayName : profile.displayName}">Ban quản trị</span>
+            <a th:href="@{/ca-nhan}" th:aria-current="${section == 'ca-nhan' ? 'page' : null}">Hồ sơ cá nhân</a>
             <form th:action="@{/dang-xuat}" method="post">
                 <button type="submit" class="button outline">Đăng xuất</button>
             </form>
@@ -92,6 +93,10 @@
                 <div th:replace="~{charge-setup :: content}"></div>
             </th:block>
 
+            <th:block th:if="${section == 'ca-nhan'}">
+                <div th:replace="~{personal-account :: content}"></div>
+            </th:block>
+
             <section th:if="${section == 'thong-ke'}" aria-label="Thống kê thu phí theo kỳ">
                 <p class="notice error" th:if="${reportError != null}" role="alert" th:text="${reportError}"></p>
                 <form class="report-filter" th:action="@{/thong-ke}" method="get">
@@ -105,11 +110,11 @@
                 </form>
                 <dl class="report-totals" th:if="${reportTotals != null}">
                     <div class="panel">
-                        <dt>Đã thu</dt>
+                        <dt><a th:href="@{/thu-phi(ky=${reportMonth},trangThai='DA_THU')}">Đã thu</a></dt>
                         <dd th:text="|${#numbers.formatInteger(reportTotals.collected, 1, 'POINT')} đồng|">0 đồng</dd>
                     </div>
                     <div class="panel">
-                        <dt>Còn phải thu</dt>
+                        <dt><a th:href="@{/thu-phi(ky=${reportMonth},trangThai='CON_PHAI_THU')}">Còn phải thu</a></dt>
                         <dd th:text="|${#numbers.formatInteger(reportTotals.outstanding, 1, 'POINT')} đồng|">0 đồng</dd>
                     </div>
                 </dl>

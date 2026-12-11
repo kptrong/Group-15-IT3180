@@ -122,7 +122,7 @@ public class HouseholdService {
             long id = insertWithCode(connection, """
                     INSERT INTO can_ho (ma_can, tang, vi_tri) VALUES (?, ?, ?)
                     """, "Mã căn đã tồn tại.", normalized, floor, address);
-            insertArea(connection, id, size, start);
+            insertArea(connection, id, size, start, null);
             return id;
         });
     }
@@ -161,6 +161,17 @@ public class HouseholdService {
                     """, HouseholdService::period, apartmentId);
             if (!periods.isEmpty()) {
                 var latest = periods.get(0);
+                if (start.isBefore(latest.start())) {
+                    LocalDate firstStart = rows(connection, """
+                            SELECT tu_ngay FROM dien_tich_can_ho
+                            WHERE can_ho_id = ? ORDER BY tu_ngay LIMIT 1
+                            """, row -> row.getObject(1, LocalDate.class), apartmentId).get(0);
+                    if (!start.isBefore(firstStart)) {
+                        throw new IllegalArgumentException("Mốc bổ sung phải trước ngày áp dụng đầu tiên đã ghi.");
+                    }
+                    insertArea(connection, apartmentId, size, start, firstStart);
+                    return null;
+                }
                 requireAfter(start, latest.start());
                 if (latest.end() == null) {
                     update(connection, "UPDATE dien_tich_can_ho SET den_ngay = ? WHERE id = ?", start, latest.id());
@@ -168,7 +179,7 @@ public class HouseholdService {
                     throw new IllegalArgumentException("Ngày áp dụng trùng với khoảng diện tích đã ghi.");
                 }
             }
-            insertArea(connection, apartmentId, size, start);
+            insertArea(connection, apartmentId, size, start, null);
             return null;
         });
     }
@@ -210,11 +221,29 @@ public class HouseholdService {
             }
             if (destination != null) {
                 insertOccupancy(connection, householdId, destination, date);
+            } else {
+                endMembershipsOnDeparture(connection, householdId, date);
             }
             String change = destination == null ? "CHUYEN_DI" : active == null ? "CHUYEN_DEN" : "CHUYEN_CAN";
             log(connection, householdId, null, change, date, actorId);
             return null;
         });
+    }
+
+    private static void endMembershipsOnDeparture(Connection connection, long householdId, LocalDate date)
+            throws SQLException {
+        var memberships = rows(connection, """
+                SELECT id, nhan_khau_id, vai_tro, quan_he, tu_ngay, den_ngay FROM thanh_vien_ho
+                WHERE ho_khau_id = ? AND (den_ngay IS NULL OR den_ngay > ?)
+                ORDER BY nhan_khau_id, id
+                """, HouseholdService::membership, householdId, date);
+        for (var member : memberships) {
+            if (!member.start().isBefore(date)) {
+                throw new IllegalArgumentException("Ngày rời hẳn phải sau ngày bắt đầu của các liên kết thành viên còn hiệu lực hoặc đã lên lịch.");
+            }
+            lockResident(connection, member.residentId());
+            closeMember(connection, member.id(), date);
+        }
     }
 
     public void addMember(long householdId, long residentId, String relationship, LocalDate start, long actorId)
@@ -385,10 +414,11 @@ public class HouseholdService {
                 householdId, apartmentId, start);
     }
 
-    private static void insertArea(Connection connection, long apartmentId, BigDecimal area, LocalDate start)
-            throws SQLException {
-        update(connection, "INSERT INTO dien_tich_can_ho (can_ho_id, dien_tich_m2, tu_ngay) VALUES (?, ?, ?)",
-                apartmentId, area, start);
+    private static void insertArea(Connection connection, long apartmentId, BigDecimal area, LocalDate start,
+                                   LocalDate end) throws SQLException {
+        update(connection, """
+                INSERT INTO dien_tich_can_ho (can_ho_id, dien_tich_m2, tu_ngay, den_ngay) VALUES (?, ?, ?, ?)
+                """, apartmentId, area, start, end);
     }
 
     private static void log(Connection connection, long householdId, Long person, String type, LocalDate date,

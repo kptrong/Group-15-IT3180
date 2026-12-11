@@ -10,6 +10,7 @@
 </aside>
 <header class="topbar" th:fragment="topbar">
     <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
+    <a th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
     <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form>
 </header>
 <nav class="sub-nav" aria-label="Điều hướng cư trú" th:fragment="tabs(current)">

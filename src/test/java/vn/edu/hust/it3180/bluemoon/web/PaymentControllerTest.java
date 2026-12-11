@@ -222,13 +222,35 @@ class PaymentControllerTest {
     }
 
     @Test
-    void reconciliationPageShowsMatch() throws Exception {
-        var totals = new PaymentSlips.Reconciliation(java.time.YearMonth.of(2026, 12), 0, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 0, 0, 0);
-        when(slips.reconcile(eq(java.time.YearMonth.of(2026, 12)), any(LocalDate.class))).thenReturn(totals);
+    void reconciliationPageShowsMatchForExactlyFiveHundredSlips() throws Exception {
+        var month = java.time.YearMonth.of(2026, 12);
+        var totals = new PaymentSlips.Reconciliation(month, 500, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 500, 0, 0);
+        var listed = new PaymentSlips.Summary(500, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 500);
+        when(slips.compareMonth(eq(month), any(LocalDate.class)))
+                .thenReturn(new PaymentSlips.MonthComparison(totals, listed));
         mvc.perform(get("/thu-phi/doi-soat").param("ky", "2026-12").with(as(OPERATOR)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Khớp:")));
+    }
+
+    @Test
+    void reconciliationPageExplainsPartialListAndStillReportsPaymentDiscrepancies() throws Exception {
+        var month = java.time.YearMonth.of(2026, 12);
+        var totals = new PaymentSlips.Reconciliation(month, 501, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 501, 0, 0);
+        var inconsistent = new PaymentSlips.Reconciliation(month, 501, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 1, 0, 0, 500, 1, 0);
+        when(slips.compareMonth(eq(month), any(LocalDate.class)))
+                .thenReturn(new PaymentSlips.MonthComparison(totals, null),
+                        new PaymentSlips.MonthComparison(inconsistent, null));
+        mvc.perform(get("/thu-phi/doi-soat").param("ky", "2026-12").with(as(OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa đủ dữ liệu danh sách")))
+                .andExpect(content().string(not(containsString("Không khớp"))));
+        mvc.perform(get("/thu-phi/doi-soat").param("ky", "2026-12").with(as(OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Không khớp")));
     }
 
     @Test

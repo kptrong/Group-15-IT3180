@@ -1,9 +1,9 @@
 package vn.edu.hust.it3180.bluemoon.payment;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.sql.Date;
 import java.sql.SQLException;
-import java.sql.SQLIntegrityConstraintViolationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -85,6 +85,8 @@ public class Contributions {
             throw new IllegalArgumentException("Ngày nhận không được sau hôm nay.");
         }
         try (var connection = dataSource.getConnection()) {
+            // The pair check must see contributions committed while waiting for the batch lock.
+            connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             connection.setAutoCommit(false);
             try {
                 long household;
@@ -133,9 +135,6 @@ public class Contributions {
                 }
                 connection.commit();
                 return RecordResult.DA_GHI_NHAN;
-            } catch (SQLIntegrityConstraintViolationException duplicate) {
-                connection.rollback();
-                return RecordResult.DA_CO_TRUOC_DO;
             } catch (RuntimeException | SQLException failure) {
                 connection.rollback();
                 throw failure;

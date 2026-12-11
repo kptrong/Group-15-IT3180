@@ -146,14 +146,7 @@ class MonthlyChargesIntegrationTest {
         assertThat(slips.search(PaymentSlips.Filter.parse(null, dec2026.toString(), null), decEnd))
                 .extracting(PaymentSlips.Slip::id).containsExactly(firstSlip.id());
 
-        // Bổ sung bản ghi lịch sử cho ngày 01/12 trong dữ liệu thử của TV05.
-        // Bản ghi diện tích tiếp theo của TV03 đã bắt đầu từ ngày 02/12.
-        try (var connection = source.getConnection()) {
-            new BillingSql(connection).execute("""
-                    INSERT INTO dien_tich_can_ho(can_ho_id,dien_tich_m2,tu_ngay,den_ngay)
-                    VALUES (?,?,?,?)
-                    """, apt304, new BigDecimal("70.00"), decStart, decStart.plusDays(1));
-        }
+        households.changeArea(apt304, new BigDecimal("70.00"), decStart);
         var qlSecond = charges.generate(dec2026, "QL", adminId);
         assertThat(qlSecond.items()).extracting(MonthlyCharges.Item::household).containsExactly("BM-H01", "BM-H02");
         assertThat(qlSecond.count("TAO_MOI")).isEqualTo(1);

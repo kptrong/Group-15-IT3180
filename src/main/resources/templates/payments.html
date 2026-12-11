@@ -25,6 +25,7 @@
                         <option value="">Tất cả</option>
                         <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label()}"
                                 th:selected="${s.name() == trangThai}"></option>
+                        <option value="CON_PHAI_THU" th:selected="${trangThai == 'CON_PHAI_THU'}">Còn phải thu (phí bắt buộc)</option>
                     </select></div>
                 <div class="filter-actions"><button class="button primary" type="submit">Lọc</button>
                     <a class="button outline" th:href="@{/thu-phi}">Bỏ lọc</a></div>

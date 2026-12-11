@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -15,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 public final class AccountService {
     private static final Pattern USERNAME = Pattern.compile("[a-z0-9][a-z0-9._-]{2,63}");
+    private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+");
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JdbcAccounts accounts;
@@ -39,6 +41,45 @@ public final class AccountService {
 
         return stored.filter(account -> account.status() == JdbcAccounts.Status.HOAT_DONG)
                 .map(JdbcAccounts.StoredAccount::identity);
+    }
+
+    public Profile profile(AccountIdentity account) throws SQLException {
+        return accounts.profile(account.id()).orElseThrow(AccountService::inactiveAccount);
+    }
+
+    public void updateProfile(AccountIdentity account, String displayName, String email, String phone)
+            throws SQLException {
+        String name = clean(displayName, 120);
+        String contactEmail = clean(email, 254);
+        String contactPhone = clean(phone, 20);
+        if (name == null) {
+            throw new IllegalArgumentException("Nhập họ tên.");
+        }
+        if (contactEmail != null && !EMAIL.matcher(contactEmail).matches()) {
+            throw new IllegalArgumentException("Nhập email hợp lệ.");
+        }
+        if (!accounts.updateProfile(account.id(), name, contactEmail, contactPhone)) {
+            // An update can report zero affected rows if the profile already has these values.
+            profile(account);
+        }
+    }
+
+    public void changePassword(AccountIdentity account, String currentPassword, String newPassword,
+                               String confirmation) throws SQLException {
+        if (!Objects.equals(newPassword, confirmation)) {
+            throw new IllegalArgumentException("Mật khẩu mới và xác nhận chưa khớp.");
+        }
+        String previousHash = accounts.activePasswordHash(account.id()).orElseThrow(AccountService::inactiveAccount);
+        if (!isValidPasswordInput(currentPassword) || !passwords.matches(currentPassword, previousHash)) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không đúng.");
+        }
+        if (!accounts.changePassword(account.id(), previousHash, hashNewPassword(newPassword))) {
+            throw new IllegalArgumentException("Tài khoản vừa thay đổi. Hãy thử lại.");
+        }
+    }
+
+    private static SecurityException inactiveAccount() {
+        return new SecurityException("Tài khoản không còn hoạt động.");
     }
 
     public boolean bootstrapFromEnvironment() throws SQLException {
@@ -108,6 +149,9 @@ public final class AccountService {
     }
 
     public record PendingRequest(long id, String username, String displayName, String email, String phone) {
+    }
+
+    public record Profile(String username, String displayName, String email, String phone) {
     }
 
     private String hashNewPassword(String password) {

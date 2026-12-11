@@ -1,6 +1,7 @@
 package vn.edu.hust.it3180.bluemoon.payment;
 
 import java.math.BigDecimal;
+import java.sql.Connection;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -45,6 +46,7 @@ public class PaymentSlips {
                 WHERE (? IS NULL OR p.id = ?)
                   AND (? IS NULL OR h.ma_ho = ?)
                   AND (? IS NULL OR (k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?))
+                  AND (? = FALSE OR (p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'))
             ) x
             WHERE (? IS NULL OR x.tinh_trang = ?)
             ORDER BY x.nam DESC, x.thang DESC, x.ma_ho, x.ma_loai, x.id
@@ -66,7 +68,13 @@ public class PaymentSlips {
     }
 
     private List<Slip> query(Long id, Filter filter, LocalDate asOf) throws SQLException {
-        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(SEARCH)) {
+        try (var connection = dataSource.getConnection()) {
+            return query(connection, id, filter, asOf);
+        }
+    }
+
+    private static List<Slip> query(Connection connection, Long id, Filter filter, LocalDate asOf) throws SQLException {
+        try (var statement = connection.prepareStatement(SEARCH)) {
             int i = 1;
             statement.setDate(i++, Date.valueOf(asOf));
             if (id == null) {
@@ -87,6 +95,7 @@ public class PaymentSlips {
                 statement.setInt(i++, filter.month().getYear());
                 statement.setInt(i++, filter.month().getMonthValue());
             }
+            statement.setBoolean(i++, filter.mandatoryOutstanding());
             String status = filter.status() == null ? null : filter.status().name();
             setNullable(statement, i++, status);
             setNullable(statement, i++, status);
@@ -126,6 +135,31 @@ public class PaymentSlips {
      * Màn hình Thống kê cũng dùng kết quả này. Đã thu lấy từ thanh_toan_phieu, còn phải thu chỉ gồm BAT_BUOC.
      */
     public Reconciliation reconcile(YearMonth month, LocalDate asOf) throws SQLException {
+        try (var connection = dataSource.getConnection()) {
+            return reconcile(connection, month, asOf);
+        }
+    }
+
+    public MonthComparison compareMonth(YearMonth month, LocalDate asOf) throws SQLException {
+        try (var connection = dataSource.getConnection()) {
+            connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
+            connection.setAutoCommit(false);
+            try {
+                // Read totals and slip rows from the same snapshot even if someone confirms a payment concurrently.
+                var totals = reconcile(connection, month, asOf);
+                Summary listed = totals.count() > LIMIT ? null
+                        : summarize(query(connection, null, new Filter(null, month, null), asOf));
+                connection.commit();
+                return new MonthComparison(totals, listed);
+            } catch (SQLException | RuntimeException failure) {
+                connection.rollback();
+                throw failure;
+            }
+        }
+    }
+
+    private static Reconciliation reconcile(Connection connection, YearMonth month, LocalDate asOf)
+            throws SQLException {
         String sql = """
                 SELECT COUNT(*) AS so_phieu,
                        COALESCE(SUM(CASE WHEN p.trang_thai = 'DA_THU' THEN t.so_tien_thuc_nhan END), 0) AS da_thu,
@@ -147,7 +181,7 @@ public class PaymentSlips {
                 LEFT JOIN thanh_toan_phieu t ON t.phieu_thu_id = p.id
                 WHERE k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?
                 """;
-        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+        try (var statement = connection.prepareStatement(sql)) {
             statement.setDate(1, Date.valueOf(asOf));
             statement.setDate(2, Date.valueOf(asOf));
             statement.setInt(3, month.getYear());
@@ -194,7 +228,9 @@ public class PaymentSlips {
         int cancelled = 0;
         for (Slip slip : slips) {
             switch (slip.status()) {
-                case DA_THU -> collected = collected.add(slip.paidAmount());
+                case DA_THU -> {
+                    if (slip.paidAmount() != null) collected = collected.add(slip.paidAmount());
+                }
                 case CHUA_THU, QUA_HAN -> {
                     if ("BAT_BUOC".equals(slip.group())) outstanding = outstanding.add(slip.currentAmount());
                     else if ("THU_HO".equals(slip.group())) {
@@ -227,8 +263,13 @@ public class PaymentSlips {
     /**
      * Bộ lọc danh sách phiếu. Giá trị trống nghĩa là không lọc theo tiêu chí đó.
      * Mã hộ được chuẩn hóa bỏ khoảng trắng hai đầu và chữ hoa (QD-02).
+     * CON_PHAI_THU lọc phí bắt buộc theo trạng thái lưu CHUA_THU, gồm cả phiếu quá hạn.
      */
-    public record Filter(String householdCode, YearMonth month, Status status) {
+    public record Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding) {
+        public Filter(String householdCode, YearMonth month, Status status) {
+            this(householdCode, month, status, false);
+        }
+
         public static Filter parse(String household, String month, String status) {
             String code = household == null || household.isBlank()
                     ? null : household.strip().toUpperCase(Locale.ROOT);
@@ -247,9 +288,13 @@ public class PaymentSlips {
                 }
             }
             Status state = null;
-            if (status != null && !status.isBlank()) {
+            String selected = status == null ? "" : status.strip();
+            if ("CON_PHAI_THU".equals(selected)) {
+                return new Filter(code, period, null, true);
+            }
+            if (!selected.isEmpty()) {
                 try {
-                    state = Status.valueOf(status.strip());
+                    state = Status.valueOf(selected);
                 } catch (IllegalArgumentException invalid) {
                     throw new IllegalArgumentException("Tình trạng phiếu không hợp lệ.");
                 }
@@ -302,5 +347,8 @@ public class PaymentSlips {
     /** outstanding: phí bắt buộc chưa thu. Thu hộ được tổng hợp riêng. */
     public record Summary(int count, BigDecimal collected, BigDecimal outstanding, BigDecimal onBehalfOutstanding,
                           int cancelled) {
+    }
+
+    public record MonthComparison(Reconciliation totals, Summary listed) {
     }
 }

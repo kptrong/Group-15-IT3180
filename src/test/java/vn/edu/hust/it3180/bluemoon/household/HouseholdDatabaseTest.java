@@ -74,6 +74,9 @@ class HouseholdDatabaseTest {
         assertThat(service.billingResidences(DECEMBER.plusDays(20)).get(0).memberCount()).isEqualTo(1);
 
         service.move(a, null, JANUARY, actor);
+        var departed = service.householdDetail(a, JANUARY);
+        assertHead(departed, JANUARY.minusDays(1), ha);
+        assertThat(departed.members()).noneMatch(member -> member.activeAt(JANUARY));
         service.changeArea(apartment, new BigDecimal("77.25"), JANUARY);
 
         var ready = new CountDownLatch(2);
@@ -105,10 +108,28 @@ class HouseholdDatabaseTest {
         assertThat(value(dataSource, "SELECT khoang_o_id FROM phieu_thu WHERE id = " + slip))
                 .isEqualTo(december.occupancyId());
         assertThat(value(dataSource, "SELECT so_tien_goc FROM phieu_thu WHERE id = " + slip)).isEqualTo(525000);
-        service.move(a, otherApartment, JANUARY, actor);
-        assertThat(service.householdDetail(a, JANUARY).residence().apartmentCode()).isEqualTo("303");
-        service.move(a, service.createApartment("304", null, null, AREA, DECEMBER), JANUARY.plusDays(1), actor);
-        assertThat(service.householdDetail(a, JANUARY.plusDays(1)).residence().apartmentCode()).isEqualTo("304");
+        long newHousehold = service.createHousehold("BM-H04", otherApartment, ha, JANUARY, null, actor);
+        assertHead(service.householdDetail(newHousehold, JANUARY), JANUARY, ha);
+        var nextDay = JANUARY.plusDays(1);
+        var firstAreaDate = nextDay.plusDays(2);
+        long apartment304 = service.createApartment("304", null, null, AREA, firstAreaDate);
+        service.move(newHousehold, apartment304, nextDay, actor);
+        var moved = service.householdDetail(newHousehold, nextDay);
+        assertThat(moved.residence().apartmentCode()).isEqualTo("304");
+        assertThat(moved.residence().area()).isNull();
+        assertHead(moved, nextDay, ha);
+
+        var earlierArea = new BigDecimal("70.00");
+        service.changeArea(apartment304, earlierArea, nextDay);
+        assertThatThrownBy(() -> service.changeArea(apartment304, AREA, nextDay))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.changeArea(apartment304, AREA, nextDay.plusDays(1)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(service.apartmentDetail(apartment304).areas()).containsExactly(
+                new HouseholdService.Area(AREA, firstAreaDate, null),
+                new HouseholdService.Area(earlierArea, nextDay, firstAreaDate));
+        assertThat(service.householdDetail(newHousehold, nextDay).residence().area()).isEqualByComparingTo(earlierArea);
+        assertThat(service.householdDetail(newHousehold, firstAreaDate).residence().area()).isEqualByComparingTo(AREA);
     }
 
     private static void assertHead(HouseholdService.HouseholdDetail detail, LocalDate date, long residentId) {

@@ -171,12 +171,14 @@ public class PaymentController {
         try {
             YearMonth month = ky == null || ky.isBlank() ? YearMonth.from(today)
                     : PaymentSlips.Filter.parse(null, ky, null).month();
-            var listed = PaymentSlips.summarize(slips.search(new PaymentSlips.Filter(null, month, null), today));
-            var totals = slips.reconcile(month, today);
+            var comparison = slips.compareMonth(month, today);
+            var totals = comparison.totals();
+            var listed = comparison.listed();
             model.addAttribute("ky", month.toString());
             model.addAttribute("totals", totals);
             model.addAttribute("listed", listed);
-            model.addAttribute("matches", totals.matches(listed) && totals.count() < PaymentSlips.LIMIT);
+            model.addAttribute("matches", listed != null && totals.matches(listed));
+            model.addAttribute("listLimit", PaymentSlips.LIMIT);
         } catch (IllegalArgumentException invalid) {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             model.addAttribute("ky", ky);
