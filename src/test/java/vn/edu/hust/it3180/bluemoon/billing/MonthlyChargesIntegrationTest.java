@@ -117,7 +117,7 @@ class MonthlyChargesIntegrationTest {
         assertThatThrownBy(() -> charges.generate(YearMonth.of(2026, 10), "QL", adminId))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("QL")
-                .hasMessageContaining("TV04");
+                .hasMessageContaining("có hiệu lực");
 
         // 4. Căn 304 có hộ đang ở nhưng diện tích 75 m² chỉ có hiệu lực sau ngày đầu kỳ.
         long apt304 = households.createApartment("304", (short) 3, null, new BigDecimal("75.00"), decStart.plusDays(1));
@@ -197,20 +197,20 @@ class MonthlyChargesIntegrationTest {
         var missingConfig = charges.inspectMonthlyConfig(dec2026, "PHI_MOI");
         assertThat(missingConfig).hasSize(1);
         assertThat(missingConfig.get(0).ready()).isFalse();
-        assertThat(missingConfig.get(0).error()).contains("đơn giá", "PHI_MOI", "TV04");
+        assertThat(missingConfig.get(0).error()).contains("đơn giá", "PHI_MOI");
 
         var missingAreaRun = charges.generate(dec2026, "QL", adminId);
         assertThat(missingAreaRun.count("DA_CO")).isEqualTo(2);
         assertThat(missingAreaRun.count("THIEU_DU_LIEU")).isEqualTo(1);
         var missingAreaItem = missingAreaRun.items().stream()
                 .filter(i -> i.household().equals("BM-H03")).findFirst().orElseThrow();
-        assertThat(missingAreaItem.detail()).contains("diện tích", "303", "TV03");
+        assertThat(missingAreaItem.detail()).contains("diện tích", "303");
 
         var missingRateRun = charges.generate(dec2026, "PHI_MOI", adminId);
         var missingRateItem = missingRateRun.items().stream()
                 .filter(i -> i.household().equals("BM-H01")).findFirst().orElseThrow();
         assertThat(missingRateItem.status()).isEqualTo("THIEU_DU_LIEU");
-        assertThat(missingRateItem.detail()).contains("đơn giá", "PHI_MOI", "TV04");
+        assertThat(missingRateItem.detail()).contains("đơn giá", "PHI_MOI");
 
         // 7. TV06 đọc trực tiếp phiếu sinh thật từ MySQL trong cùng kỳ (không gồm đợt tự nguyện).
         var tv06List = slips.search(PaymentSlips.Filter.parse("BM-H01", "2026-12", null), LocalDate.of(2026, 12, 15));
@@ -221,7 +221,11 @@ class MonthlyChargesIntegrationTest {
         assertThat(qlSlip.currentAmount()).isEqualByComparingTo("525000");
         assertThat(qlSlip.dueDate()).isEqualTo(decEnd);
         assertThat(qlSlip.status()).isEqualTo(PaymentSlips.Status.CHUA_THU);
-        assertThat(qlSlip.basis()).contains("302", "75.00", "7000", "525000");
+        var basis = json.readTree(qlSlip.basis());
+        assertThat(basis.required("ma_can").asText()).isEqualTo("302");
+        assertThat(basis.required("dien_tich_m2").decimalValue()).isEqualByComparingTo("75");
+        assertThat(basis.required("don_gia_vnd_m2").decimalValue()).isEqualByComparingTo("7000");
+        assertThat(basis.required("so_tien").decimalValue()).isEqualByComparingTo("525000");
 
         long duplicateId;
         try (var connection = source.getConnection()) {

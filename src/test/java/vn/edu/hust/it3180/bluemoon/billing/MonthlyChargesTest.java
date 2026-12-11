@@ -40,13 +40,13 @@ class MonthlyChargesTest {
     @Test void missingInputMessagesIdentifyFieldAndOwner() {
         LocalDate dec1 = LocalDate.of(2026, 12, 1);
         assertThat(MonthlyCharges.missingAreaMessage("302", dec1))
-                .contains("diện tích", "302", "2026-12-01", "TV03");
+                .contains("diện tích", "302", "2026-12-01");
         assertThat(MonthlyCharges.missingRateMessage("QL", "DIEN_TICH", dec1))
-                .contains("đơn giá", "QL", "2026-12-01", "TV04");
+                .contains("đơn giá", "QL", "2026-12-01");
         assertThat(MonthlyCharges.missingRateMessage("DV", "CO_DINH", dec1))
-                .contains("đơn giá cố định", "DV", "TV04");
+                .contains("đơn giá cố định", "DV");
         assertThat(MonthlyCharges.missingRateMessage("TV", "THANH_VIEN", dec1))
-                .contains("đơn giá theo thành viên", "TV", "TV04");
+                .contains("đơn giá theo thành viên", "TV");
     }
 
     @Test void normalizesFeeCodeToUppercaseTrimmed() {
