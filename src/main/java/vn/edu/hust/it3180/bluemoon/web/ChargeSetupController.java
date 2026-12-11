@@ -18,15 +18,18 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.billing.ChargeSetup;
+import vn.edu.hust.it3180.bluemoon.billing.ProviderNotices;
 
 @Controller
 @RequestMapping("/khoan-thu/thiet-lap")
 public class ChargeSetupController {
     private static final String REDIRECT = "redirect:/khoan-thu/thiet-lap";
     private final ChargeSetup setup;
+    private final ProviderNotices notices;
 
-    public ChargeSetupController(ChargeSetup setup) {
+    public ChargeSetupController(ChargeSetup setup, ProviderNotices notices) {
         this.setup = setup;
+        this.notices = notices;
     }
 
     @GetMapping
@@ -38,6 +41,7 @@ public class ChargeSetupController {
         model.addAttribute("rateOptions", setup.rates());
         model.addAttribute("funds", setup.funds());
         model.addAttribute("campaigns", setup.campaigns());
+        model.addAttribute("providerNotices", notices.listNotices());
         model.addAttribute("periodMonth", periodMonth);
         try {
             model.addAttribute("periods", setup.periods(periodMonth.isBlank() ? null : month(periodMonth)));

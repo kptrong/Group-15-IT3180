@@ -129,4 +129,88 @@
             </table>
         </div>
     </section>
+    <section id="thong-bao" class="panel">
+        <h2>Nhập thông báo nhà cung cấp</h2>
+
+        <p class="notice success" role="status"
+        th:if="${providerNoticeSuccess != null}"
+        th:text="${providerNoticeSuccess}"></p>
+        <p class="notice error" role="alert"
+        th:if="${providerNoticeError != null}"
+        th:text="${providerNoticeError}"></p>
+
+        <form class="filter-form" method="post"
+            th:action="@{/khoan-thu/thiet-lap/thong-bao}">
+            <div>
+                <label for="provider-code">Mã nhà cung cấp</label>
+                <input id="provider-code" name="providerCode"
+                    maxlength="32" placeholder="B4-NCC-DIEN" required>
+            </div>
+
+            <div>
+                <label for="service-code">Mã dịch vụ</label>
+                <input id="service-code" name="serviceCode"
+                    maxlength="32" placeholder="DIEN" required>
+            </div>
+
+            <div>
+                <label for="notice-period">Kỳ thu</label>
+                <input id="notice-period" name="period" type="month" required>
+            </div>
+
+            <div>
+                <label for="notice-code">Mã thông báo</label>
+                <input id="notice-code" name="noticeCode"
+                    maxlength="64" placeholder="B4-DIEN-1226" required>
+            </div>
+
+            <div>
+                <label for="notice-household">Mã hộ trên thông báo</label>
+                <input id="notice-household" name="householdCode"
+                    maxlength="100" placeholder="BM-B4-A" required>
+            </div>
+
+            <div>
+                <label for="notice-amount">Số tiền nguồn (đồng)</label>
+                <input id="notice-amount" name="amount" type="number"
+                    min="0" step="1" placeholder="450000" required>
+            </div>
+
+            <button type="submit">Lưu thông báo</button>
+        </form>
+        <h3>Thông báo nhà cung cấp đã lưu</h3>
+
+        <p th:if="${#lists.isEmpty(providerNotices)}">Chưa có thông báo.</p>
+
+        <div th:unless="${#lists.isEmpty(providerNotices)}" style="overflow-x: auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID dòng</th>
+                        <th>Mã thông báo</th>
+                        <th>Phiên bản</th>
+                        <th>Dịch vụ</th>
+                        <th>Kỳ</th>
+                        <th>Mã hộ đã nhập</th>
+                        <th>Hộ đã khớp</th>
+                        <th>Số tiền (đồng)</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="n : ${providerNotices}">
+                        <td th:text="${n.lineId}"></td>
+                        <td th:text="${n.noticeCode}"></td>
+                        <td th:text="${n.version}"></td>
+                        <td th:text="${n.serviceCode}"></td>
+                        <td th:text="${n.period}"></td>
+                        <td th:text="${n.referenceCode}"></td>
+                        <td th:text="${n.householdCode ?: '—'}"></td>
+                        <td th:text="${n.amount == null ? '—' : #numbers.formatInteger(n.amount, 1, 'POINT')}"></td>
+                        <td th:text="${n.status}"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+</section>
 </th:block>
