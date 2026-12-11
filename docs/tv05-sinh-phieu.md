@@ -12,7 +12,7 @@ Không cần nạp SQL giả khi phần TV03 và TV04 đã có trên `main`. Dù
    - Kết quả hiển thị `Tạo mới 0 · Đã có 1`, giữ nguyên cùng **ID phiếu** và số tiền `525.000 đồng`, không sinh phiếu trùng.
 5. **Sinh phí dịch vụ cùng luồng:** Nhập `DV` (hoặc để trống mã loại phí để sinh toàn bộ phí tháng) rồi bấm **Sinh phiếu**:
    - Phí dịch vụ `75 × 10.000 = 750.000 đồng` được sinh trực tiếp bằng cùng luồng TV05 (không cần nạp từ SQL mẫu); đợt đóng góp tự nguyện không phát sinh phiếu thu.
-6. **Kiểm tra thiếu dữ liệu đầu vào:** Nếu căn thiếu diện tích hiệu lực tại đầu kỳ, TV05 báo rõ thiếu diện tích kèm mã căn, mốc xét và hướng xử lý bên **TV03**; nếu thiếu loại phí hoặc đơn giá hiệu lực tại đầu kỳ, TV05 báo rõ mã loại phí, mốc xét và hướng xử lý bên **TV04**. TV04/TV05 cũng có thể gọi `MonthlyCharges.inspectMonthlyConfig(month, feeCode)` để kiểm tra cấu hình và đơn giá hiệu lực trước khi sinh.
+6. **Kiểm tra thiếu dữ liệu đầu vào:** Nếu căn thiếu diện tích hiệu lực tại đầu kỳ, TV05 báo rõ thiếu diện tích kèm mã căn và mốc xét; nếu thiếu loại phí hoặc đơn giá hiệu lực tại đầu kỳ, TV05 báo rõ mã loại phí và mốc xét. TV04/TV05 cũng có thể gọi `MonthlyCharges.inspectMonthlyConfig(month, feeCode)` để kiểm tra cấu hình và đơn giá hiệu lực trước khi sinh.
 7. **Bàn giao TV06:** Bấm **Mở danh sách Thu phí kỳ này** (`/thu-phi?ky=<YYYY-MM>`) hoặc **Mở phiếu bên Thu phí** (`/thu-phi/{id}`) để xác nhận TV06 thấy ngay phiếu thực `525.000 đồng` (QL) và `750.000 đồng` (DV) trong cùng kỳ.
 
 ## Chạy thử độc lập bằng dữ liệu mẫu (khi cần tái hiện nhanh v2.0)
