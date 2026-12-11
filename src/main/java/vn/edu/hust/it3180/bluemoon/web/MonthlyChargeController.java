@@ -6,10 +6,14 @@ import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.billing.MonthlyCharges;
 
@@ -19,6 +23,56 @@ public class MonthlyChargeController {
 
     public MonthlyChargeController(MonthlyCharges charges) {
         this.charges = charges;
+    }
+
+    @GetMapping("/khoan-thu/lich-su-sinh-phieu")
+    String history(@RequestParam(defaultValue = "") String ky,
+                   @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        historyPage(identity, model);
+        String period = ky.strip();
+        model.addAttribute("historyPeriod", period);
+        try {
+            model.addAttribute("historyRuns", charges.history(period));
+        } catch (IllegalArgumentException invalid) {
+            model.addAttribute("historyError", invalid.getMessage());
+        }
+        return "workspace";
+    }
+
+    @GetMapping("/khoan-thu/lich-su-sinh-phieu/{id}")
+    String historyDetails(@PathVariable long id,
+                          @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        var details = charges.historyDetails(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy lần sinh phiếu."));
+        historyPage(identity, model);
+        model.addAttribute("historyDetails", details);
+        return "workspace";
+    }
+
+    private static void historyPage(AccountIdentity identity, Model model) {
+        model.addAttribute("section", "lich-su-sinh-phieu");
+        model.addAttribute("pageTitle", "Lịch sử lần sinh phiếu");
+        model.addAttribute("account", identity);
+    }
+
+    @PostMapping("/khoan-thu/sinh-phieu/xem-truoc")
+    String preview(@RequestParam String month, @RequestParam(defaultValue = "") String feeCode,
+                   @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        String period = month.strip();
+        String code = feeCode.strip().toUpperCase(Locale.ROOT);
+        model.addAttribute("section", "xem-truoc-sinh-phieu");
+        model.addAttribute("pageTitle", "Xem trước kết quả sinh phiếu");
+        model.addAttribute("account", identity);
+        model.addAttribute("month", period);
+        model.addAttribute("feeCode", code);
+        try {
+            model.addAttribute("previewItems", charges.previewMonthly(YearMonth.parse(period), code));
+        } catch (DateTimeParseException invalid) {
+            model.addAttribute("error", "Chọn kỳ tháng hợp lệ.");
+        } catch (IllegalArgumentException invalid) {
+            model.addAttribute("error", invalid.getMessage());
+        }
+        return "workspace";
     }
 
     @PostMapping("/khoan-thu/sinh-phieu")

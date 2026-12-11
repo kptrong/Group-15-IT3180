@@ -22,6 +22,18 @@ Không cần nạp SQL giả khi phần TV03 và TV04 đã có trên `main`. Dù
 3. Đăng nhập BlueMoon, vào **Khoản thu → Sinh phiếu tháng**, chọn tháng 12/2026, nhập mã `QL` rồi bấm **Sinh phiếu**. Mở **Căn cứ tính và số tiền gốc** ở dòng BM-H01. Sinh lại cùng kỳ để xem kết quả **Đã có** cùng ID.
 4. Thử lần lượt `DV`, `XE`, `DIEN`, hoặc để trống mã để sinh tất cả. Tháng 12 hộ mẫu có phí dịch vụ 750.000 đồng, phí xe 70.000 đồng và điện 450.000 đồng. Hạn mặc định là 31/12/2026, riêng thông báo điện có hạn 05/01/2027. Chọn tháng 01/2027 và mã `XE` cho kết quả 0 phiếu. Khoản tự nguyện thuộc đợt góp và chỉ ghi nhận khi thực góp.
 
+## Xem trước phiếu tháng
+
+Trong **Khoản thu → Sinh phiếu tháng**, chọn kỳ và mã loại phí rồi bấm **Xem trước**. Kết quả cho biết khoản dự kiến tạo, phiếu đã có, khoản cần xử lý và khoản miễn. Mở **Căn cứ tính** để xem dữ liệu dùng tính tiền, gồm biển số và đơn giá với phí gửi xe.
+
+Xem trước chạy trong giao dịch chỉ đọc, kể cả khi kỳ chưa được tạo. Khi bấm **Sinh phiếu** từ màn hình xem trước, TV05 đọc lại dữ liệu và lập phiếu theo kết quả tại thời điểm đó.
+
+## Lịch sử lần sinh phiếu
+
+Trong **Khoản thu → Lịch sử lần sinh phiếu**, nhập `2026-12` để lọc kỳ tháng hoặc `2026` để lọc kỳ năm. Để trống rồi bấm **Lọc theo kỳ** để xem tất cả. Danh sách hiển thị nguồn thủ công hoặc theo lịch, thời gian theo giờ Việt Nam và số khoản tạo mới, đã có, cần xử lý.
+
+Mở một lần sinh để xem lại mã hộ, mã phí và lý do của từng khoản cần xử lý tại thời điểm chạy. Sau khi sửa dữ liệu và sinh lại, lần mới có kết quả riêng. Từ migration V4, lịch sử lưu thêm lỗi thông báo thu hộ chưa đối chiếu được ID hộ. Với các lần chạy trước V4, lịch sử hiển thị những kết quả đã được lưu lúc đó.
+
 ## Phiếu mẫu TV06
 
 Kết quả đọc từ MySQL sau khi sinh đồng thời hai lần trên bộ dữ liệu thử. ID do database cấp và có thể khác khi chạy trên máy khác.
@@ -43,6 +55,11 @@ WHERE h.ma_ho = 'BM-H01' AND f.ma_loai = 'QL' AND k.nam = 2026 AND k.thang = 12;
 ```
 
 ## Hợp đồng dữ liệu
+
+- **Nhiều mã gửi xe.** Các mã có cách tính `GUI_XE` cùng thu một khoản gửi xe theo hộ và kỳ. Khi sinh tất cả hoặc chạy lịch, TV05 dùng mã hiệu lực có ID nhỏ nhất cho phiếu mới. Khi chọn riêng một mã, phiếu mới mang mã đã chọn. Nếu hộ đã có phiếu gửi xe trong kỳ dưới bất kỳ mã nào, TV05 trả lại phiếu đó. Nếu dữ liệu lịch sử có nhiều phiếu gửi xe cho cùng hộ và kỳ, kết quả báo lỗi kèm các ID để đối soát.
+
+- **Mã phí khi sinh lại.** TV05 xét `QL` cùng `TV04_QL` cho phí quản lý và `DV` cùng `TV04_DV` cho phí dịch vụ. Khi cả hai mã cùng có giá hiệu lực, ưu tiên mã chuẩn. Nếu đã có một phiếu của hộ trong kỳ dưới một trong hai mã, trả về ID và số phải thu hiện hành của phiếu đó. Nếu cả hai mã đều đã có phiếu, mục **Cần xử lý** hiển thị cả hai ID để đối soát.
+- **Ca biên bàn giao xe.** Trong bảng `dang_ky_gui_xe` của migration V3, `den_ngay` là ngày cuối cùng còn gửi. Xe máy gửi từ 05/12 đến hết 31/12 chịu 70.000 đồng tháng 12 và 0 đồng tháng 1. Nếu ngày cuối là 01/01, xe chịu đủ phí cả tháng 1.
 
 - **TV03** cung cấp hộ, căn, khoảng ở và lịch sử diện tích. Phí diện tích xét ngày 01 với ngày ra là ngày đầu hết cư trú.
 - **TV04** cung cấp mã loại, nhóm, chu kỳ, cách tính và đơn giá có hiệu lực. Thu hộ dùng dòng thông báo đã đối chiếu theo hộ–dịch vụ–kỳ. Giá trị 0 được miễn. Dòng chưa xác định được hộ hiện mã thông báo và số dòng trên màn hình.

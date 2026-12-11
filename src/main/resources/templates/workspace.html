@@ -13,7 +13,7 @@
             <a th:href="@{/}" th:aria-current="${section == 'tong-quan' ? 'page' : null}">Tổng quan</a>
             <a th:href="@{/cu-tru}" th:aria-current="${section == 'cu-tru' ? 'page' : null}">Cư trú</a>
             <a th:href="@{/khoan-thu}"
-               th:aria-current="${section == 'khoan-thu' or section == 'thiet-lap-khoan-thu' ? 'page' : null}">Khoản thu</a>
+               th:aria-current="${section == 'khoan-thu' or section == 'thiet-lap-khoan-thu' or section == 'lich-su-sinh-phieu' ? 'page' : null}">Khoản thu</a>
             <a th:href="@{/thu-phi}" th:aria-current="${section == 'thu-phi' ? 'page' : null}">Thu phí</a>
             <a th:href="@{/thong-ke}" th:aria-current="${section == 'thong-ke' ? 'page' : null}">Thống kê</a>
             <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}"
@@ -42,10 +42,12 @@
                     <a th:href="@{/khoan-thu/thiet-lap}">Thiết lập khoản thu</a>
                 </p>
                 <h2>Sinh phiếu tháng</h2>
+                <p><a th:href="@{/khoan-thu/lich-su-sinh-phieu}">Lịch sử lần sinh phiếu</a></p>
                 <form th:action="@{/khoan-thu/sinh-phieu}" method="post">
                     <label>Kỳ thu <input name="month" type="month" th:value="${month}" required></label>
                     <label>Mã loại phí <input name="feeCode" maxlength="32" th:value="${feeCode}" placeholder="Để trống để sinh tất cả"></label>
                     <button class="button primary" type="submit">Sinh phiếu</button>
+                    <button class="button outline" type="submit" th:formaction="@{/khoan-thu/sinh-phieu/xem-truoc}">Xem trước</button>
                 </form>
                 <h2>Sinh phiếu năm</h2>
                 <form th:action="@{/khoan-thu/sinh-phieu-nam}" method="post">
@@ -56,7 +58,8 @@
                 <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
                 <div th:if="${result != null}">
                     <h3 th:text="|Kết quả kỳ ${periodLabel != null ? periodLabel : month} · Lần sinh #${result.run}|"></h3>
-                    <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.count('THIEU_DU_LIEU')} · Miễn ${result.count('MIEN')}|"></p>
+                    <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.needsAttention()} · Miễn ${result.count('MIEN')}|"></p>
+                    <p><a th:href="@{/khoan-thu/lich-su-sinh-phieu/{id}(id=${result.run})}">Xem lần sinh trong lịch sử</a></p>
                     <p th:if="${month != null and !#strings.isEmpty(month)}">
                         <a th:href="@{/thu-phi(ky=${month})}">Mở danh sách Thu phí kỳ này</a>
                     </p>
@@ -77,6 +80,13 @@
                     </ul>
                 </div>
             </section>
+
+            <th:block th:if="${section == 'lich-su-sinh-phieu'}">
+                <div th:replace="~{charge-history :: content}"></div>
+            </th:block>
+            <th:block th:if="${section == 'xem-truoc-sinh-phieu'}">
+                <div th:replace="~{charge-preview :: content}"></div>
+            </th:block>
 
             <th:block th:if="${section == 'thiet-lap-khoan-thu'}">
                 <div th:replace="~{charge-setup :: content}"></div>

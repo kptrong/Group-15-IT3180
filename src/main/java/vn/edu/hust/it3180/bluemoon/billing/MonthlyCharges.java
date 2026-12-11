@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.*;
 import javax.sql.DataSource;
@@ -50,8 +51,70 @@ public class MonthlyCharges {
         public long count(String status) {
             return items.stream().filter(i -> i.status.equals(status)).count();
         }
+
+        public long needsAttention() {
+            return count("THIEU_DU_LIEU") + count("LOI");
+        }
+    }
+
+    public record RunSummary(long id, String period, LocalDateTime startedAt, String source, String status,
+                             long created, long existing, long needsAttention) {}
+
+    public record RunIssues(RunSummary run, List<Item> issues) {}
+
+    private static final String RUN_SUMMARY = """
+            SELECT l.id,
+                   CASE k.loai_ky WHEN 'NAM' THEN CAST(k.nam AS CHAR)
+                     ELSE CONCAT(k.nam, '-', LPAD(k.thang, 2, '0')) END AS period,
+                   l.bat_dau_luc, l.nguon, l.trang_thai,
+                   (SELECT COUNT(*) FROM ket_qua_sinh_phieu q WHERE q.lan_sinh_id=l.id AND q.ket_qua='TAO_MOI'),
+                   (SELECT COUNT(*) FROM ket_qua_sinh_phieu q WHERE q.lan_sinh_id=l.id AND q.ket_qua='DA_CO'),
+                   (SELECT COUNT(*) FROM ket_qua_sinh_phieu q WHERE q.lan_sinh_id=l.id
+                       AND q.ket_qua IN ('THIEU_DU_LIEU', 'LOI'))
+                     + (SELECT COUNT(*) FROM loi_thong_bao_lan_sinh n WHERE n.lan_sinh_id=l.id)
+            FROM lan_sinh_phieu l JOIN ky_thu k ON k.id=l.ky_thu_id
+            """;
+
+    public List<RunSummary> history(String period) throws SQLException {
+        if (!period.isEmpty() && !period.matches("[1-9][0-9]{3}(-(0[1-9]|1[0-2]))?")) {
+            throw new IllegalArgumentException("Nhập kỳ dạng YYYY-MM hoặc năm dạng YYYY.");
+        }
+        try (var connection = source.getConnection()) {
+            return new BillingSql(connection).rows(RUN_SUMMARY + """
+                    WHERE k.loai_ky IN ('THANG','NAM')
+                    HAVING (?='' OR period=?)
+                    ORDER BY id DESC
+                    """, MonthlyCharges::readRun, period, period);
+        }
+    }
+
+    public Optional<RunIssues> historyDetails(long id) throws SQLException {
+        try (var connection = source.getConnection()) {
+            var db = new BillingSql(connection);
+            var runs = db.rows(RUN_SUMMARY + " WHERE l.id=?", MonthlyCharges::readRun, id);
+            if (runs.isEmpty()) return Optional.empty();
+            var issues = db.rows("""
+                    SELECT h.ma_ho AS ho, f.ma_loai AS ma_phi, q.ket_qua, q.chi_tiet
+                    FROM ket_qua_sinh_phieu q JOIN ho_khau h ON h.id=q.ho_khau_id
+                    JOIN loai_khoan_thu f ON f.id=q.loai_khoan_thu_id
+                    WHERE q.lan_sinh_id=? AND q.ket_qua IN ('THIEU_DU_LIEU','LOI')
+                    UNION ALL
+                    SELECT 'Chưa đối chiếu', n.ma_loai, 'THIEU_DU_LIEU', n.chi_tiet
+                    FROM loi_thong_bao_lan_sinh n WHERE n.lan_sinh_id=?
+                    ORDER BY ho, ma_phi, chi_tiet
+                    """, r -> new Item(r.getString(1), r.getString(2), null, r.getString(3), r.getString(4)), id, id);
+            return Optional.of(new RunIssues(runs.get(0), issues));
+        }
+    }
+
+    private static RunSummary readRun(java.sql.ResultSet row) throws SQLException {
+        return new RunSummary(row.getLong(1), row.getString(2),
+                row.getObject(3, LocalDateTime.class).plusHours(7), row.getString(4), row.getString(5),
+                row.getLong(6), row.getLong(7), row.getLong(8));
     }
     private record Fee(long id, String code, String method) {}
+    private record MonthlyFee(Fee fee, boolean hasRate) {}
+    private record ExistingSlip(long feeId, Item item) {}
     private record Home(long id, String code) {}
     private record Stay(long id, String apartment) {}
     private record Vehicle(long registration, Long priceId, String plate, String type, BigDecimal price,
@@ -135,6 +198,33 @@ public class MonthlyCharges {
         return generateMonthly(month, normalizeFeeCode(feeCode), operator, SOURCE_MANUAL);
     }
 
+    public List<Item> previewMonthly(YearMonth month, String feeCode) throws SQLException {
+        MonthlyPeriods.validate(month);
+        LocalDate day = month.atDay(1);
+        try (var connection = source.getConnection()) {
+            connection.setReadOnly(true);
+            connection.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
+            connection.setAutoCommit(false);
+            try {
+                var db = new BillingSql(connection);
+                String code = normalizeFeeCode(feeCode);
+                var fees = monthlyFees(db, day, code);
+                requireMonthlyFees(fees, day, code);
+                var periods = db.rows("""
+                        SELECT id FROM ky_thu WHERE loai_ky='THANG' AND nam=? AND thang=?
+                        """, row -> row.getLong(1), month.getYear(), month.getMonthValue());
+                Long period = periods.isEmpty() ? null : periods.get(0);
+                var items = new ArrayList<Item>();
+                for (var fee : fees) {
+                    generateFee(db, fee, AreaFee.find(fee.code), period, null, null, day, month.atEndOfMonth(), items);
+                }
+                return List.copyOf(items);
+            } finally {
+                connection.rollback();
+            }
+        }
+    }
+
     public Result generateScheduled(YearMonth month) throws SQLException {
         return generateMonthly(month, "", null, SOURCE_SCHEDULED);
     }
@@ -158,11 +248,7 @@ public class MonthlyCharges {
                 // The unique period row serializes generation for the same month, including retries.
                 long period = MonthlyPeriods.ensureLocked(db, month);
                 var fees = monthlyFees(db, day, feeCode);
-                if (fees.isEmpty() && SOURCE_MANUAL.equals(sourceMode)) {
-                    String target = feeCode.isEmpty() ? "phù hợp" : "'" + feeCode + "'";
-                    throw new IllegalArgumentException(
-                            "Không có loại phí tháng " + target + " có hiệu lực tại mốc " + day + " (kiểm tra cấu hình loại phí bên TV04).");
-                }
+                if (SOURCE_MANUAL.equals(sourceMode)) requireMonthlyFees(fees, day, feeCode);
                 long run = db.insert("""
                         INSERT INTO lan_sinh_phieu(ky_thu_id,nguon,pham_vi,kich_hoat_boi_id,bat_dau_luc,trang_thai)
                         VALUES (?,?,?,?,UTC_TIMESTAMP(3),'DANG_CHAY')
@@ -170,11 +256,12 @@ public class MonthlyCharges {
                         fees.size() == 1 && fees.get(0).method.equals("GUI_XE") ? "GUI_XE" : "TAT_CA", operator);
                 var items = new ArrayList<Item>();
                 for (var fee : fees) {
-                    generateFee(db, fee, period, run, operator, day, end, items);
+                    var areaFee = AreaFee.find(fee.code);
+                    generateFee(db, fee, areaFee, period, run, operator, day, end, items);
                 }
                 var result = new Result(run, List.copyOf(items));
                 db.execute("UPDATE lan_sinh_phieu SET trang_thai=?,ket_thuc_luc=UTC_TIMESTAMP(3) WHERE id=?",
-                        result.count("THIEU_DU_LIEU") > 0 ? "CO_LOI" : "HOAN_TAT", run);
+                        result.needsAttention() > 0 ? "CO_LOI" : "HOAN_TAT", run);
                 connection.commit();
                 return result;
             } catch (RuntimeException | SQLException failure) {
@@ -211,7 +298,7 @@ public class MonthlyCharges {
                         """, period, sourceMode, operator);
                 var items = new ArrayList<Item>();
                 for (var fee : fees) {
-                    generateFee(db, fee, period, run, operator, day, end, items);
+                    generateFee(db, fee, null, period, run, operator, day, end, items);
                 }
                 var result = new Result(run, List.copyOf(items));
                 db.execute("UPDATE lan_sinh_phieu SET trang_thai=?,ket_thuc_luc=UTC_TIMESTAMP(3) WHERE id=?",
@@ -225,8 +312,19 @@ public class MonthlyCharges {
         }
     }
 
-    private void generateFee(BillingSql db, Fee fee, long period, long run, Long operator,
+    private static void requireMonthlyFees(List<Fee> fees, LocalDate day, String code) {
+        if (fees.isEmpty()) {
+            String target = code.isEmpty() ? "phù hợp" : "'" + code + "'";
+            throw new IllegalArgumentException(
+                    "Không có loại phí tháng " + target + " có hiệu lực tại mốc " + day + " (kiểm tra cấu hình loại phí bên TV04).");
+        }
+    }
+
+    // A missing run ID means preview. A month without a period row has no saved slips or notices.
+    private void generateFee(BillingSql db, Fee fee, AreaFee areaFee, Long period, Long run, Long operator,
                              LocalDate day, LocalDate end, List<Item> items) throws SQLException {
+        String standardCode = areaFee == null ? fee.code : areaFee.code;
+        String demoCode = areaFee == null ? fee.code : areaFee.demoCode;
         String candidates = switch (fee.method) {
             case "DIEN_TICH", "CO_DINH", "THANH_VIEN" ->
                     "SELECT ho_khau_id FROM khoang_o WHERE tu_ngay<=? AND (den_ngay IS NULL OR den_ngay>?)";
@@ -237,28 +335,52 @@ public class MonthlyCharges {
                     """;
         };
         boolean notice = fee.method.equals("THONG_BAO");
+        boolean parking = fee.method.equals("GUI_XE");
         var homes = db.rows("SELECT id,ma_ho FROM ho_khau WHERE id IN (" + candidates + """
-                 UNION SELECT ho_khau_id FROM phieu_thu WHERE ky_thu_id=? AND loai_khoan_thu_id=?) ORDER BY id
+                 UNION SELECT p.ho_khau_id FROM phieu_thu p JOIN loai_khoan_thu l ON l.id=p.loai_khoan_thu_id
+                 WHERE p.ky_thu_id=? AND (l.ma_loai IN (?,?) OR (? AND l.cach_tinh='GUI_XE'))) ORDER BY id
                 """, r -> new Home(r.getLong(1), r.getString(2)),
-                notice ? period : fee.method.equals("GUI_XE") ? end : day, notice ? fee.id : day, period, fee.id);
+                 notice ? period : fee.method.equals("GUI_XE") ? end : day, notice ? fee.id : day,
+                 period, standardCode, demoCode, parking);
         if (notice) {
-            items.addAll(db.rows("""
-                    SELECT t.ma_thong_bao,d.so_dong,d.ma_doi_chieu FROM dong_thong_bao_thu_ho d
+            record NoticeIssue(long id, String detail) {}
+            var unmatched = db.rows("""
+                    SELECT d.id,t.ma_thong_bao,d.so_dong,d.ma_doi_chieu FROM dong_thong_bao_thu_ho d
                     JOIN thong_bao_thu_ho t ON t.id=d.thong_bao_id WHERE t.ky_thu_id=? AND t.loai_khoan_thu_id=?
                     AND d.ho_khau_id IS NULL AND d.trang_thai<>'DA_THAY_THE'
-                    """, r -> new Item("Chưa đối chiếu", fee.code, null, "THIEU_DU_LIEU",
-                    "Thiếu ID hộ ở thông báo " + r.getString(1) + ", dòng " + r.getInt(2)
-                            + ", mã " + Objects.toString(r.getString(3), "—")), period, fee.id));
+                    """, r -> new NoticeIssue(r.getLong(1),
+                    "Thiếu ID hộ ở thông báo " + r.getString(2) + ", dòng " + r.getInt(3)
+                            + ", mã " + Objects.toString(r.getString(4), "—")), period, fee.id);
+            for (var issue : unmatched) {
+                if (run != null) db.execute("""
+                        INSERT INTO loi_thong_bao_lan_sinh(lan_sinh_id,dong_thong_bao_id,ma_loai,chi_tiet)
+                        VALUES (?,?,?,?)
+                        """, run, issue.id, fee.code, issue.detail);
+                items.add(new Item("Chưa đối chiếu", fee.code, null, "THIEU_DU_LIEU", issue.detail));
+            }
         }
         for (var home : homes) {
             var existing = db.rows("""
-                    SELECT id,can_cu_goc,so_tien_hien_hanh,han_nop,trang_thai FROM phieu_thu
-                    WHERE ho_khau_id=? AND loai_khoan_thu_id=? AND ky_thu_id=?
-                    """, r -> new Item(home.code, fee.code, r.getLong(1), "DA_CO", r.getString(2),
-                    r.getBigDecimal(3), r.getObject(4, LocalDate.class), r.getString(5)), home.id, fee.id, period);
+                    SELECT p.id,l.id,l.ma_loai,p.can_cu_goc,p.so_tien_hien_hanh,p.han_nop,p.trang_thai
+                    FROM phieu_thu p JOIN loai_khoan_thu l ON l.id=p.loai_khoan_thu_id
+                    WHERE p.ho_khau_id=? AND p.ky_thu_id=? AND (l.ma_loai IN (?,?) OR (? AND l.cach_tinh='GUI_XE'))
+                    ORDER BY p.id
+                    """, r -> new ExistingSlip(r.getLong(2), new Item(home.code, r.getString(3), r.getLong(1),
+                    "DA_CO", r.getString(4), r.getBigDecimal(5), r.getObject(6, LocalDate.class), r.getString(7))),
+                    home.id, period, standardCode, demoCode, parking);
             Item item;
-            if (!existing.isEmpty()) item = existing.get(0);
-            else {
+            long resultFeeId = fee.id;
+            if (existing.size() > 1) {
+                var references = existing.stream()
+                        .map(slip -> "#" + slip.item.id + " (" + slip.item.fee + ")").toList();
+                item = new Item(home.code, standardCode, null, "LOI",
+                        "Hộ đã có nhiều phiếu cho cùng khoản phí trong kỳ: " + String.join(", ", references)
+                                + ". Kiểm tra các phiếu này trong Thu phí.");
+            } else if (!existing.isEmpty()) {
+                var slip = existing.get(0);
+                item = slip.item;
+                resultFeeId = slip.feeId;
+            } else {
                 try {
                     Bill bill = switch (fee.method) {
                         case "DIEN_TICH" -> area(db, fee, home, day, end);
@@ -273,38 +395,62 @@ public class MonthlyCharges {
                         if (bill.amount.signum() <= 0 || bill.amount.precision() > 16)
                             throw new IllegalArgumentException("Số tiền ngoài phạm vi phiếu thu.");
                         String basis = encode(bill.basis);
-                        long id = db.insert("""
+                        Long id = run == null ? null : db.insert("""
                                 INSERT INTO phieu_thu(ho_khau_id,loai_khoan_thu_id,ky_thu_id,khoang_o_id,
                                 dong_thong_bao_id,ngay_xet,so_tien_goc,so_tien_hien_hanh,can_cu_goc,han_nop,
                                 trang_thai,tao_boi_id,tao_luc) VALUES (?,?,?,?,?,?,?,?,?,?,'CHUA_THU',?,UTC_TIMESTAMP(3))
                                 """, home.id, fee.id, period, bill.stay, bill.notice, day, bill.amount, bill.amount,
                                 basis, bill.due, operator);
-                        for (var car : bill.cars)
+                        if (id != null) for (var car : bill.cars)
                             db.execute("""
                                     INSERT INTO chi_tiet_phi_gui_xe(phieu_thu_id,dang_ky_gui_xe_id,don_gia_gui_xe_id,
                                     bien_so_goc,ma_loai_xe_goc,gia_goc) VALUES (?,?,?,?,?,?)
                                     """, id, car.registration, car.priceId, car.plate, car.type, car.price);
-                        item = new Item(home.code, fee.code, id, "TAO_MOI", basis, bill.amount, bill.due, "CHUA_THU");
+                        item = new Item(home.code, fee.code, id, id == null ? "DU_KIEN" : "TAO_MOI",
+                                basis, bill.amount, bill.due, id == null ? null : "CHUA_THU");
                     }
                 } catch (IllegalArgumentException invalid) {
                     item = new Item(home.code, fee.code, null, "THIEU_DU_LIEU", invalid.getMessage());
                 }
             }
-            db.execute("""
+            if (run != null) db.execute("""
                     INSERT INTO ket_qua_sinh_phieu(lan_sinh_id,ho_khau_id,loai_khoan_thu_id,phieu_thu_id,
                     ket_qua,chi_tiet,ghi_luc) VALUES (?,?,?,?,?,?,UTC_TIMESTAMP(3))
-                    """, run, home.id, fee.id, item.id, item.status, item.id == null ? item.detail : null);
+                    """, run, home.id, resultFeeId, item.id, item.status, item.id == null ? item.detail : null);
             items.add(item);
         }
     }
 
     private static List<Fee> monthlyFees(BillingSql db, LocalDate day, String feeCode) throws SQLException {
-        return db.rows("""
-                SELECT id,ma_loai,cach_tinh FROM loai_khoan_thu
-                WHERE chu_ky='THANG' AND cach_tinh IN ('DIEN_TICH','CO_DINH','THANH_VIEN','GUI_XE','THONG_BAO')
-                AND tu_ngay<=? AND (den_ngay IS NULL OR den_ngay>?) AND (?='' OR ma_loai=?)
-                ORDER BY id
-                """, r -> new Fee(r.getLong(1), r.getString(2), r.getString(3)), day, day, feeCode, feeCode);
+        var requested = AreaFee.find(feeCode);
+        var options = db.rows("""
+                SELECT l.id,l.ma_loai,l.cach_tinh,EXISTS (
+                    SELECT 1 FROM don_gia_phi g WHERE g.loai_khoan_thu_id=l.id
+                    AND g.tu_ngay<=? AND (g.den_ngay IS NULL OR g.den_ngay>?)
+                ) AS co_gia
+                FROM loai_khoan_thu l
+                WHERE l.chu_ky='THANG' AND l.cach_tinh IN ('DIEN_TICH','CO_DINH','THANH_VIEN','GUI_XE','THONG_BAO')
+                AND l.tu_ngay<=? AND (l.den_ngay IS NULL OR l.den_ngay>?) AND (?='' OR l.ma_loai IN (?,?))
+                ORDER BY l.id
+                """, r -> new MonthlyFee(new Fee(r.getLong(1), r.getString(2), r.getString(3)), r.getBoolean(4)),
+                day, day, day, day, feeCode, requested == null ? feeCode : requested.code,
+                requested == null ? feeCode : requested.demoCode);
+        var selected = new LinkedHashMap<String, MonthlyFee>();
+        boolean parkingSelected = false;
+        for (var option : options) {
+            // All parking codes bill the same registrations. SQL orders eligible codes by ID.
+            if (option.fee.method.equals("GUI_XE")) {
+                if (parkingSelected) continue;
+                parkingSelected = true;
+            }
+            var areaFee = AreaFee.find(option.fee.code);
+            String code = areaFee == null ? option.fee.code : areaFee.code;
+            selected.merge(code, option, (previous, candidate) -> {
+                if (candidate.hasRate != previous.hasRate) return candidate.hasRate ? candidate : previous;
+                return candidate.fee.code.equals(code) ? candidate : previous;
+            });
+        }
+        return selected.values().stream().map(MonthlyFee::fee).toList();
     }
 
     private Bill area(BillingSql db, Fee fee, Home home, LocalDate day, LocalDate end) throws SQLException {
