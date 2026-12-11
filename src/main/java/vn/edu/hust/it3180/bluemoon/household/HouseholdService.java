@@ -12,6 +12,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import javax.sql.DataSource;
 
 import org.springframework.stereotype.Service;
@@ -47,6 +48,21 @@ public class HouseholdService {
         try (var connection = dataSource.getConnection()) {
             return billingResidences(connection, asOf, null);
         }
+    }
+
+    public Optional<HouseholdAtDate> lookupByCode(String householdCode, LocalDate asOf) throws SQLException {
+        String normalized = code(householdCode, "Mã hộ");
+        requireDate(asOf);
+        return readHistory(connection -> {
+            var matches = rows(connection, "SELECT id FROM ho_khau WHERE ma_ho = ?", row -> row.getLong("id"),
+                    normalized);
+            if (matches.isEmpty()) {
+                return Optional.empty();
+            }
+            long id = matches.get(0);
+            var residence = billingResidences(connection, asOf, id).stream().findFirst().orElse(null);
+            return Optional.of(new HouseholdAtDate(id, normalized, asOf, residence));
+        });
     }
 
     private static List<BillingResidence> billingResidences(Connection connection, LocalDate asOf, Long householdId)
@@ -564,6 +580,7 @@ public class HouseholdService {
     }
 
     public record Household(long id, String code, String note) { }
+    public record HouseholdAtDate(long householdId, String householdCode, LocalDate asOf, BillingResidence residence) { }
     public record Apartment(long id, String code, Short floor, String location) { }
     public record BillingResidence(long householdId, String householdCode, long apartmentId, String apartmentCode,
                                    long occupancyId, LocalDate start, LocalDate end, BigDecimal area, long memberCount) { }
