@@ -40,7 +40,7 @@ Trong **Cư trú → Căn hộ / Hộ khẩu**, tạo căn và ghi diện tích 
 
 ## Thu phí
 
-Mở **Thu phí** để tra phiếu theo mã hộ, kỳ tháng và tình trạng (chưa thu, quá hạn, đã thu, đã hủy), mở phiếu để xác nhận thu đủ, và xem lịch sử điều chỉnh. Tài khoản `CAP_TAI_KHOAN` có thêm sửa, hủy phiếu chưa thu và ghi sai lệch sau thu. Tab **Đóng góp tự nguyện** ghi khoản thực góp theo đợt; tab **Đối soát** so tổng kỳ với danh sách phiếu. Dữ liệu thử: `docs/demo/tv06-tuan1.sql` rồi `docs/demo/tv06-dong-gop.sql`. Quy tắc trạng thái, quyền và kịch bản trình bày xem [docs/tv06-thu-phi.md](docs/tv06-thu-phi.md).
+Mở **Thu phí** để tra phiếu theo mã hộ, kỳ tháng, loại khoản thu và tình trạng (chưa thu, quá hạn, đã thu, đã hủy, còn phải thu), mở phiếu để xác nhận thu đủ, và xem lịch sử điều chỉnh. Tài khoản `CAP_TAI_KHOAN` có thêm sửa, hủy phiếu chưa thu và ghi sai lệch sau thu. Tab **Đóng góp tự nguyện** ghi khoản thực góp theo đợt; tab **Thống kê đóng góp** lọc theo quỹ, đợt, khoảng ngày và hộ; tab **Đối soát** so tổng kỳ với danh sách phiếu. Chạy thử với phiếu thật do TV05 sinh theo dữ liệu chung ở issue #2. Quy tắc trạng thái, quyền và kịch bản trình bày xem [docs/tv06-thu-phi.md](docs/tv06-thu-phi.md).
 
 ## Cấp tài khoản và kiểm thử
 
