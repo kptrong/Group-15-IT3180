@@ -12,7 +12,7 @@
     <main class="workspace-content">
         <h1>Tra cứu phiếu thu</h1>
         <nav th:replace="~{payment-fragments :: tabs('phieu')}"></nav>
-        <p class="intro">Lọc phiếu theo hộ, kỳ tháng và tình trạng. Phiếu bắt buộc chưa thu có hạn trước ngày
+        <p class="intro">Lọc phiếu theo hộ, kỳ tháng, loại khoản thu và tình trạng. Phiếu bắt buộc chưa thu có hạn trước ngày
             <span th:text="${#temporals.format(asOf, 'dd/MM/yyyy')}"></span> được hiển thị là quá hạn.</p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 
@@ -20,6 +20,12 @@
             <form class="filter-form" method="get" th:action="@{/thu-phi}">
                 <div><label for="ho">Mã hộ</label><input id="ho" name="ho" th:value="${ho}" maxlength="32" autocomplete="off"></div>
                 <div><label for="ky">Kỳ tháng</label><input id="ky" name="ky" type="month" th:value="${ky}"></div>
+                <div><label for="loai">Loại khoản thu</label>
+                    <select id="loai" name="loai">
+                        <option value="">Tất cả</option>
+                        <option th:each="f : ${feeTypes}" th:value="${f.code}" th:text="|${f.code} · ${f.name}|"
+                                th:selected="${f.code == loai}"></option>
+                    </select></div>
                 <div><label for="trangThai">Tình trạng</label>
                     <select id="trangThai" name="trangThai">
                         <option value="">Tất cả</option>
