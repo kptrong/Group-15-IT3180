@@ -16,6 +16,7 @@
 <nav class="sub-nav" aria-label="Thu phí" th:fragment="tabs(current)">
     <a th:href="@{/thu-phi}" th:aria-current="${current == 'phieu' ? 'page' : null}">Phiếu thu</a>
     <a th:href="@{/thu-phi/dong-gop}" th:aria-current="${current == 'dong-gop' ? 'page' : null}">Đóng góp tự nguyện</a>
+    <a th:href="@{/thu-phi/dong-gop/thong-ke}" th:aria-current="${current == 'thong-ke-dong-gop' ? 'page' : null}">Thống kê đóng góp</a>
     <a th:href="@{/thu-phi/doi-soat}" th:aria-current="${current == 'doi-soat' ? 'page' : null}">Đối soát</a>
 </nav>
 </body>
