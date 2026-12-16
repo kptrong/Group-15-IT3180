@@ -45,11 +45,13 @@ public class PaymentController {
 
     @GetMapping("/thu-phi")
     String list(@RequestParam(required = false) String ho, @RequestParam(required = false) String ky,
-                @RequestParam(required = false) String trangThai,
+                @RequestParam(required = false) String trangThai, @RequestParam(required = false) String loai,
                 @AuthenticationPrincipal AccountIdentity account, Model model, HttpServletResponse response)
             throws SQLException {
         LocalDate today = today();
         common(model, account, "Thu phí");
+        model.addAttribute("loai", loai == null ? "" : loai.strip().toUpperCase(java.util.Locale.ROOT));
+        model.addAttribute("feeTypes", slips.feeTypes());
         model.addAttribute("ho", ho == null ? "" : ho);
         model.addAttribute("ky", ky == null ? "" : ky);
         model.addAttribute("trangThai", trangThai == null ? "" : trangThai);
@@ -58,7 +60,7 @@ public class PaymentController {
 
         List<PaymentSlips.Slip> result;
         try {
-            result = slips.search(PaymentSlips.Filter.parse(ho, ky, trangThai), today);
+            result = slips.search(PaymentSlips.Filter.parse(ho, ky, trangThai, loai), today);
         } catch (IllegalArgumentException invalid) {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             model.addAttribute("error", invalid.getMessage());
@@ -158,6 +160,32 @@ public class PaymentController {
                     ? HttpStatus.CONFLICT.value() : HttpStatus.BAD_REQUEST.value());
             return renderContributions(dot, account, model, rejected.getMessage());
         }
+    }
+
+    @GetMapping("/thu-phi/dong-gop/thong-ke")
+    String contributionStats(@RequestParam(required = false) String quy,
+                             @RequestParam(required = false) List<Long> dot,
+                             @RequestParam(required = false) LocalDate tu,
+                             @RequestParam(required = false) LocalDate den,
+                             @RequestParam(required = false) String ho,
+                             @AuthenticationPrincipal AccountIdentity account, Model model,
+                             HttpServletResponse response) throws SQLException {
+        common(model, account, "Thống kê đóng góp");
+        model.addAttribute("funds", contributions.funds());
+        model.addAttribute("batches", contributions.batches());
+        model.addAttribute("quy", quy == null ? "" : quy.strip().toUpperCase(java.util.Locale.ROOT));
+        model.addAttribute("dot", dot == null ? List.of() : dot);
+        model.addAttribute("tu", tu);
+        model.addAttribute("den", den);
+        model.addAttribute("ho", ho == null ? "" : ho);
+        try {
+            var filter = Contributions.StatsFilter.parse(quy, dot, tu, den, ho);
+            model.addAttribute("stats", contributions.stats(filter, today()));
+        } catch (IllegalArgumentException invalid) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            model.addAttribute("error", invalid.getMessage());
+        }
+        return "contribution-stats";
     }
 
     // ---- Tuần 4 · Đối soát ----

@@ -78,7 +78,8 @@ class PaymentControllerTest {
 
     @Test
     void anonymousUserIsSentToLogin() throws Exception {
-        for (String route : new String[] {"/thu-phi", "/thu-phi/1", "/thu-phi/dong-gop", "/thu-phi/doi-soat"}) {
+        for (String route : new String[] {"/thu-phi", "/thu-phi/1", "/thu-phi/dong-gop", "/thu-phi/doi-soat",
+                "/thu-phi/dong-gop/thong-ke"}) {
             mvc.perform(get(route)).andExpect(redirectedUrlPattern("**/dang-nhap"));
         }
         mvc.perform(post("/thu-phi/1/thu").with(csrf()).param("ngayThu", "2026-12-05"))
@@ -94,6 +95,33 @@ class PaymentControllerTest {
                 .andExpect(content().string(containsString("Tra cứu phiếu thu")))
                 .andExpect(content().string(containsString("name=\"trangThai\"")));
         verify(slips).search(eq(PaymentSlips.Filter.parse("TV06-H01", "2026-12", "QUA_HAN")), any(LocalDate.class));
+    }
+
+    @Test
+    void feeTypeFilterIsPassedToSearchAndListedInForm() throws Exception {
+        when(slips.feeTypes()).thenReturn(List.of(new PaymentSlips.FeeType("QL", "Phí quản lý")));
+        mvc.perform(get("/thu-phi").param("ky", "2026-12").param("loai", "ql").with(as(OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("QL · Phí quản lý")));
+        verify(slips).search(eq(PaymentSlips.Filter.parse(null, "2026-12", null, "QL")), any(LocalDate.class));
+    }
+
+    @Test
+    void contributionStatsShowTotalsAndRejectReversedRange() throws Exception {
+        var stats = new Contributions.Stats(new BigDecimal("175000"), 3, 2, List.of(), List.of("H02"),
+                LocalDate.of(2026, 12, 31));
+        when(contributions.stats(any(), any(LocalDate.class))).thenReturn(stats);
+        mvc.perform(get("/thu-phi/dong-gop/thong-ke").param("dot", "5", "7").with(as(OPERATOR)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("175.000 đồng")))
+                .andExpect(content().string(containsString("H02")));
+        verify(contributions).stats(eq(Contributions.StatsFilter.parse(null, List.of(5L, 7L), null, null, null)),
+                any(LocalDate.class));
+
+        mvc.perform(get("/thu-phi/dong-gop/thong-ke").param("tu", "2026-12-31").param("den", "2026-12-01")
+                        .with(as(OPERATOR)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("Ngày bắt đầu phải trước")));
     }
 
     @Test
