@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Thống kê đóng góp</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{payment-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Thống kê đóng góp</h1>
+        <nav th:replace="~{payment-fragments :: tabs('thong-ke-dong-gop')}"></nav>
+        <p class="intro">Chọn quỹ, một hoặc nhiều đợt, khoảng ngày thu hoặc hộ. Số hộ đếm không trùng khi gộp nhiều đợt.
+            Hộ chưa tham gia chỉ phản ánh mức tham gia, không phải công nợ.</p>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+
+        <section class="panel">
+            <form class="filter-form" method="get" th:action="@{/thu-phi/dong-gop/thong-ke}">
+                <div><label for="quy">Quỹ</label>
+                    <select id="quy" name="quy">
+                        <option value="">Tất cả</option>
+                        <option th:each="f : ${funds}" th:value="${f.code}" th:text="|${f.code} · ${f.name}|"
+                                th:selected="${f.code == quy}"></option>
+                    </select></div>
+                <div><label for="dot">Đợt (giữ Ctrl để chọn nhiều)</label>
+                    <select id="dot" name="dot" multiple size="3">
+                        <option th:each="b : ${batches}" th:value="${b.id}" th:text="|${b.code} · ${b.name}|"
+                                th:selected="${#lists.contains(dot, b.id)}"></option>
+                    </select></div>
+                <div><label for="tu">Thu từ ngày</label><input id="tu" name="tu" type="date" th:value="${tu}"></div>
+                <div><label for="den">Đến ngày</label><input id="den" name="den" type="date" th:value="${den}"></div>
+                <div><label for="ho">Mã hộ</label><input id="ho" name="ho" maxlength="32" th:value="${ho}" autocomplete="off"></div>
+                <div class="filter-actions"><button class="button primary" type="submit">Thống kê</button>
+                    <a class="button outline" th:href="@{/thu-phi/dong-gop/thong-ke}">Bỏ lọc</a></div>
+            </form>
+        </section>
+
+        <th:block th:if="${stats != null}">
+            <dl class="report-totals">
+                <div class="panel"><dt>Tổng thực nhận</dt>
+                    <dd th:text="|${#numbers.formatDecimal(stats.total, 1, 'POINT', 0, 'COMMA')} đồng|">0 đồng</dd></div>
+                <div class="panel"><dt>Số lượt nhận</dt><dd th:text="${stats.entries}">0</dd></div>
+                <div class="panel"><dt>Số hộ đóng góp (không trùng)</dt><dd th:text="${stats.households}">0</dd></div>
+            </dl>
+
+            <section class="panel" aria-labelledby="detail-title">
+                <h2 id="detail-title">Chi tiết thực góp</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(stats.details)}">Không có khoản góp trong phạm vi đã chọn.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(stats.details)}">
+                    <table>
+                        <thead><tr><th>Hộ</th><th>Đợt</th><th>Quỹ</th><th>Số tiền</th><th>Ngày thu</th><th>Người ghi nhận</th></tr></thead>
+                        <tbody><tr th:each="e : ${stats.details}">
+                            <td th:text="${e.householdCode}"></td>
+                            <td th:text="${e.batchCode}"></td>
+                            <td th:text="${e.fundCode}"></td>
+                            <td th:text="${#numbers.formatDecimal(e.amount, 1, 'POINT', 0, 'COMMA')}"></td>
+                            <td th:text="${#temporals.format(e.receivedOn, 'dd/MM/yyyy')}"></td>
+                            <td th:text="${e.recordedBy}"></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section class="panel" aria-labelledby="missing-title">
+                <h2 id="missing-title">Hộ chưa tham gia</h2>
+                <p class="form-hint" th:text="|Hộ đang ở ngày ${#temporals.format(stats.asOf, 'dd/MM/yyyy')} chưa có khoản góp trong phạm vi đã chọn. Không phát sinh nợ hay quá hạn.|"></p>
+                <p class="form-hint" th:if="${#lists.isEmpty(stats.notJoined)}">Không có hộ nào.</p>
+                <p th:unless="${#lists.isEmpty(stats.notJoined)}" th:text="${#strings.listJoin(stats.notJoined, ', ')}"></p>
+            </section>
+        </th:block>
+    </main>
+</div>
+</body></html>
