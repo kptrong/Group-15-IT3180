@@ -29,6 +29,15 @@ class PaymentSlipsTest {
     }
 
     @Test
+    void feeTypeFilterIsNormalizedAndKeptWithOutstandingFilter() {
+        assertThat(Filter.parse(null, null, null, " ql ").typeCode()).isEqualTo("QL");
+        assertThat(Filter.parse(null, null, null, " ").typeCode()).isNull();
+        var outstanding = Filter.parse(null, "2026-12", "CON_PHAI_THU", "dv");
+        assertThat(outstanding.mandatoryOutstanding()).isTrue();
+        assertThat(outstanding.typeCode()).isEqualTo("DV");
+    }
+
+    @Test
     void reportOutstandingFilterKeepsMonthAndDoesNotRestrictDisplayedStatus() {
         var filter = Filter.parse(null, "2026-12", "CON_PHAI_THU");
 
