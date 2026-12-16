@@ -46,6 +46,7 @@ public class PaymentSlips {
                 WHERE (? IS NULL OR p.id = ?)
                   AND (? IS NULL OR h.ma_ho = ?)
                   AND (? IS NULL OR (k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?))
+                  AND (? IS NULL OR l.ma_loai = ?)
                   AND (? = FALSE OR (p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'))
             ) x
             WHERE (? IS NULL OR x.tinh_trang = ?)
@@ -95,6 +96,8 @@ public class PaymentSlips {
                 statement.setInt(i++, filter.month().getYear());
                 statement.setInt(i++, filter.month().getMonthValue());
             }
+            setNullable(statement, i++, filter.typeCode());
+            setNullable(statement, i++, filter.typeCode());
             statement.setBoolean(i++, filter.mandatoryOutstanding());
             String status = filter.status() == null ? null : filter.status().name();
             setNullable(statement, i++, status);
@@ -106,6 +109,20 @@ public class PaymentSlips {
                 return result;
             }
         }
+    }
+
+    /** Loại khoản thu có thể có phiếu (bắt buộc và thu hộ), để chọn trong bộ lọc. */
+    public List<FeeType> feeTypes() throws SQLException {
+        String sql = "SELECT ma_loai, ten FROM loai_khoan_thu WHERE nhom <> 'TU_NGUYEN' ORDER BY ma_loai";
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql);
+             var rows = statement.executeQuery()) {
+            var result = new ArrayList<FeeType>();
+            while (rows.next()) result.add(new FeeType(rows.getString(1), rows.getString(2)));
+            return result;
+        }
+    }
+
+    public record FeeType(String code, String name) {
     }
 
     /** Lịch sử điều chỉnh của một phiếu, cũ trước mới sau. */
@@ -264,13 +281,27 @@ public class PaymentSlips {
      * Bộ lọc danh sách phiếu. Giá trị trống nghĩa là không lọc theo tiêu chí đó.
      * Mã hộ được chuẩn hóa bỏ khoảng trắng hai đầu và chữ hoa (QD-02).
      * CON_PHAI_THU lọc phí bắt buộc theo trạng thái lưu CHUA_THU, gồm cả phiếu quá hạn.
+     * Mã loại khoản thu (UC-03) được chuẩn hóa chữ hoa như mã TV04 lưu.
      */
-    public record Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding) {
+    public record Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding,
+                         String typeCode) {
         public Filter(String householdCode, YearMonth month, Status status) {
-            this(householdCode, month, status, false);
+            this(householdCode, month, status, false, null);
+        }
+
+        public Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding) {
+            this(householdCode, month, status, mandatoryOutstanding, null);
         }
 
         public static Filter parse(String household, String month, String status) {
+            return parse(household, month, status, null);
+        }
+
+        public static Filter parse(String household, String month, String status, String type) {
+            String typeCode = type == null || type.isBlank() ? null : type.strip().toUpperCase(Locale.ROOT);
+            if (typeCode != null && typeCode.length() > 32) {
+                throw new IllegalArgumentException("Mã loại khoản thu dài tối đa 32 ký tự.");
+            }
             String code = household == null || household.isBlank()
                     ? null : household.strip().toUpperCase(Locale.ROOT);
             if (code != null && code.length() > 32) {
@@ -290,7 +321,7 @@ public class PaymentSlips {
             Status state = null;
             String selected = status == null ? "" : status.strip();
             if ("CON_PHAI_THU".equals(selected)) {
-                return new Filter(code, period, null, true);
+                return new Filter(code, period, null, true, typeCode);
             }
             if (!selected.isEmpty()) {
                 try {
@@ -299,7 +330,7 @@ public class PaymentSlips {
                     throw new IllegalArgumentException("Tình trạng phiếu không hợp lệ.");
                 }
             }
-            return new Filter(code, period, state);
+            return new Filter(code, period, state, false, typeCode);
         }
 
         public static Filter none() {
