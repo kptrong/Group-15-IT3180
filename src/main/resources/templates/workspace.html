@@ -92,6 +92,9 @@
             <th:block th:if="${section == 'thiet-lap-khoan-thu'}">
                 <div th:replace="~{charge-setup :: content}"></div>
             </th:block>
+            <th:block th:if="${section == 'doi-chieu-thong-bao'}">
+                <div th:replace="~{provider-notice-match :: content}"></div>
+            </th:block>
 
             <th:block th:if="${section == 'ca-nhan'}">
                 <div th:replace="~{personal-account :: content}"></div>

@@ -191,10 +191,11 @@
                         <th>Phiên bản</th>
                         <th>Dịch vụ</th>
                         <th>Kỳ</th>
-                        <th>Mã hộ đã nhập</th>
+                        <th>Mã hộ nguồn</th>
                         <th>Hộ đã khớp</th>
                         <th>Số tiền (đồng)</th>
                         <th>Trạng thái</th>
+                        <th>Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -208,6 +209,8 @@
                         <td th:text="${n.householdCode ?: '—'}"></td>
                         <td th:text="${n.amount == null ? '—' : #numbers.formatInteger(n.amount, 1, 'POINT')}"></td>
                         <td th:text="${n.status}"></td>
+                        <td><a th:if="${n.status == 'CHO_DOI_CHIEU'}"
+                               th:href="@{/khoan-thu/thiet-lap/thong-bao/{id}/doi-chieu(id=${n.lineId})}">Đối chiếu hộ</a></td>
                     </tr>
                 </tbody>
             </table>

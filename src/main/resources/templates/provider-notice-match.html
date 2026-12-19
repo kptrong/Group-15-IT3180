@@ -1,0 +1,42 @@
+<section class="panel" xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+    <p><a th:href="@{/khoan-thu/thiet-lap#thong-bao}">Về danh sách thông báo</a></p>
+    <dl class="facts">
+        <dt>Dòng nguồn</dt><dd th:text="${noticeLine.lineId}"></dd>
+        <dt>Mã thông báo</dt><dd th:text="${noticeLine.noticeCode}"></dd>
+        <dt>Dịch vụ</dt><dd th:text="${noticeLine.serviceCode}"></dd>
+        <dt>Kỳ thu</dt><dd th:text="${noticeLine.period}"></dd>
+        <dt>Mã hộ nguồn</dt><dd th:text="${noticeLine.referenceCode ?: '—'}"></dd>
+        <dt>Số tiền nguồn (đồng)</dt>
+        <dd th:text="${noticeLine.amount == null ? 'Chưa có' : #numbers.formatInteger(noticeLine.amount, 1, 'POINT')}"></dd>
+        <dt>Trạng thái</dt><dd th:text="${noticeLine.status}"></dd>
+    </dl>
+    <p class="notice error" role="alert" th:if="${providerNoticeError != null}" th:text="${providerNoticeError}"></p>
+    <p class="notice error" role="alert" th:if="${lookupError != null}" th:text="${lookupError}"></p>
+
+    <th:block th:if="${noticeLine.status == 'CHO_DOI_CHIEU'}">
+        <form class="report-filter" method="get"
+              th:action="@{/khoan-thu/thiet-lap/thong-bao/{id}/doi-chieu(id=${noticeLine.lineId})}">
+            <div>
+                <label for="matching-household">Mã hộ trong hệ thống</label>
+                <input id="matching-household" name="maHo" type="search" maxlength="32" th:value="${maHo}" required>
+            </div>
+            <button class="button outline" type="submit">Tìm hộ</button>
+        </form>
+
+        <div th:if="${householdMatch != null}">
+            <p>
+                <a th:href="@{/cu-tru/ho-khau/{id}(id=${householdMatch.householdId},asOf=${householdMatch.asOf})}"
+                   th:text="${householdMatch.householdCode}"></a>
+                <span th:if="${householdMatch.residence != null}"
+                      th:text="|ở căn ${householdMatch.residence.apartmentCode} ngày ${householdMatch.asOf}|"></span>
+                <span th:if="${householdMatch.residence == null}"
+                      th:text="|chưa có khoảng ở hiệu lực ngày ${householdMatch.asOf}|"></span>
+            </p>
+            <form method="post" th:action="@{/khoan-thu/thiet-lap/thong-bao/{id}/doi-chieu(id=${noticeLine.lineId})}">
+                <input type="hidden" name="householdId" th:value="${householdMatch.householdId}">
+                <input type="hidden" name="maHo" th:value="${householdMatch.householdCode}">
+                <button class="button primary" type="submit">Chọn hộ này</button>
+            </form>
+        </div>
+    </th:block>
+</section>
