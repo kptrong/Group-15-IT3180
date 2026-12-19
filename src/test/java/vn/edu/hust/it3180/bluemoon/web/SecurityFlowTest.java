@@ -58,6 +58,50 @@ class SecurityFlowTest {
     }
 
     @Test
+    void operatorPreviewsMonthlyChargesBeforeGeneration() throws Exception {
+        var session = loginAsOperator();
+        String route = "/khoan-thu/sinh-phieu/xem-truoc";
+        mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
+        mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
+        when(charges.previewMonthly(YearMonth.of(2026, 12), "XE")).thenReturn(List.of(
+                new MonthlyCharges.Item("BM-H01", "XE", null, "DU_KIEN", "29B1-000.05",
+                        new BigDecimal("70000"), LocalDate.of(2026, 12, 31), null),
+                new MonthlyCharges.Item("BM-H02", "XE", 15L, "DA_CO", "{}",
+                        new BigDecimal("70000"), LocalDate.of(2026, 12, 31), "CHUA_THU"),
+                new MonthlyCharges.Item("BM-H03", "XE", null, "THIEU_DU_LIEU", "Thiếu đơn giá xe")));
+        mvc.perform(post(route).session(session).with(csrf()).param("month", "2026-12").param("feeCode", "xe"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Dự kiến tạo (1)")))
+                .andExpect(content().string(containsString("70.000 đồng")))
+                .andExpect(content().string(containsString("/thu-phi/15")))
+                .andExpect(content().string(containsString("Thiếu đơn giá xe")))
+                .andExpect(content().string(containsString("action=\"/khoan-thu/sinh-phieu\"")));
+    }
+
+    @Test
+    void operatorFiltersGenerationHistoryAndReopensIssues() throws Exception {
+        String route = "/khoan-thu/lich-su-sinh-phieu";
+        mvc.perform(get(route)).andExpect(redirectedUrlPattern("**/dang-nhap"));
+        mvc.perform(get(route + "/42")).andExpect(redirectedUrlPattern("**/dang-nhap"));
+        var session = loginAsOperator();
+        var run = new MonthlyCharges.RunSummary(42, "2026-12",
+                LocalDate.of(2026, 12, 10).atTime(9, 30), "LICH", "CO_LOI", 2, 1, 1);
+        when(charges.history("2026-12")).thenReturn(List.of(run));
+        when(charges.historyDetails(42)).thenReturn(Optional.of(new MonthlyCharges.RunIssues(run,
+                List.of(new MonthlyCharges.Item("BM-H02", "XE", null, "LOI", "Cần đối soát hai phiếu.")))));
+        mvc.perform(get(route).param("ky", "2026-12").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(route + "/42")))
+                .andExpect(content().string(containsString("Theo lịch")))
+                .andExpect(content().string(containsString("Cần xử lý 1")));
+        mvc.perform(get(route + "/42").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("BM-H02")))
+                .andExpect(content().string(containsString("Cần đối soát hai phiếu.")));
+        mvc.perform(get(route + "/999").session(session)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void operatorGeneratesMonthlyBillFromWorkspace() throws Exception {
         var session = loginAsOperator();
         String route = "/khoan-thu/sinh-phieu";

@@ -4,8 +4,8 @@ INSERT INTO can_ho(ma_can) VALUES ('302');
 SET @apt=LAST_INSERT_ID();
 INSERT INTO ho_khau(ma_ho,tao_luc) VALUES ('BM-H01',NOW());
 SET @house=LAST_INSERT_ID();
-INSERT INTO nhan_khau(ho_ten) VALUES ('Chủ hộ mẫu');
-INSERT INTO thanh_vien_ho(ho_khau_id,nhan_khau_id,vai_tro,tu_ngay) VALUES (@house,LAST_INSERT_ID(),'CHU_HO','2026-11-01');
+INSERT INTO thanh_vien_ho(ho_khau_id,nhan_khau_id,vai_tro,tu_ngay)
+ SELECT @house,id,'CHU_HO','2026-11-01' FROM nhan_khau WHERE so_dinh_danh='990000000001';
 INSERT INTO khoang_o(can_ho_id,ho_khau_id,tu_ngay) VALUES (@apt,@house,'2026-11-01');
 INSERT INTO dien_tich_can_ho(can_ho_id,dien_tich_m2,tu_ngay) VALUES (@apt,75,'2026-11-01');
 INSERT INTO loai_khoan_thu(ma_loai,ten,nhom,chu_ky,cach_tinh,tu_ngay) VALUES

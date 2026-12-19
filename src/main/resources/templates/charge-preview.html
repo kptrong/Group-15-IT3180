@@ -1,0 +1,35 @@
+<section class="panel" th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+    <p><a th:href="@{/khoan-thu(month=${month})}">Về màn hình sinh phiếu</a></p>
+    <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+    <div th:if="${previewItems != null}">
+        <h2 th:text="|Kỳ ${month} · ${#strings.isEmpty(feeCode) ? 'Tất cả loại phí' : feeCode}|"></h2>
+        <p>Đây là kết quả xem trước. Hệ thống sẽ kiểm tra lại dữ liệu khi bạn bấm Sinh phiếu.</p>
+        <p th:if="${#lists.isEmpty(previewItems)}">Kỳ này không có khoản nào để sinh phiếu.</p>
+        <th:block th:replace="~{charge-preview :: group('Dự kiến tạo', ${previewItems.?[status == 'DU_KIEN']})}"></th:block>
+        <th:block th:replace="~{charge-preview :: group('Đã có phiếu', ${previewItems.?[status == 'DA_CO']})}"></th:block>
+        <th:block th:replace="~{charge-preview :: group('Cần xử lý', ${previewItems.?[status == 'THIEU_DU_LIEU' or status == 'LOI']})}"></th:block>
+        <th:block th:replace="~{charge-preview :: group('Miễn', ${previewItems.?[status == 'MIEN']})}"></th:block>
+        <form th:action="@{/khoan-thu/sinh-phieu}" method="post">
+            <input type="hidden" name="month" th:value="${month}">
+            <input type="hidden" name="feeCode" th:value="${feeCode}">
+            <button class="button primary" type="submit">Sinh phiếu</button>
+        </form>
+    </div>
+</section>
+
+<div th:fragment="group(title, items)" xmlns:th="http://www.thymeleaf.org" th:unless="${#lists.isEmpty(items)}">
+    <h3 th:text="|${title} (${#lists.size(items)})|"></h3>
+    <ul class="request-list">
+        <li th:each="item : ${items}" class="request-details">
+            <strong th:text="|${item.household} · ${item.fee}|"></strong>
+            <span th:if="${item.amount != null}"
+                  th:text="|${#numbers.formatInteger(item.amount, 1, 'POINT')} đồng · Hạn ${item.dueDate}|"></span>
+            <a th:if="${item.id != null}" th:href="@{/thu-phi/{id}(id=${item.id})}" th:text="|Mở phiếu #${item.id}|"></a>
+            <details th:if="${item.amount != null}">
+                <summary>Căn cứ tính</summary>
+                <code th:text="${item.detail}"></code>
+            </details>
+            <span th:if="${item.amount == null}" th:text="${item.detail}"></span>
+        </li>
+    </ul>
+</div>

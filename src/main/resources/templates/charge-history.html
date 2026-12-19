@@ -1,0 +1,40 @@
+<section class="panel" th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+    <p><a th:href="@{/khoan-thu}">Về màn hình sinh phiếu</a></p>
+    <div th:if="${historyDetails == null}">
+        <form th:action="@{/khoan-thu/lich-su-sinh-phieu}" method="get">
+            <label>Kỳ thu <input name="ky" th:value="${historyPeriod}" maxlength="7" placeholder="YYYY-MM hoặc YYYY"></label>
+            <button class="button primary" type="submit">Lọc theo kỳ</button>
+            <a th:if="${!#strings.isEmpty(historyPeriod)}" th:href="@{/khoan-thu/lich-su-sinh-phieu}">Xem tất cả</a>
+        </form>
+        <p class="notice error" role="alert" th:if="${historyError != null}" th:text="${historyError}"></p>
+        <p th:if="${historyRuns != null and #lists.isEmpty(historyRuns)}">Chưa có lần sinh phiếu cho kỳ này.</p>
+        <ul class="request-list" th:if="${historyRuns != null and !#lists.isEmpty(historyRuns)}">
+            <li th:each="run : ${historyRuns}" class="request-details">
+                <a th:href="@{/khoan-thu/lich-su-sinh-phieu/{id}(id=${run.id})}"
+                   th:text="|Lần sinh #${run.id} · Kỳ ${run.period}|"></a>
+                <span th:text="|${#temporals.format(run.startedAt, 'dd/MM/yyyy HH:mm:ss')} · ${run.source == 'LICH' ? 'Theo lịch' : 'Thủ công'}|"></span>
+                <span th:switch="${run.status}">
+                    <span th:case="'CO_LOI'">Có khoản cần xử lý</span>
+                    <span th:case="'HOAN_TAT'">Hoàn tất</span>
+                    <span th:case="'DANG_CHAY'">Đang chạy</span>
+                    <span th:case="*">Thất bại</span>
+                </span>
+                <span th:text="|Tạo mới ${run.created} · Đã có ${run.existing} · Cần xử lý ${run.needsAttention}|"></span>
+            </li>
+        </ul>
+    </div>
+    <div th:if="${historyDetails != null}" th:with="run=${historyDetails.run}">
+        <p><a th:href="@{/khoan-thu/lich-su-sinh-phieu(ky=${run.period})}">Xem các lần sinh cùng kỳ</a></p>
+        <h2 th:text="|Lần sinh #${run.id} · Kỳ ${run.period}|"></h2>
+        <p th:text="|${#temporals.format(run.startedAt, 'dd/MM/yyyy HH:mm:ss')} · ${run.source == 'LICH' ? 'Theo lịch' : 'Thủ công'}|"></p>
+        <h3 th:text="|Khoản cần xử lý (${run.needsAttention})|"></h3>
+        <p th:if="${#lists.isEmpty(historyDetails.issues)}">Lần sinh này không có khoản cần xử lý được lưu.</p>
+        <ul class="request-list">
+            <li th:each="issue : ${historyDetails.issues}" class="request-details">
+                <strong th:text="|${issue.household} · ${issue.fee}|"></strong>
+                <span th:text="${issue.status == 'LOI' ? 'Cần đối soát' : 'Thiếu dữ liệu'}"></span>
+                <span th:text="${issue.detail}"></span>
+            </li>
+        </ul>
+    </div>
+</section>
