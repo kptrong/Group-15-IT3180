@@ -33,10 +33,10 @@ Phiếu hủy được loại khỏi hai tổng. Đợt tự nguyện dùng sổ
 | Ngày bắt đầu gửi | Ngày đầu tiên được tính |
 | Ngày cuối cùng còn gửi | Ngày cuối vẫn được tính. Bỏ trống nếu xe đang gửi. |
 
-TV05 xét từng xe với điều kiện `ngày_bắt_đầu ≤ ngày_cuối_tháng` và `ngày_cuối_còn_gửi trống hoặc ≥ ngày_đầu_tháng`. Tính đủ đơn giá tháng đúng một lần cho mỗi xe đủ điều kiện rồi cộng theo hộ. Dùng `phuong_tien_id` trong ERD làm khóa xe khi tổng hợp. Nếu đọc `dang_ky_gui_xe` trực tiếp, cột `den_ngay` là ngày đầu tiên hết hiệu lực, nên điều kiện phía cuối là `den_ngay IS NULL OR den_ngay > ngày_đầu_tháng`.
+TV05 xét từng xe với điều kiện `ngày_bắt_đầu ≤ ngày_cuối_tháng` và `ngày_cuối_còn_gửi trống hoặc ≥ ngày_đầu_tháng`. Tính đủ đơn giá tháng đúng một lần cho mỗi xe đủ điều kiện rồi cộng theo hộ. Trong schema V3, `dang_ky_gui_xe.den_ngay` là ngày cuối còn gửi, nên điều kiện phía cuối là `den_ngay IS NULL OR den_ngay >= ngày_đầu_tháng`.
 
 | Xe máy | Phí tháng 12/2026 | Phí tháng 01/2027 |
 | --- | ---: | ---: |
 | Gửi từ 05/12/2026 đến hết 31/12/2026 | 70.000 đồng | 0 đồng |
 
-Nếu xe đổi hộ hoặc đổi loại giữa tháng, TV05 và TV07 cần chốt hộ chịu phí và loại xe dùng để áp giá cho lần tính duy nhất của kỳ. Mức ô tô chính thức vẫn cần xác nhận theo đặc tả.
+Nếu xe đổi hộ hoặc đổi loại giữa tháng, luồng sinh phiếu báo cần đối chiếu cho khoản chưa phát hành. Mức ô tô chính thức vẫn cần xác nhận theo đặc tả. Để chạy Buổi 4 trên database thử đã chạy Flyway, nạp [biểu phí mẫu](tv07_buoi4_bieu_phi.sql) rồi vào **Cư trú → Gửi xe**.

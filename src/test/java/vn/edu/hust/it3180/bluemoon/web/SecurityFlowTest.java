@@ -176,6 +176,7 @@ class SecurityFlowTest {
         when(slips.reconcile(eq(month), any(LocalDate.class)))
                 .thenReturn(new PaymentSlips.Reconciliation(month, 3,
                         new BigDecimal("525000"), new BigDecimal("750000"), BigDecimal.ZERO, BigDecimal.ZERO,
+                        BigDecimal.ZERO, BigDecimal.ZERO,
                         1, 1, 0, 1, 0, 0));
 
         mvc.perform(get("/thong-ke").session(session).param("ky", "2026-12")).andExpect(status().isOk())

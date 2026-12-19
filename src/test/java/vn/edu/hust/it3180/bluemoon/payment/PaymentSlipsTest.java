@@ -76,11 +76,13 @@ class PaymentSlipsTest {
                 slip("TV06-H01", "BAT_BUOC", 525000, Status.DA_THU, 525000),
                 slip("TV06-H03", "BAT_BUOC", 350000, Status.DA_HUY, null)));
         var db = new PaymentSlips.Reconciliation(YearMonth.of(2026, 11), 2, new BigDecimal("525000"),
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 1, 0, 0, 1, 0, 0);
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                1, 0, 0, 1, 0, 0);
         assertThat(db.matches(listed)).isTrue();
         assertThat(db.consistent()).isTrue();
         var broken = new PaymentSlips.Reconciliation(YearMonth.of(2026, 11), 2, new BigDecimal("525000"),
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 1, 0, 0, 1, 1, 0);
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                1, 0, 0, 1, 1, 0);
         assertThat(broken.consistent()).isFalse();
     }
 
@@ -93,7 +95,7 @@ class PaymentSlipsTest {
     }
 
     private static Slip slip(String household, String group, long amount, Status status, Integer paid) {
-        return new Slip(1, household, "TV06_QL", "Phí quản lý", group, "12/2026", BigDecimal.valueOf(amount),
+        return new Slip(1, household, "TV06_QL", "Phí quản lý", group, "DIEN_TICH", "12/2026", BigDecimal.valueOf(amount),
                 BigDecimal.valueOf(amount), LocalDate.of(2026, 12, 31), status, null,
                 paid == null ? null : BigDecimal.valueOf(paid), paid == null ? null : LocalDate.of(2026, 11, 20),
                 null, paid == null ? null : "Thu ngân", "{}");

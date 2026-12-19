@@ -17,6 +17,7 @@
     <a th:href="@{/cu-tru/nhan-khau}" th:attr="aria-current=${current == 'residents' ? 'page' : null}">Nhân khẩu</a>
     <a th:href="@{/cu-tru/can-ho}" th:attr="aria-current=${current == 'apartments' ? 'page' : null}">Căn hộ</a>
     <a th:href="@{/cu-tru/ho-khau}" th:attr="aria-current=${current == 'households' ? 'page' : null}">Hộ khẩu</a>
+    <a th:href="@{/cu-tru/phuong-tien}" th:attr="aria-current=${current == 'parking' ? 'page' : null}">Gửi xe</a>
 </nav>
 <div th:fragment="messages">
     <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>

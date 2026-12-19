@@ -253,8 +253,10 @@ class PaymentControllerTest {
     void reconciliationPageShowsMatchForExactlyFiveHundredSlips() throws Exception {
         var month = java.time.YearMonth.of(2026, 12);
         var totals = new PaymentSlips.Reconciliation(month, 500, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 500, 0, 0);
-        var listed = new PaymentSlips.Summary(500, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 500);
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                0, 0, 0, 500, 0, 0);
+        var listed = new PaymentSlips.Summary(500, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, 500);
         when(slips.compareMonth(eq(month), any(LocalDate.class)))
                 .thenReturn(new PaymentSlips.MonthComparison(totals, listed));
         mvc.perform(get("/thu-phi/doi-soat").param("ky", "2026-12").with(as(OPERATOR)))
@@ -266,9 +268,11 @@ class PaymentControllerTest {
     void reconciliationPageExplainsPartialListAndStillReportsPaymentDiscrepancies() throws Exception {
         var month = java.time.YearMonth.of(2026, 12);
         var totals = new PaymentSlips.Reconciliation(month, 501, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, 0, 501, 0, 0);
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                0, 0, 0, 501, 0, 0);
         var inconsistent = new PaymentSlips.Reconciliation(month, 501, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 1, 0, 0, 500, 1, 0);
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                1, 0, 0, 500, 1, 0);
         when(slips.compareMonth(eq(month), any(LocalDate.class)))
                 .thenReturn(new PaymentSlips.MonthComparison(totals, null),
                         new PaymentSlips.MonthComparison(inconsistent, null));
@@ -289,7 +293,7 @@ class PaymentControllerTest {
     }
 
     private static PaymentSlips.Slip openSlip() {
-        return new PaymentSlips.Slip(1, "TV06-H01", "TV06_QL", "Phí quản lý", "BAT_BUOC", "12/2026",
+        return new PaymentSlips.Slip(1, "TV06-H01", "TV06_QL", "Phí quản lý", "BAT_BUOC", "DIEN_TICH", "12/2026",
                 new BigDecimal("525000"), new BigDecimal("525000"), LocalDate.of(2026, 12, 31),
                 PaymentSlips.Status.CHUA_THU, null, null, null, null, null, "{\"nguon\": \"test\"}");
     }

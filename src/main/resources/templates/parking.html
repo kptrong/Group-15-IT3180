@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gửi xe · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Gửi xe</h1>
+        <nav th:replace="~{residence-fragments :: tabs('parking')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <section class="panel">
+            <h2>Đăng ký gửi xe</h2>
+            <p class="form-hint">Khi đổi hộ hoặc loại xe, ghi ngày cuối của đăng ký cũ rồi tạo đăng ký mới. Đổi trong cùng tháng cần đối chiếu khi sinh phiếu.</p>
+            <p class="notice error" th:if="${#lists.isEmpty(types)}">Chưa có danh mục loại xe.</p>
+            <form class="filter-form" method="post" th:action="@{/cu-tru/phuong-tien}">
+                <div><label for="plate">Biển số</label>
+                    <input id="plate" name="plate" maxlength="24" required th:value="${form?.plate}"></div>
+                <div><label for="householdId">Hộ đăng ký</label>
+                    <select id="householdId" name="householdId" required>
+                        <option value="">Chọn hộ</option>
+                        <option th:each="h : ${households}" th:value="${h.id}" th:text="${h.code}"
+                                th:selected="${h.id == form?.householdId}"></option>
+                    </select></div>
+                <div><label for="typeId">Loại xe</label>
+                    <select id="typeId" name="typeId" required>
+                        <option value="">Chọn loại xe</option>
+                        <option th:each="t : ${types}" th:value="${t.id}" th:text="${t.name}"
+                                th:selected="${t.id == form?.typeId}"></option>
+                    </select></div>
+                <div><label for="start">Ngày bắt đầu gửi</label>
+                    <input id="start" name="start" type="date" required th:value="${form?.start ?: today}"></div>
+                <div><label for="end">Ngày cuối còn gửi</label>
+                    <input id="end" name="end" type="date" aria-describedby="end-hint" th:value="${form?.end}">
+                    <small id="end-hint">Để trống nếu chưa xác định ngày cuối.</small></div>
+                <div class="filter-actions"><button type="submit" class="button primary"
+                     th:disabled="${#lists.isEmpty(types) or #lists.isEmpty(households)}">Lưu đăng ký</button></div>
+            </form>
+        </section>
+        <section class="panel">
+            <h2>Tra cứu lịch sử gửi xe</h2>
+            <form class="filter-form" method="get" th:action="@{/cu-tru/phuong-tien}">
+                <div><label for="bienSo">Biển số</label>
+                    <input id="bienSo" name="bienSo" type="search" maxlength="24" th:value="${bienSo}"></div>
+                <div><label for="ho">Hộ</label>
+                    <select id="ho" name="ho"><option value="">Tất cả hộ</option>
+                        <option th:each="h : ${households}" th:value="${h.id}" th:text="${h.code}"
+                                th:selected="${h.id == ho}"></option>
+                    </select></div>
+                <div><label for="loai">Loại xe</label>
+                    <select id="loai" name="loai"><option value="">Tất cả loại xe</option>
+                        <option th:each="t : ${types}" th:value="${t.id}" th:text="${t.name}"
+                                th:selected="${t.id == loai}"></option>
+                    </select></div>
+                <div><label for="ky">Kỳ gửi</label><input id="ky" name="ky" type="month" th:value="${ky}"></div>
+                <div class="filter-actions"><button type="submit" class="button outline">Tra cứu</button></div>
+            </form>
+            <p class="notice error" role="alert" th:if="${searchError != null}" th:text="${searchError}"></p>
+            <p class="form-hint" th:if="${searchError == null and #lists.isEmpty(registrations)}">Không có đăng ký phù hợp.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(registrations)}">
+                <table>
+                    <thead><tr><th>Biển số</th><th>Hộ</th><th>Loại xe</th><th>Bắt đầu</th>
+                        <th>Ngày cuối còn gửi</th><th>Trạng thái hôm nay</th><th>Thao tác</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${registrations}">
+                        <td th:text="${r.plate}"></td><td th:text="${r.householdCode}"></td><td th:text="${r.typeName}"></td>
+                        <td th:text="${#temporals.format(r.start, 'dd/MM/yyyy')}"></td>
+                        <td th:text="${r.end == null ? '—' : #temporals.format(r.end, 'dd/MM/yyyy')}"></td>
+                        <td th:text="${today.isBefore(r.start) ? 'Chưa bắt đầu' :
+                                       (r.end != null and today.isAfter(r.end) ? 'Đã ngừng' : 'Đang gửi')}"></td>
+                        <td>
+                            <form class="fields" method="post" th:if="${r.end == null}"
+                                  th:action="@{/cu-tru/phuong-tien/{id}/ngung-gui(id=${r.id})}">
+                                <input type="hidden" name="bienSo" th:value="${bienSo}">
+                                <input type="hidden" name="ho" th:value="${ho}">
+                                <input type="hidden" name="loai" th:value="${loai}">
+                                <input type="hidden" name="ky" th:value="${ky}">
+                                <label th:for="|end-${r.id}|">Ngày cuối còn gửi</label>
+                                <input th:id="|end-${r.id}|" name="end" type="date" required th:min="${r.start}">
+                                <button type="submit" class="button outline">Ngừng gửi</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body>
+</html>

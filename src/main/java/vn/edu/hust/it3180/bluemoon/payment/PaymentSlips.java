@@ -27,7 +27,7 @@ public class PaymentSlips {
 
     private static final String SEARCH = """
             SELECT * FROM (
-                SELECT p.id, h.ma_ho, l.ma_loai, l.ten AS ten_loai, l.nhom,
+                SELECT p.id, h.ma_ho, l.ma_loai, l.ten AS ten_loai, l.nhom, l.cach_tinh,
                        k.loai_ky, k.nam, k.thang, k.ma_dot,
                        p.so_tien_goc, p.so_tien_hien_hanh, p.han_nop, p.trang_thai, p.ghi_chu,
                        CAST(p.can_cu_goc AS CHAR) AS can_cu,
@@ -186,6 +186,11 @@ public class PaymentSlips {
                                          THEN p.so_tien_hien_hanh END), 0) AS qua_han,
                        COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'THU_HO'
                                          THEN p.so_tien_hien_hanh END), 0) AS thu_ho_chua_thu,
+                       COALESCE(SUM(CASE WHEN p.trang_thai = 'DA_THU' AND l.nhom = 'THU_HO'
+                                         THEN t.so_tien_thuc_nhan END), 0) AS thu_ho_da_thu,
+                       COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'
+                                             AND l.cach_tinh = 'GUI_XE'
+                                         THEN p.so_tien_hien_hanh END), 0) AS gui_xe_chua_thu,
                        COALESCE(SUM(p.trang_thai = 'DA_THU'), 0) AS so_da_thu,
                        COALESCE(SUM(p.trang_thai = 'CHUA_THU'), 0) AS so_chua_thu,
                        COALESCE(SUM(p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?), 0) AS so_qua_han,
@@ -207,7 +212,8 @@ public class PaymentSlips {
                 rows.next();
                 return new Reconciliation(month, rows.getInt("so_phieu"), rows.getBigDecimal("da_thu"),
                         rows.getBigDecimal("con_phai_thu"), rows.getBigDecimal("qua_han"),
-                        rows.getBigDecimal("thu_ho_chua_thu"), rows.getInt("so_da_thu"), rows.getInt("so_chua_thu"),
+                        rows.getBigDecimal("thu_ho_chua_thu"), rows.getBigDecimal("thu_ho_da_thu"),
+                        rows.getBigDecimal("gui_xe_chua_thu"), rows.getInt("so_da_thu"), rows.getInt("so_chua_thu"),
                         rows.getInt("so_qua_han"), rows.getInt("so_huy"), rows.getInt("thieu_thanh_toan"),
                         rows.getInt("thanh_toan_lech"));
             }
@@ -229,7 +235,7 @@ public class PaymentSlips {
         Date paidOn = rows.getDate("ngay_thu");
         java.sql.Timestamp paidAt = rows.getTimestamp("thu_luc");
         return new Slip(rows.getLong("id"), rows.getString("ma_ho"), rows.getString("ma_loai"),
-                rows.getString("ten_loai"), rows.getString("nhom"), period,
+                rows.getString("ten_loai"), rows.getString("nhom"), rows.getString("cach_tinh"), period,
                 rows.getBigDecimal("so_tien_goc"), rows.getBigDecimal("so_tien_hien_hanh"),
                 rows.getDate("han_nop").toLocalDate(), Status.valueOf(rows.getString("tinh_trang")),
                 rows.getString("ghi_chu"), rows.getBigDecimal("so_tien_thuc_nhan"),
@@ -242,22 +248,30 @@ public class PaymentSlips {
         BigDecimal collected = BigDecimal.ZERO;
         BigDecimal outstanding = BigDecimal.ZERO;
         BigDecimal onBehalfOutstanding = BigDecimal.ZERO;
+        BigDecimal onBehalfCollected = BigDecimal.ZERO;
+        BigDecimal parkingOutstanding = BigDecimal.ZERO;
         int cancelled = 0;
         for (Slip slip : slips) {
             switch (slip.status()) {
                 case DA_THU -> {
-                    if (slip.paidAmount() != null) collected = collected.add(slip.paidAmount());
+                    if (slip.paidAmount() != null) {
+                        collected = collected.add(slip.paidAmount());
+                        if ("THU_HO".equals(slip.group())) onBehalfCollected = onBehalfCollected.add(slip.paidAmount());
+                    }
                 }
                 case CHUA_THU, QUA_HAN -> {
-                    if ("BAT_BUOC".equals(slip.group())) outstanding = outstanding.add(slip.currentAmount());
-                    else if ("THU_HO".equals(slip.group())) {
+                    if ("BAT_BUOC".equals(slip.group())) {
+                        outstanding = outstanding.add(slip.currentAmount());
+                        if ("GUI_XE".equals(slip.method())) parkingOutstanding = parkingOutstanding.add(slip.currentAmount());
+                    } else if ("THU_HO".equals(slip.group())) {
                         onBehalfOutstanding = onBehalfOutstanding.add(slip.currentAmount());
                     }
                 }
                 case DA_HUY -> cancelled++;
             }
         }
-        return new Summary(slips.size(), collected, outstanding, onBehalfOutstanding, cancelled);
+        return new Summary(slips.size(), collected, outstanding, onBehalfOutstanding, onBehalfCollected,
+                parkingOutstanding, cancelled);
     }
 
     public enum Status {
@@ -338,7 +352,7 @@ public class PaymentSlips {
         }
     }
 
-    public record Slip(long id, String householdCode, String typeCode, String typeName, String group,
+    public record Slip(long id, String householdCode, String typeCode, String typeName, String group, String method,
                        String period, BigDecimal originalAmount, BigDecimal currentAmount, LocalDate dueDate,
                        Status status, String note, BigDecimal paidAmount, LocalDate paidOn,
                        java.time.LocalDateTime recordedAt, String collector, String basis) {
@@ -360,7 +374,8 @@ public class PaymentSlips {
 
     /** Kết quả đối soát kỳ. consistent() = không có phiếu DA_THU thiếu thanh toán hoặc thanh toán gắn phiếu chưa thu. */
     public record Reconciliation(YearMonth month, int count, BigDecimal collected, BigDecimal outstanding,
-                                 BigDecimal overdue, BigDecimal onBehalfOutstanding, int paidCount, int openCount,
+                                 BigDecimal overdue, BigDecimal onBehalfOutstanding, BigDecimal onBehalfCollected,
+                                 BigDecimal parkingOutstanding, int paidCount, int openCount,
                                  int overdueCount, int cancelledCount, int paidWithoutPayment,
                                  int paymentOnUnpaidSlip) {
         public boolean consistent() {
@@ -371,13 +386,15 @@ public class PaymentSlips {
             return listed.count() == count && listed.collected().compareTo(collected) == 0
                     && listed.outstanding().compareTo(outstanding) == 0
                     && listed.onBehalfOutstanding().compareTo(onBehalfOutstanding) == 0
+                    && listed.onBehalfCollected().compareTo(onBehalfCollected) == 0
+                    && listed.parkingOutstanding().compareTo(parkingOutstanding) == 0
                     && listed.cancelled() == cancelledCount;
         }
     }
 
     /** outstanding: phí bắt buộc chưa thu. Thu hộ được tổng hợp riêng. */
     public record Summary(int count, BigDecimal collected, BigDecimal outstanding, BigDecimal onBehalfOutstanding,
-                          int cancelled) {
+                          BigDecimal onBehalfCollected, BigDecimal parkingOutstanding, int cancelled) {
     }
 
     public record MonthComparison(Reconciliation totals, Summary listed) {

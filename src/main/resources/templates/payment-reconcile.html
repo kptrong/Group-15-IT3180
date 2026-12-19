@@ -34,8 +34,12 @@
                     <tr><td>Số phiếu</td><td th:text="${totals.count}"></td><td th:if="${listed != null}" th:text="${listed.count}"></td></tr>
                     <tr><td>Đã thu</td><td th:text="${#numbers.formatDecimal(totals.collected, 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.collected, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                    <tr><td>· trong đó đã thu hộ</td><td th:text="${#numbers.formatDecimal(totals.onBehalfCollected, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.onBehalfCollected, 1, 'POINT', 0, 'COMMA')}"></td></tr>
                     <tr><td>Phí bắt buộc còn phải thu</td><td th:text="${#numbers.formatDecimal(totals.outstanding, 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.outstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
+                    <tr><td>· trong đó phí gửi xe chưa thu</td><td th:text="${#numbers.formatDecimal(totals.parkingOutstanding, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.parkingOutstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
                     <tr><td>· trong đó quá hạn</td><td th:text="|${#numbers.formatDecimal(totals.overdue, 1, 'POINT', 0, 'COMMA')} (${totals.overdueCount} phiếu)|"></td><td th:if="${listed != null}">—</td></tr>
                     <tr><td>Thu hộ chưa thu</td><td th:text="${#numbers.formatDecimal(totals.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
