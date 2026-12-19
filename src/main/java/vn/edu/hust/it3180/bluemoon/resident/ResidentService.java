@@ -400,16 +400,7 @@ public class ResidentService {
 
     public void addStay(long residentId, Long householdId, String type, LocalDate start, LocalDate end,
                         String reason, long actorId) throws SQLException {
-        if (start == null || (end != null && !end.isAfter(start))) {
-            throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
-        }
-        if (!"TAM_TRU".equals(type) && !"TAM_VANG".equals(type)) {
-            throw new IllegalArgumentException("Loại hồ sơ không hợp lệ.");
-        }
-        String cleanReason = required(reason, "Lý do");
-        if (cleanReason.length() > 255) {
-            throw new IllegalArgumentException("Lý do tối đa 255 ký tự.");
-        }
+        String cleanReason = validateStay(type, start, end, reason);
         String sql = """
                 INSERT INTO tam_tru_tam_vang (nhan_khau_id, ho_khau_id, loai, tu_ngay, den_ngay, ly_do, ghi_boi_id, ghi_luc)
                 VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))
@@ -439,12 +430,7 @@ public class ResidentService {
 
     private static void insertChange(Connection connection, long residentId, Long householdId, String type,
                                      LocalDate effective, String reason, long actorId) throws SQLException {
-        if (effective == null) {
-            throw new IllegalArgumentException("Ngày hiệu lực là bắt buộc.");
-        }
-        if (!List.of("CHUYEN_DEN", "CHUYEN_DI", "CHUYEN_CAN", "THEM_THANH_VIEN", "ROI_HO", "DOI_CHU_HO").contains(type)) {
-            throw new IllegalArgumentException("Loại biến động không hợp lệ.");
-        }
+        String cleanReason = validateChange(type, effective, reason);
         String sql = """
                 INSERT INTO bien_dong_nhan_khau (ho_khau_id, nhan_khau_id, loai, ngay_hieu_luc, ly_do, ghi_boi_id, ghi_luc)
                 VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))
@@ -454,10 +440,39 @@ public class ResidentService {
             statement.setLong(2, residentId);
             statement.setString(3, type);
             statement.setDate(4, Date.valueOf(effective));
-            statement.setString(5, blankToNull(reason));
+            statement.setString(5, cleanReason);
             statement.setLong(6, actorId);
             statement.executeUpdate();
         }
+    }
+
+    static String validateStay(String type, LocalDate start, LocalDate end, String reason) {
+        if (start == null || (end != null && !end.isAfter(start))) {
+            throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
+        }
+        if (!"TAM_TRU".equals(type) && !"TAM_VANG".equals(type)) {
+            throw new IllegalArgumentException("Loại hồ sơ không hợp lệ.");
+        }
+        String cleanReason = required(reason, "Lý do");
+        if (cleanReason.length() > 255) {
+            throw new IllegalArgumentException("Lý do tối đa 255 ký tự.");
+        }
+        return cleanReason;
+    }
+
+    static String validateChange(String type, LocalDate effective, String reason) {
+        if (effective == null) {
+            throw new IllegalArgumentException("Ngày hiệu lực là bắt buộc.");
+        }
+        if (type == null || !List.of(
+                "CHUYEN_DEN", "CHUYEN_DI", "CHUYEN_CAN", "THEM_THANH_VIEN", "ROI_HO", "DOI_CHU_HO").contains(type)) {
+            throw new IllegalArgumentException("Loại biến động không hợp lệ.");
+        }
+        String cleanReason = blankToNull(reason);
+        if (cleanReason != null && cleanReason.length() > 255) {
+            throw new IllegalArgumentException("Lý do biến động tối đa 255 ký tự.");
+        }
+        return cleanReason;
     }
 
     private static long insertResident(Connection connection, ValidatedResident validated) throws SQLException {
