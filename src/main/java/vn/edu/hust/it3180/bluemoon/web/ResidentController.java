@@ -42,10 +42,15 @@ public class ResidentController {
     }
 
     @GetMapping("/cu-tru/nhan-khau/{id}")
-    String detail(@PathVariable long id, @RequestParam(required = false) LocalDate asOf,
+    String detail(@PathVariable long id, @RequestParam(defaultValue = "") String asOf,
                   @AuthenticationPrincipal AccountIdentity account, Model model)
             throws SQLException {
-        return populateDetail(id, account, model, null, Map.of(), asOf);
+        try {
+            return populateDetail(id, account, model, null, Map.of(), parseOptionalDate(asOf));
+        } catch (DateTimeParseException invalidDate) {
+            return populateDetail(id, account, model,
+                    "Ngày tra cứu không đúng định dạng YYYY-MM-DD.", Map.of(), null);
+        }
     }
 
     @GetMapping("/api/cu-tru/nhan-khau")
@@ -130,7 +135,7 @@ public class ResidentController {
 
         try {
             residents.save(id, name, identityNumber, parsedBirthDate, phone, note);
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:/cu-tru/nhan-khau/" + id + "?daCapNhat";
         } catch (ResidentService.FieldValidationException validation) {
             return populateDetail(id, account, model, validation.getMessage(), validation.fieldErrors(), null);
         } catch (IllegalArgumentException error) {
@@ -145,7 +150,7 @@ public class ResidentController {
             throws SQLException {
         try {
             residents.addStay(id, householdId, type, start, end, reason, account.id());
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:/cu-tru/nhan-khau/" + id + "?daGhiHoSo";
         } catch (IllegalArgumentException error) {
             return populateDetail(id, account, model, error.getMessage(), Map.of(), null);
         }
@@ -156,7 +161,7 @@ public class ResidentController {
                      @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
         try {
             residents.closeStay(id, stayId, end);
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:/cu-tru/nhan-khau/" + id + "?daKetThucHoSo";
         } catch (IllegalArgumentException error) {
             return populateDetail(id, account, model, error.getMessage(), Map.of(), null);
         }
@@ -168,7 +173,7 @@ public class ResidentController {
                      @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
         try {
             residents.addChange(id, householdId, type, effective, reason, account.id());
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:/cu-tru/nhan-khau/" + id + "?daGhiBienDong";
         } catch (IllegalArgumentException error) {
             return populateDetail(id, account, model, error.getMessage(), Map.of(), null);
         }
