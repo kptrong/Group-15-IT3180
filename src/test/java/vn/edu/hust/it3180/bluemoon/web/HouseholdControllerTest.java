@@ -3,6 +3,7 @@ package vn.edu.hust.it3180.bluemoon.web;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,7 @@ import vn.edu.hust.it3180.bluemoon.account.AccountService;
 import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -24,11 +26,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(HouseholdController.class)
+@WebMvcTest({HouseholdController.class, HouseholdLookupController.class})
 @Import(SecurityConfiguration.class)
 class HouseholdControllerTest {
     private static final LocalDate DATE = LocalDate.of(2026, 12, 1);
@@ -85,6 +88,34 @@ class HouseholdControllerTest {
         mvc.perform(post(HOUSEHOLDS).with(operator()).with(csrf()).param("code", "BM-H01")
                         .param("apartmentId", "2").param("headId", "5").param("start", DATE.toString()))
                 .andExpect(redirectedUrl(HOUSEHOLDS + "/1?asOf=2026-12-01"));
+    }
+
+    @Test
+    void findsHouseholdByCodeEvenWhenItsPreviousResidenceIsClosed() throws Exception {
+        String api = "/api/cu-tru/ho-khau";
+        var occupied = new HouseholdService.BillingResidence(1, "BM-B4-B", 2, "B4-403", 3, DATE.minusDays(1),
+                DATE.plusDays(1), AREA, 1);
+        when(service.lookupByCode("BM-B4-B", DATE))
+                .thenReturn(Optional.of(new HouseholdService.HouseholdAtDate(1, "BM-B4-B", DATE, occupied)));
+        when(service.lookupByCode("BM-B4-B", DATE.plusDays(1)))
+                .thenReturn(Optional.of(new HouseholdService.HouseholdAtDate(1, "BM-B4-B", DATE.plusDays(1), null)));
+        when(service.lookupByCode("MISSING", DATE)).thenReturn(Optional.empty());
+        when(service.lookupByCode(" ", DATE)).thenThrow(new IllegalArgumentException("Mã hộ không hợp lệ."));
+
+        mvc.perform(get(api).param("maHo", "BM-B4-B").param("asOf", DATE.toString()))
+                .andExpect(redirectedUrlPattern("**/dang-nhap"));
+        mvc.perform(get(HOUSEHOLDS).with(operator()).param("maHo", "BM-B4-B").param("asOf", DATE.toString()))
+                .andExpect(redirectedUrl(HOUSEHOLDS + "/1?asOf=2026-12-01"));
+        mvc.perform(get(api).with(operator()).param("maHo", "BM-B4-B").param("asOf", DATE.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.householdId").value(1))
+                .andExpect(jsonPath("$.residence.apartmentCode").value("B4-403"));
+        mvc.perform(get(api).with(operator()).param("maHo", "BM-B4-B").param("asOf", DATE.plusDays(1).toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.householdId").value(1))
+                .andExpect(jsonPath("$.residence").value(nullValue()));
+        mvc.perform(get(api).with(operator()).param("maHo", "MISSING").param("asOf", DATE.toString()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(api).with(operator()).param("maHo", " ").param("asOf", DATE.toString()))
+                .andExpect(status().isBadRequest());
     }
 
     private static org.springframework.test.web.servlet.request.RequestPostProcessor operator() {

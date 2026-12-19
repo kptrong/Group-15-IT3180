@@ -221,7 +221,11 @@ class MonthlyChargesIntegrationTest {
         assertThat(qlSlip.currentAmount()).isEqualByComparingTo("525000");
         assertThat(qlSlip.dueDate()).isEqualTo(decEnd);
         assertThat(qlSlip.status()).isEqualTo(PaymentSlips.Status.CHUA_THU);
-        assertThat(qlSlip.basis()).contains("302", "75.00", "7000", "525000");
+        var basis = json.readTree(qlSlip.basis());
+        assertThat(basis.required("ma_can").asText()).isEqualTo("302");
+        assertThat(basis.required("dien_tich_m2").decimalValue()).isEqualByComparingTo("75.00");
+        assertThat(basis.required("don_gia_vnd_m2").decimalValue()).isEqualByComparingTo("7000");
+        assertThat(basis.required("so_tien").decimalValue()).isEqualByComparingTo("525000");
 
         long duplicateId;
         try (var connection = source.getConnection()) {

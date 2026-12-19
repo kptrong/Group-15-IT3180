@@ -30,7 +30,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"bluemoon.schedule.monthly.enabled=false", "bluemoon.schedule.annual.enabled=false"})
@@ -67,7 +66,7 @@ class HouseholdDayTwoTest {
         var session = signIn(username, password);
         String residentLocation = mvc.perform(post(RESIDENTS).session(session).with(csrf())
                         .param("name", RESIDENT_NAME).param("identityNumber", IDENTITY).param("birthDate", "1988-06-15"))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrlPattern(RESIDENTS + "/*"))
+                .andExpect(status().is3xxRedirection())
                 .andReturn().getResponse().getRedirectedUrl();
 
         // Use a fresh authenticated session to look up the saved resident through the same API as the picker.
@@ -78,7 +77,7 @@ class HouseholdDayTwoTest {
         assertThat(residents).hasSize(1);
         var resident = residents.get(0);
         long residentId = resident.required("id").asLong();
-        assertThat(residentLocation).isEqualTo(RESIDENTS + "/" + residentId);
+        assertThat(residentLocation).isEqualTo(RESIDENTS + "?daTao=" + residentId);
         assertThat(resident.required("label").asText()).contains(RESIDENT_NAME, IDENTITY);
         mvc.perform(get(LOOKUP + "/" + residentId).session(session))
                 .andExpect(status().isOk()).andExpect(content().string(containsString(IDENTITY)));
