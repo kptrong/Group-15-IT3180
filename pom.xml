@@ -66,6 +66,19 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>docs/demo</directory>
+                <targetPath>db/demo</targetPath>
+                <includes>
+                    <include>tv04_buoi4_danh_muc.sql</include>
+                    <include>tv07_buoi4_bieu_phi.sql</include>
+                </includes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

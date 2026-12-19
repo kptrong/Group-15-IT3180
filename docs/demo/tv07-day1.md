@@ -39,4 +39,4 @@ TV05 xét từng xe với điều kiện `ngày_bắt_đầu ≤ ngày_cuối_th
 | --- | ---: | ---: |
 | Gửi từ 05/12/2026 đến hết 31/12/2026 | 70.000 đồng | 0 đồng |
 
-Nếu xe đổi hộ hoặc đổi loại giữa tháng, luồng sinh phiếu báo cần đối chiếu cho khoản chưa phát hành. Mức ô tô chính thức vẫn cần xác nhận theo đặc tả. Để chạy Buổi 4 trên database thử đã chạy Flyway, nạp [biểu phí mẫu](tv07_buoi4_bieu_phi.sql) rồi vào **Cư trú → Gửi xe**.
+Nếu xe đổi hộ hoặc đổi loại giữa tháng, luồng sinh phiếu báo cần đối chiếu cho khoản chưa phát hành. Mức ô tô chính thức vẫn cần xác nhận theo đặc tả. Khởi động bằng profile `demo` theo [README](../../README.md#chạy-demo-buổi-4) để tự nạp [biểu phí mẫu](tv07_buoi4_bieu_phi.sql), rồi vào **Cư trú → Gửi xe**.

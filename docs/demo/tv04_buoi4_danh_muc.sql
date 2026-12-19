@@ -1,5 +1,4 @@
-USE bluemoon_dev;
-
+-- Chọn database thử đã chạy Flyway trước khi nạp tệp này.
 START TRANSACTION;
 
 -- Ba loại dịch vụ thu hộ. Số tiền lấy từ thông báo của từng hộ.

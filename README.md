@@ -54,4 +54,14 @@ Chạy `mvn verify` để kiểm tra route nội bộ, đăng nhập, đăng xu�
 
 Sau `mvn verify`, cũng có thể khởi động bằng `java -jar target/bluemoon-0.1.0-SNAPSHOT.jar` với cùng các biến môi trường.
 
+## Chạy demo Buổi 4
+
+Sau khi đặt các biến kết nối như trên, khởi động với profile `demo` để tự nạp danh mục điện, nước, internet, loại xe và biểu phí gửi xe mẫu sau khi Flyway chạy.
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.profiles=demo"
+```
+
+Dữ liệu được nạp vào database trong `BLUEMOON_DB_URL` và được theo dõi trong `flyway_demo_schema_history`. Lần nạp đầu bổ sung danh mục còn thiếu và giữ các đơn giá đang có. Sau khi đăng nhập, tạo hộ rồi nhập xe tại **Cư trú → Gửi xe** và thông báo tại **Khoản thu → Thiết lập khoản thu**. Nếu chạy từ JAR, dùng `java -jar target/bluemoon-0.1.0-SNAPSHOT.jar --spring.profiles.active=demo`.
+
 Nếu báo thiếu biến, đặt biến trong cùng terminal chạy Maven. Nếu MySQL từ chối kết nối, kiểm tra địa chỉ, cổng, quyền và mật khẩu. Nếu cần đổi schema sau khi V1 đã áp dụng, tạo migration có phiên bản mới để Flyway giữ lịch sử.
