@@ -3,8 +3,8 @@
 ## API chọn nhân khẩu
 
 - `GET /api/cu-tru/nhan-khau?q=<từ khóa>&householdId=<id>` trả tối đa 100 kết quả JSON, cần đăng nhập.
-- Tìm theo họ tên, số định danh hoặc điện thoại; chuỗi tìm kiếm bỏ khoảng trắng đầu/cuối.
-- Mỗi kết quả có `id`, `label`, `identityNumber` và `eligibleForHousehold`.
+- Tìm theo ID (`1` hoặc `#1`), họ tên, số định danh hoặc điện thoại; chuỗi tìm kiếm bỏ khoảng trắng đầu/cuối.
+- Mỗi kết quả có `id`, `displayName`, `label`, `identityNumber` và `eligibleForHousehold`.
 - `label` có dạng `#<id> · <họ tên> · <số định danh>`; nếu chưa có số định danh, phần cuối được bỏ.
 - Khi truyền `householdId`, cư dân không có liên kết thành viên hiệu lực ở hộ khác được đánh dấu đủ điều kiện. Liên kết cùng hộ vẫn có thể được chọn để TV03 xử lý đổi vai trò.
 - `GET /api/cu-tru/nhan-khau/{id}` trả hồ sơ theo ID để kiểm tra lại trước khi ghi liên kết.
@@ -23,6 +23,7 @@ Kết quả mẫu (ID được cấp tự động nên thay đổi tùy cơ sở
 [
   {
     "id": 1,
+    "displayName": "Nguyễn Minh An",
     "label": "#1 · Nguyễn Minh An · 990000000001",
     "identityNumber": "990000000001",
     "eligibleForHousehold": true

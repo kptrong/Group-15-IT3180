@@ -16,6 +16,10 @@
     <main class="workspace-content">
         <a class="back-link" th:href="@{/cu-tru/nhan-khau}">← Danh sách nhân khẩu</a>
         <h1 th:text="|Hồ sơ #${resident.id}|">Hồ sơ nhân khẩu</h1>
+        <p class="notice success" role="status" th:if="${param.daCapNhat != null}">Đã cập nhật thông tin nhân khẩu.</p>
+        <p class="notice success" role="status" th:if="${param.daGhiHoSo != null}">Đã ghi hồ sơ tạm trú / tạm vắng.</p>
+        <p class="notice success" role="status" th:if="${param.daKetThucHoSo != null}">Đã cập nhật ngày kết thúc hồ sơ cư trú.</p>
+        <p class="notice success" role="status" th:if="${param.daGhiBienDong != null}">Đã ghi nhận biến động nhân khẩu.</p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
         <div class="resident-layout">
             <section class="panel"><h2>Thông tin nhân khẩu</h2>
@@ -63,7 +67,9 @@
                 <p class="form-hint" th:if="${#lists.isEmpty(stays)}">Chưa có hồ sơ tạm trú/tạm vắng.</p>
                 <div class="timeline" th:each="stay : ${stays}"><strong th:text="${stay.type == 'TAM_TRU' ? 'Tạm trú' : 'Tạm vắng'}"></strong>
                     <span th:text="|Từ ${stay.start} đến ${stay.end ?: 'chưa kết thúc'}|"></span>
-                    <span th:if="${stay.householdId > 0}" th:text="|Hộ ID ${stay.householdId}|"></span><span th:text="${stay.reason}"></span>
+                    <span th:if="${stay.householdId > 0}"
+                          th:text="${stay.householdCode != null ? 'Hộ ' + stay.householdCode : 'Hộ ID ' + stay.householdId}"></span>
+                    <span th:text="${stay.reason}"></span>
                     <form class="end-record" th:if="${stay.end == null}" method="post"
                           th:action="@{/cu-tru/nhan-khau/{id}/ho-so-cu-tru/{stayId}/ket-thuc(id=${resident.id},stayId=${stay.id})}">
                         <label th:for="|end-${stay.id}|">Ngày kết thúc</label><input th:id="|end-${stay.id}|" name="end" type="date" required>
@@ -94,6 +100,9 @@
                 <p class="form-hint" th:if="${#lists.isEmpty(history.stays)}">Không có hồ sơ hiệu lực tại ngày này.</p>
                 <div class="timeline" th:each="stay : ${history.stays}">
                     <strong th:text="${stay.type == 'TAM_TRU' ? 'Tạm trú' : 'Tạm vắng'}"></strong>
+                    <span th:text="|Từ ${stay.start} đến ${stay.end ?: 'chưa kết thúc'}|"></span>
+                    <span th:if="${stay.householdId > 0}"
+                          th:text="${stay.householdCode != null ? 'Hộ ' + stay.householdCode : 'Hộ ID ' + stay.householdId}"></span>
                     <span th:text="${stay.reason}"></span>
                 </div>
                 <h3 class="section-heading">Toàn bộ lịch sử hộ</h3>
