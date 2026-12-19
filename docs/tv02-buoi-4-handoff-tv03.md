@@ -37,7 +37,7 @@ ID nhân khẩu do database tự cấp, không cố định giữa các database
 
 ## Đối chiếu repo hiện tại
 
-- `GET /api/cu-tru/nhan-khau?q=990000000001` hỗ trợ tra theo số định danh và trả `id`, `name`, `label`, `identityNumber`, `eligibleForHousehold`.
+- `GET /api/cu-tru/nhan-khau?q=990000000001` hỗ trợ tra theo ID, họ tên, số định danh hoặc điện thoại và trả `id`, `displayName`, `label`, `identityNumber`, `eligibleForHousehold`.
 - `GET /api/cu-tru/nhan-khau/{id}` cho phép TV03 kiểm tra hồ sơ theo ID.
 - Giao diện chi tiết cư dân có phần ghi hồ sơ tạm trú/tạm vắng và tra lịch sử tại ngày.
 - `historyAt` áp dụng điều kiện ngày nửa mở cho cả hồ sơ cư trú lẫn thành viên hộ. Trạng thái tạm vắng được truy vấn riêng, không loại thành viên khỏi hộ.
