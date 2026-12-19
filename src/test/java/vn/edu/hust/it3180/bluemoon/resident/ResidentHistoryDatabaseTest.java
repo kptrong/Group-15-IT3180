@@ -29,16 +29,19 @@ class ResidentHistoryDatabaseTest {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         long actor = createActor(dataSource, "tv02_" + suffix);
         long resident = residents.save(null, "TV02 Demo " + suffix, "T" + suffix, null, null, null);
-        long apartment = households.createApartment("TV02-" + suffix, (short) 4, null,
+        String code = "TV02-" + suffix.toUpperCase();
+        long apartment = households.createApartment(code, (short) 4, null,
                 new BigDecimal("75.00"), START.minusDays(12));
-        long household = households.createHousehold("TV02-" + suffix, apartment, resident, START.minusDays(12), null,
+        long household = households.createHousehold(code, apartment, resident, START.minusDays(12), null,
                 actor);
 
+        var summaryBefore = residents.dashboardSummary(END.minusDays(1));
         residents.addStay(resident, household, "TAM_VANG", START, END, "TV02 Buoi 5 boundary check", actor);
 
         var activeDay = residents.historyAt(resident, END.minusDays(1));
         assertThat(activeDay.stays()).singleElement().satisfies(stay -> {
             assertThat(stay.type()).isEqualTo("TAM_VANG");
+            assertThat(stay.householdCode()).isEqualTo(code);
             assertThat(stay.start()).isEqualTo(START);
             assertThat(stay.end()).isEqualTo(END);
         });
@@ -47,14 +50,37 @@ class ResidentHistoryDatabaseTest {
         assertThat(activeDay.residences()).singleElement()
                 .satisfies(residence -> assertThat(residence.householdId()).isEqualTo(household));
 
+        var summaryActive = residents.dashboardSummary(END.minusDays(1));
+        assertThat(summaryActive.activeTemporaryAbsenceRecords())
+                .isEqualTo(summaryBefore.activeTemporaryAbsenceRecords() + 1);
+        assertThat(summaryActive.activeHeads()).isEqualTo(summaryBefore.activeHeads());
+        assertThat(summaryActive.residentsInOccupiedHouseholds())
+                .isEqualTo(summaryBefore.residentsInOccupiedHouseholds());
+
         var endDay = residents.historyAt(resident, END);
         assertThat(endDay.stays()).isEmpty();
         assertThat(endDay.memberships()).singleElement()
                 .satisfies(member -> assertThat(member.householdId()).isEqualTo(household));
         assertThat(endDay.residences()).singleElement()
                 .satisfies(residence -> assertThat(residence.householdId()).isEqualTo(household));
-        assertThat(residents.stays(resident)).singleElement()
-                .satisfies(stay -> assertThat(stay.end()).isEqualTo(END));
+        assertThat(residents.stays(resident)).singleElement().satisfies(stay -> {
+            assertThat(stay.householdCode()).isEqualTo(code);
+            assertThat(stay.end()).isEqualTo(END);
+        });
+
+        var summaryEnd = residents.dashboardSummary(END);
+        assertThat(summaryEnd.activeTemporaryAbsenceRecords())
+                .isEqualTo(summaryBefore.activeTemporaryAbsenceRecords());
+        assertThat(summaryEnd.activeHeads()).isEqualTo(summaryBefore.activeHeads());
+
+        residents.addStay(resident, household, "TAM_TRU", END.plusDays(1), null, "Open stay close check", actor);
+        long openStayId = residents.stays(resident).stream()
+                .filter(stay -> stay.end() == null)
+                .findFirst()
+                .orElseThrow()
+                .id();
+        residents.closeStay(resident, openStayId, END.plusDays(3));
+        assertThat(residents.historyAt(resident, END.plusDays(3)).stays()).isEmpty();
     }
 
     private static long createActor(javax.sql.DataSource dataSource, String username) throws SQLException {
