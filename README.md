@@ -36,6 +36,8 @@ Flyway áp dụng các migration trong `src/main/resources/db/migration` khi kh�
 
 Mở **Cư trú** để tìm nhân khẩu theo họ tên, số định danh hoặc điện thoại; tạo và cập nhật hồ sơ; xem lịch sử hộ, vai trò, biến động và hồ sơ tạm trú/tạm vắng. Số định danh được chuẩn hóa chữ hoa và có ràng buộc duy nhất. Hồ sơ cư trú dùng khoảng ngày `[từ ngày, đến ngày)`, vì vậy ngày kết thúc phải sau ngày bắt đầu. Mở một nhân khẩu từ danh sách để ghi hồ sơ cư trú hoặc biến động có ngày hiệu lực.
 
+Xem [checklist TV02 Buổi 5](docs/tv02-buoi-5-handoff.md) để lặp lại ca tra cứu, ngày biên tạm vắng và bàn giao bằng chứng cho TV03/TV01.
+
 Trong **Cư trú → Căn hộ / Hộ khẩu**, tạo căn và ghi diện tích theo ngày, lập hộ kèm chủ hộ, quản lý thành viên và ghi chuyển đến, chuyển căn hoặc chuyển đi. Chi tiết căn và hộ cho phép tra cứu theo ngày. Xem [demo BM-H01 và dữ liệu đầu kỳ bàn giao TV05](docs/tv03-can-ho-va-ho-khau.md).
 
 ## Thu phí
