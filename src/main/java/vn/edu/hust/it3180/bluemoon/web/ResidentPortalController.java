@@ -1,6 +1,8 @@
 package vn.edu.hust.it3180.bluemoon.web;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -63,21 +65,39 @@ public class ResidentPortalController {
         var items = parkingRequests.forResident(account.id(), day, 100, id);
         if (id != null && items.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         model.addAttribute("parkingRequests", items);
+        if (!model.containsAttribute("parkingForm")) model.addAttribute("parkingForm", new ParkingForm("", "", ""));
         return view(model, "parking", "Gửi xe");
     }
 
     @PostMapping("/gui-xe")
-    String requestParking(@AuthenticationPrincipal AccountIdentity account, @RequestParam String plate,
-                          @RequestParam long type, @RequestParam java.time.LocalDate start,
+    String requestParking(@AuthenticationPrincipal AccountIdentity account,
+                          @RequestParam(defaultValue = "") String plate,
+                          @RequestParam(defaultValue = "") String type,
+                          @RequestParam(defaultValue = "") String start,
                           RedirectAttributes redirect) throws SQLException {
         try {
-            long id = parkingRequests.submit(account.id(), HouseholdService.today(), plate, type, start);
+            long typeId;
+            try {
+                typeId = Long.parseLong(type);
+            } catch (NumberFormatException invalid) {
+                throw new IllegalArgumentException("Hãy chọn loại xe hợp lệ.");
+            }
+            LocalDate requested;
+            try {
+                requested = LocalDate.parse(start);
+            } catch (DateTimeParseException invalid) {
+                throw new IllegalArgumentException("Hãy nhập ngày mong muốn gửi hợp lệ.");
+            }
+            long id = parkingRequests.submit(account.id(), HouseholdService.today(), plate, typeId, requested);
             redirect.addFlashAttribute("success", "Đã gửi yêu cầu GX-" + id + ".");
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             redirect.addFlashAttribute("error", invalid.getMessage());
+            redirect.addFlashAttribute("parkingForm", new ParkingForm(plate, type, start));
         }
         return "redirect:/cu-dan/gui-xe";
     }
+
+    public record ParkingForm(String plate, String type, String start) {}
 
     @GetMapping("/ho-cua-toi")
     String household(@AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {

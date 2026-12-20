@@ -2,6 +2,7 @@ package vn.edu.hust.it3180.bluemoon.web;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,13 +29,20 @@ public class ParkingRequestReviewController {
     }
 
     @PostMapping("/{id}/duyet")
-    String approve(@PathVariable long id, @RequestParam LocalDate start,
+    String approve(@PathVariable long id, @RequestParam(defaultValue = "") String start,
                    @AuthenticationPrincipal AccountIdentity account, RedirectAttributes redirect) throws SQLException {
-        return review(id, account, start, null, redirect);
+        LocalDate actualStart;
+        try {
+            actualStart = LocalDate.parse(start);
+        } catch (DateTimeParseException invalid) {
+            redirect.addFlashAttribute("error", "Hãy nhập ngày bắt đầu thực tế hợp lệ.");
+            return "redirect:/cu-tru/yeu-cau-gui-xe";
+        }
+        return review(id, account, actualStart, null, redirect);
     }
 
     @PostMapping("/{id}/tu-choi")
-    String reject(@PathVariable long id, @RequestParam String reason,
+    String reject(@PathVariable long id, @RequestParam(defaultValue = "") String reason,
                   @AuthenticationPrincipal AccountIdentity account, RedirectAttributes redirect) throws SQLException {
         return review(id, account, null, reason, redirect);
     }
