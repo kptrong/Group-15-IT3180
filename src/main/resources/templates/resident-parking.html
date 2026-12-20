@@ -1,14 +1,15 @@
 <section class="panel" xmlns:th="http://www.thymeleaf.org" th:fragment="registration">
     <h2>Đăng ký gửi xe</h2>
     <form class="filter-form" method="post" th:action="@{/cu-dan/gui-xe}">
-        <div><label for="request-plate">Biển số</label><input id="request-plate" name="plate" maxlength="24" required></div>
+        <div><label for="request-plate">Biển số</label><input id="request-plate" name="plate" maxlength="24" th:value="${parkingForm.plate}" required></div>
         <div><label for="request-type">Loại xe</label>
             <select id="request-type" name="type" required>
                 <option value="">Chọn loại xe</option>
-                <option th:each="type : ${types}" th:value="${type.id}" th:text="${type.name}"></option>
+                <option th:each="type : ${types}" th:value="${type.id}" th:text="${type.name}"
+                        th:selected="${#strings.toString(type.id) == parkingForm.type}"></option>
             </select>
         </div>
-        <div><label for="request-start">Ngày mong muốn gửi</label><input id="request-start" name="start" type="date" required></div>
+        <div><label for="request-start">Ngày mong muốn gửi</label><input id="request-start" name="start" type="date" th:value="${parkingForm.start}" required></div>
         <button class="button primary" type="submit">Gửi yêu cầu</button>
     </form>
 </section>

@@ -79,6 +79,8 @@ GRANT CREATE VIEW, SHOW VIEW ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
 
 Cư dân khai nộp tiền mặt hoặc chuyển khoản đã thực hiện bên ngoài BlueMoon. Phiếu phí bắt buộc còn dư giữ trạng thái chưa thu hoặc quá hạn. Dòng chờ duyệt hoặc bị từ chối chưa làm thay đổi số dư. Khi đã nhận một phần, phiếu không thể hủy và số phải thu sau điều chỉnh phải lớn hơn số đã nhận. Phí thu hộ và đóng góp tiếp tục qua quy trình hiện có. Thời gian ghi nhận lần thu từ khai báo là ngày duyệt theo giờ Việt Nam.
 
+Xem [kịch bản gửi xe, ranh giới giao dịch và kiểm thử MySQL](docs/resident-parking-request.md) để kiểm tra ngày mong muốn khác ngày duyệt thực tế, cư dân rời hộ, duyệt đồng thời và giữ phiếu đã sinh. Tính năng dùng bảng yêu cầu ở V6; không chỉnh sửa các migration đã áp dụng.
+
 Để chạy hai ca MySQL riêng của cổng cư dân, tạo hai schema thử trống và trỏ `RESIDENT_PORTAL_TEST_DB_URL` và `RESIDENT_UPGRADE_TEST_DB_URL` tới từng schema, cùng các biến `_USER` và `_PASSWORD` tương ứng. Ca nâng cấp tạo phiếu đã thu ở V4 rồi chạy tiếp tới V8, kiểm tra số tiền và lịch sử thu.
 
 ```powershell

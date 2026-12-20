@@ -15,9 +15,10 @@ public class ParkingRequests {
     private final ParkingRegistrations parking;
     private static final String SELECT = """
             SELECT q.id, h.ma_ho, q.bien_so, x.ten, q.ngay_mong_muon, q.trang_thai,
-                   q.xu_ly_luc, q.ly_do, d.tu_ngay
+                   q.xu_ly_luc, q.ly_do, d.tu_ngay, n.ho_ten
             FROM yeu_cau_gui_xe q JOIN ho_khau h ON h.id=q.ho_khau_id
             JOIN loai_xe x ON x.id=q.loai_xe_id
+            JOIN nhan_khau n ON n.id=q.nhan_khau_id
             LEFT JOIN dang_ky_gui_xe d ON d.id=q.dang_ky_id
             """;
 
@@ -46,7 +47,8 @@ public class ParkingRequests {
         ParkingRegistrations.requireDay(requestedDate, "ngày mong muốn gửi");
         return BillingSql.transaction(source, db -> {
             var scope = ResidentPortal.currentHousehold(db.connection(), account, day, true)
-                    .orElseThrow(() -> new IllegalStateException("Chưa xác định được hộ hiện tại."));
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Chưa xác định được hộ hiện tại. Vui lòng liên hệ Ban quản lý để kiểm tra thông tin."));
             if (db.rows("SELECT id FROM loai_xe WHERE id=? FOR SHARE", r -> r.getLong(1), type).isEmpty())
                 throw new IllegalArgumentException("Loại xe không hợp lệ.");
             return db.insert("""
@@ -60,17 +62,20 @@ public class ParkingRequests {
         if (rejection != null && (rejection.isBlank() || rejection.strip().length() > 255))
             throw new IllegalArgumentException("Nhập lý do từ chối từ 1 đến 255 ký tự.");
         BillingSql.transaction(source, db -> {
-            record Pending(long account, long household, long type, String plate) {}
+            record Pending(long account, long household, long resident, long type, String plate) {}
             var pending = db.rows("""
-                    SELECT tai_khoan_id, ho_khau_id, loai_xe_id, bien_so FROM yeu_cau_gui_xe
+                    SELECT tai_khoan_id, ho_khau_id, nhan_khau_id, loai_xe_id, bien_so FROM yeu_cau_gui_xe
                     WHERE id=? AND trang_thai='CHO_DUYET' FOR UPDATE
-                    """, r -> new Pending(r.getLong(1), r.getLong(2), r.getLong(3), r.getString(4)), id)
+                    """, r -> new Pending(r.getLong(1), r.getLong(2), r.getLong(3), r.getLong(4), r.getString(5)), id)
                     .stream().findFirst().orElseThrow(() -> new IllegalStateException("Yêu cầu đã xử lý hoặc không tồn tại."));
             Long registration = null;
             if (rejection == null) {
                 var scope = ResidentPortal.currentHousehold(db.connection(), pending.account(), day, true);
-                if (scope.isEmpty() || scope.get().id() != pending.household())
-                    throw new IllegalStateException("Người gửi không còn thuộc hộ của yêu cầu.");
+                if (scope.isEmpty() || scope.get().id() != pending.household()
+                        || scope.get().residentId() != pending.resident())
+                    throw new IllegalStateException(
+                            "Người gửi không còn thuộc hộ của yêu cầu hoặc liên kết nhân khẩu đã thay đổi. "
+                                    + "Hãy kiểm tra hồ sơ cư trú trước khi duyệt.");
                 registration = parking.register(db, pending.plate(), pending.household(), pending.type(), start, null);
             }
             db.execute("""
@@ -87,9 +92,9 @@ public class ParkingRequests {
     private static List<Request> list(BillingSql db, String suffix, Object... parameters) throws SQLException {
         return db.rows(SELECT + suffix, r -> new Request(r.getLong(1), r.getString(2), r.getString(3), r.getString(4),
                 r.getObject(5, LocalDate.class), r.getString(6), r.getObject(7, LocalDateTime.class),
-                r.getString(8), r.getObject(9, LocalDate.class)), parameters);
+                r.getString(8), r.getObject(9, LocalDate.class), r.getString(10)), parameters);
     }
 
     public record Request(long id, String household, String plate, String type, LocalDate requested, String status,
-                          LocalDateTime reviewedAt, String reason, LocalDate start) {}
+                          LocalDateTime reviewedAt, String reason, LocalDate start, String senderName) {}
 }

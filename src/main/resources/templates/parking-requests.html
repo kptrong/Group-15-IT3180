@@ -17,6 +17,7 @@
                     <div class="request-details">
                         <strong th:text="|GX-${item.id} · ${item.plate}|"></strong>
                         <span th:text="|${item.household} · ${item.type} · ${item.requested}|"></span>
+                        <span th:text="|Người gửi: ${item.senderName}|"></span>
                     </div>
                     <div class="request-actions">
                         <details><summary class="button primary">Duyệt</summary>
