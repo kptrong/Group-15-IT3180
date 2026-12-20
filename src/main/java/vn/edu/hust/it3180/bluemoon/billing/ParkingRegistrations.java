@@ -1,6 +1,5 @@
 package vn.edu.hust.it3180.bluemoon.billing;
 
-import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -49,41 +48,46 @@ public class ParkingRegistrations {
 
     public String register(String rawPlate, Long household, Long type, LocalDate start, LocalDate end)
             throws SQLException {
+        return BillingSql.transaction(source, db -> {
+            register(db, rawPlate, household, type, start, end);
+            return plate(rawPlate);
+        });
+    }
+
+    long register(BillingSql db, String rawPlate, Long household, Long type, LocalDate start, LocalDate end)
+            throws SQLException {
         String plate = plate(rawPlate);
         requireDay(start, "ngày bắt đầu gửi");
         if (end != null) requireEnd(start, end);
         if (household == null) throw new IllegalArgumentException("Hãy chọn hộ.");
         if (type == null) throw new IllegalArgumentException("Hãy chọn loại xe.");
 
-        return transaction(db -> {
-            if (db.rows("SELECT id FROM ho_khau WHERE id = ? FOR SHARE", row -> row.getLong(1), household).isEmpty())
-                throw new IllegalArgumentException("Không tìm thấy hộ đã chọn.");
-            if (db.rows("SELECT id FROM loai_xe WHERE id = ? FOR SHARE", row -> row.getLong(1), type).isEmpty())
-                throw new IllegalArgumentException("Không tìm thấy loại xe đã chọn.");
-            // The unique plate serializes both first registrations and later changes to this vehicle.
-            db.execute("INSERT INTO phuong_tien(bien_so) VALUES (?) ON DUPLICATE KEY UPDATE bien_so = bien_so", plate);
-            long vehicle = db.rows("SELECT id FROM phuong_tien WHERE bien_so = ? FOR UPDATE",
-                    row -> row.getLong(1), plate).get(0);
-            var overlaps = db.rows("""
-                    SELECT id FROM dang_ky_gui_xe
-                    WHERE phuong_tien_id = ? AND (den_ngay IS NULL OR den_ngay >= ?)
-                      AND (? IS NULL OR tu_ngay <= ?)
-                    LIMIT 1
-                    """, row -> row.getLong(1), vehicle, start, end, end);
-            if (!overlaps.isEmpty())
-                throw new IllegalArgumentException("Khoảng gửi xe chồng với đăng ký #" + overlaps.get(0)
-                        + ". Ngày bắt đầu mới phải sau ngày cuối còn gửi của đăng ký trước.");
-            db.execute("""
-                    INSERT INTO dang_ky_gui_xe(phuong_tien_id, ho_khau_id, loai_xe_id, tu_ngay, den_ngay)
-                    VALUES (?, ?, ?, ?, ?)
-                    """, vehicle, household, type, start, end);
-            return plate;
-        });
+        if (db.rows("SELECT id FROM ho_khau WHERE id = ? FOR SHARE", row -> row.getLong(1), household).isEmpty())
+            throw new IllegalArgumentException("Không tìm thấy hộ đã chọn.");
+        if (db.rows("SELECT id FROM loai_xe WHERE id = ? FOR SHARE", row -> row.getLong(1), type).isEmpty())
+            throw new IllegalArgumentException("Không tìm thấy loại xe đã chọn.");
+        // The unique plate serializes both first registrations and later changes to this vehicle.
+        db.execute("INSERT INTO phuong_tien(bien_so) VALUES (?) ON DUPLICATE KEY UPDATE bien_so = bien_so", plate);
+        long vehicle = db.rows("SELECT id FROM phuong_tien WHERE bien_so = ? FOR UPDATE",
+                row -> row.getLong(1), plate).get(0);
+        var overlaps = db.rows("""
+                SELECT id FROM dang_ky_gui_xe
+                WHERE phuong_tien_id = ? AND (den_ngay IS NULL OR den_ngay >= ?)
+                  AND (? IS NULL OR tu_ngay <= ?)
+                LIMIT 1
+                """, row -> row.getLong(1), vehicle, start, end, end);
+        if (!overlaps.isEmpty())
+            throw new IllegalArgumentException("Khoảng gửi xe chồng với đăng ký #" + overlaps.get(0)
+                    + ". Ngày bắt đầu mới phải sau ngày cuối còn gửi của đăng ký trước.");
+        return db.insert("""
+                INSERT INTO dang_ky_gui_xe(phuong_tien_id, ho_khau_id, loai_xe_id, tu_ngay, den_ngay)
+                VALUES (?, ?, ?, ?, ?)
+                """, vehicle, household, type, start, end);
     }
 
     public String stop(long id, LocalDate end) throws SQLException {
         requireDay(end, "ngày cuối còn gửi");
-        return transaction(db -> {
+        return BillingSql.transaction(source, db -> {
             var vehicles = db.rows("SELECT phuong_tien_id FROM dang_ky_gui_xe WHERE id = ?", row -> row.getLong(1), id);
             if (vehicles.isEmpty()) throw new IllegalArgumentException("Không tìm thấy đăng ký gửi xe.");
             String plate = db.rows("SELECT bien_so FROM phuong_tien WHERE id = ? FOR UPDATE",
@@ -97,29 +101,14 @@ public class ParkingRegistrations {
         });
     }
 
-    private <T> T transaction(Work<T> work) throws SQLException {
-        try (var connection = source.getConnection()) {
-            connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
-            connection.setAutoCommit(false);
-            try {
-                T result = work.run(new BillingSql(connection));
-                connection.commit();
-                return result;
-            } catch (SQLException | RuntimeException failure) {
-                connection.rollback();
-                throw failure;
-            }
-        }
-    }
-
-    private static String plate(String raw) {
+    static String plate(String raw) {
         String clean = raw == null ? "" : raw.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
         if (!clean.matches("[A-Z0-9][A-Z0-9.-]{0,23}"))
             throw new IllegalArgumentException("Biển số phải dài từ 1 đến 24 ký tự, gồm chữ, số, dấu chấm hoặc gạch ngang.");
         return clean;
     }
 
-    private static void requireDay(LocalDate day, String label) {
+    static void requireDay(LocalDate day, String label) {
         if (day == null || day.getYear() < 1000 || day.getYear() > 9999)
             throw new IllegalArgumentException("Hãy nhập " + label + " hợp lệ.");
     }
@@ -128,8 +117,6 @@ public class ParkingRegistrations {
         requireDay(end, "ngày cuối còn gửi");
         if (end.isBefore(start)) throw new IllegalArgumentException("Ngày cuối còn gửi phải từ ngày bắt đầu trở đi.");
     }
-
-    private interface Work<T> { T run(BillingSql db) throws SQLException; }
 
     public record VehicleType(long id, String code, String name) {}
 

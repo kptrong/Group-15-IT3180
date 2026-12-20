@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Phản ánh cư dân · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Phản ánh cư dân</h1>
+        <nav th:replace="~{residence-fragments :: tabs('feedback')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <section class="panel">
+            <p th:if="${#lists.isEmpty(feedback)}">Chưa có phản ánh.</p>
+            <ul class="request-list">
+                <li th:each="item : ${feedback}">
+                    <div class="request-details">
+                        <strong th:text="|PA-${item.id} · ${item.household}|"></strong>
+                        <span th:text="${item.state.name() == 'MOI' ? 'Mới' :
+                                (item.state.name() == 'DA_XU_LY' ? 'Đã xử lý' : 'Đang xử lý')}"></span>
+                        <p class="portal-text" th:text="${item.text}"></p>
+                    </div>
+                    <details><summary class="button outline">Cập nhật</summary>
+                        <form class="fields" method="post" th:action="@{/cu-tru/phan-anh/{id}/xu-ly(id=${item.id})}">
+                            <label th:for="|state-${item.id}|">Trạng thái</label>
+                            <select th:id="|state-${item.id}|" name="state">
+                                <option th:unless="${item.state.name() == 'DA_XU_LY'}" value="DANG_XU_LY">Đang xử lý</option>
+                                <option value="DA_XU_LY" th:selected="${item.state.name() == 'DA_XU_LY'}">Đã xử lý</option>
+                            </select>
+                            <label th:for="|response-${item.id}|">Phản hồi</label>
+                            <textarea th:id="|response-${item.id}|" name="response" rows="3" maxlength="2000"
+                                      th:text="${item.response}"></textarea>
+                            <button class="button primary" type="submit">Lưu cập nhật</button>
+                        </form>
+                    </details>
+                </li>
+            </ul>
+        </section>
+    </main>
+</div>
+</body>
+</html>

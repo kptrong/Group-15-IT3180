@@ -64,6 +64,8 @@ input, select { min-width: 0; max-width: 100%; padding: .7rem .78rem; color: var
 .form-hint { color: var(--muted); font-size: .86rem; line-height: 1.45; margin-bottom: .3rem; }
 .fields .button { margin-top: .55rem; }
 .button { min-height: 2.55rem; padding: .6rem .9rem; border: 1px solid transparent; border-radius: .58rem; font-weight: 650; cursor: pointer; }
+summary.button { display: inline-flex; align-items: center; list-style: none; }
+summary.button::-webkit-details-marker { display: none; }
 .primary { background: var(--blue); color: var(--white); }
 .primary:hover { background: var(--blue-dark); }
 .outline { background: var(--white); color: var(--ink); border-color: #c8d3e4; }
@@ -85,6 +87,11 @@ input, select { min-width: 0; max-width: 100%; padding: .7rem .78rem; color: var
 .sidebar-nav a:hover { background: #20335f; }
 .sidebar-nav a[aria-current="page"] { color: #fff; background: #304b86; }
 .topbar { min-height: 4.35rem; padding: .85rem clamp(1rem, 4vw, 2.6rem); border-bottom: 1px solid var(--border); background: #fff; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .85rem 1.25rem; }
+.topbar a.button, .resident-table a.button, .request-actions a.button {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
 .user-name { font-weight: 650; overflow-wrap: anywhere; }
 .workspace-content { max-width: 74rem; padding: clamp(1.1rem, 4vw, 2.75rem); }
 .workspace-content > h1 { margin: .15rem 0 1.65rem; }
@@ -106,6 +113,9 @@ input, select { min-width: 0; max-width: 100%; padding: .7rem .78rem; color: var
 .request-details strong { color: var(--ink); }
 .resident-layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 1rem; align-items: start; }
 .resident-layout .panel h2 { margin-bottom: 1rem; }
+.portal-sections { margin-top: 1rem; }
+.portal-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fields textarea { font: inherit; padding: .65rem; border: 1px solid var(--border); border-radius: .58rem; max-width: 100%; }
 .search-form { display: grid; gap: .5rem; margin-bottom: 1rem; }
 .search-form label { font-size: .91rem; font-weight: 650; }
 .search-row { display: flex; gap: .5rem; }
@@ -114,11 +124,20 @@ input, select { min-width: 0; max-width: 100%; padding: .7rem .78rem; color: var
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { padding: .72rem .55rem; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
 th { color: var(--muted); font-size: .82rem; }
+.resident-table .resident-name, .resident-table .resident-identity { white-space: normal; overflow-wrap: anywhere; }
+.resident-table th:last-child, .resident-table td:last-child { text-align: right; }
+.resident-table a.button { min-height: 2.15rem; padding: .35rem .65rem; }
 .timeline { display: grid; gap: .25rem; padding: .8rem 0; border-top: 1px solid var(--border); color: var(--muted); overflow-wrap: anywhere; }
 .timeline strong { color: var(--ink); }
 .end-record { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .45rem; }
 .end-record label { font-size: .85rem; font-weight: 650; }
-.request-actions, .rejection { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.account-requests li { align-items: flex-start; }
+.request-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-start; }
+.account-rejection { min-width: 0; max-width: 100%; }
+.account-rejection-form { display: grid; justify-items: start; gap: .5rem; margin-top: .65rem; }
+.account-rejection-form label { font-size: .86rem; font-weight: 650; }
+.account-rejection-form input { width: 15rem; }
+.resident-approval-request { margin-top: 1rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 62rem) {
@@ -140,10 +159,46 @@ th { color: var(--muted); font-size: .82rem; }
 .filter-form input, .filter-form select { width: 100%; }
 .filter-actions { display: flex; gap: .5rem; }
 .filter-actions .button { text-decoration: none; display: inline-flex; align-items: center; }
+.charge-page-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: .15rem 0 1.65rem;
+}
+.charge-actions { flex-wrap: wrap; }
+.charge-generation {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    gap: 1rem;
+}
+.charge-generation input { min-height: 2.8rem; }
+.charge-form-actions, .charge-result { margin-top: 1rem; }
+.charge-result-actions { margin: .85rem 0; }
 .status-tag { display: inline-block; padding: .18rem .5rem; border-radius: 999px; font-size: .8rem; font-weight: 650; background: #edf2fb; color: #304b86; }
 .status-DA_THU { background: #eef9f4; color: #215c4a; }
 .status-QUA_HAN { background: #fff1f4; color: #82283c; }
 .status-DA_HUY { background: #f1f2f4; color: #5b6170; text-decoration: line-through; }
+.parking-registration-hint { margin-bottom: 1rem; }
+.parking-registration { align-items: start; }
+.parking-registration input, .parking-registration select { min-height: 2.8rem; }
+.parking-registration small { display: block; margin-top: .35rem; }
+.parking-registration-actions { grid-column: 1 / -1; justify-content: flex-end; }
+.parking-search { margin-bottom: .85rem; }
+.parking-status-active { background: #eef9f4; color: #215c4a; }
+.parking-status-ended { background: #f1f2f4; color: #5b6170; }
+.parking-stop > summary {
+    min-height: 2.2rem;
+    padding: .35rem .65rem;
+}
+.parking-stop-form {
+    display: grid;
+    justify-items: start;
+    gap: .5rem;
+    margin-top: .6rem;
+}
+.parking-stop-form label { font-size: .86rem; font-weight: 650; }
 .sub-nav { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.6rem 0 1.2rem; }
 .sub-nav a { padding: .45rem .75rem; border-radius: .5rem; border: 1px solid var(--border); color: var(--ink); text-decoration: none; font-weight: 600; font-size: .9rem; background: #fff; }
 .sub-nav a[aria-current="page"] { background: #304b86; border-color: #304b86; color: #fff; }

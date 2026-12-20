@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import javax.sql.DataSource;
 
 import org.springframework.stereotype.Service;
+import vn.edu.hust.it3180.bluemoon.billing.BillingSql;
 
 /**
  * TV06 · Thao tác ghi trên phiếu thu theo bảng chuyển trạng thái trong docs/tv06-thu-phi.md.
@@ -41,18 +42,24 @@ public class PaymentActions {
                 case "DA_HUY" -> throw new IllegalStateException("Phiếu đã hủy, không thể thu.");
                 default -> { }
             }
-            try (var insert = connection.prepareStatement("""
-                    INSERT INTO thanh_toan_phieu (phieu_thu_id, so_tien_thuc_nhan, ngay_thu, xac_nhan_boi_id, ghi_luc)
-                    VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3))
-                    """)) {
-                insert.setLong(1, slipId);
-                insert.setBigDecimal(2, slip.currentAmount);
-                insert.setDate(3, Date.valueOf(paidOn));
-                insert.setLong(4, operatorId);
-                insert.executeUpdate();
+            var paid = paid(connection, slipId);
+            var remaining = slip.currentAmount.subtract(paid);
+            if (remaining.signum() <= 0) {
+                throw new IllegalStateException("Số tiền trên phiếu không khớp với lịch sử thu.");
             }
-            update(connection, "UPDATE phieu_thu SET trang_thai = 'DA_THU' WHERE id = ? AND trang_thai = 'CHUA_THU'",
-                    slipId);
+            if (paid.signum() > 0) {
+                new BillingSql(connection).execute("""
+                        INSERT INTO giao_dich_nop_tien
+                            (phieu_thu_id, so_tien, phuong_thuc, trang_thai, tao_luc, xu_ly_boi, xu_ly_luc, ngay_thu)
+                        VALUES (?, ?, 'NOI_BO', 'DA_DUYET', UTC_TIMESTAMP(3), ?, UTC_TIMESTAMP(3), ?)
+                        """, slipId, remaining, operatorId, paidOn);
+            } else {
+                new BillingSql(connection).execute("""
+                        INSERT INTO thanh_toan_phieu (phieu_thu_id, so_tien_thuc_nhan, ngay_thu, xac_nhan_boi_id, ghi_luc)
+                        VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3))
+                        """, slipId, remaining, paidOn, operatorId);
+            }
+            settle(connection, slipId);
             return ConfirmResult.DA_GHI_NHAN;
         });
     }
@@ -71,6 +78,9 @@ public class PaymentActions {
         inTransaction(connection -> {
             Locked slip = lock(connection, slipId);
             requireOpen(slip, "sửa");
+            if (newAmount.compareTo(paid(connection, slipId)) <= 0) {
+                throw new IllegalArgumentException("Số phải thu mới phải lớn hơn số tiền đã nhận.");
+            }
             if (slip.currentAmount.compareTo(newAmount) == 0 && slip.dueDate.equals(newDue)
                     && java.util.Objects.equals(slip.note, note)) {
                 throw new IllegalArgumentException("Không có thay đổi nào để lưu.");
@@ -113,6 +123,9 @@ public class PaymentActions {
         inTransaction(connection -> {
             Locked slip = lock(connection, slipId);
             requireOpen(slip, "hủy");
+            if (paid(connection, slipId).signum() > 0) {
+                throw new IllegalStateException("Phiếu đã thu một phần, không thể hủy.");
+            }
             try (var log = connection.prepareStatement("""
                     INSERT INTO dieu_chinh_phieu (phieu_thu_id, thuc_hien_boi_id, loai, ly_do, truoc, sau, ghi_luc)
                     VALUES (?, ?, 'HUY', ?, JSON_OBJECT('trang_thai', 'CHUA_THU'),
@@ -172,18 +185,40 @@ public class PaymentActions {
         }
     }
 
-    private record Locked(String status, BigDecimal currentAmount, LocalDate dueDate, String note) { }
+    record Locked(String status, BigDecimal currentAmount, LocalDate dueDate, String note, String group) { }
 
     private static Locked lock(Connection connection, long slipId) throws SQLException {
-        try (var select = connection.prepareStatement(
-                "SELECT trang_thai, so_tien_hien_hanh, han_nop, ghi_chu FROM phieu_thu WHERE id = ? FOR UPDATE")) {
+        return lock(connection, slipId, null);
+    }
+
+    static Locked lock(Connection connection, long slipId, Long householdId) throws SQLException {
+        try (var select = connection.prepareStatement("""
+                SELECT p.trang_thai, p.so_tien_hien_hanh, p.han_nop, p.ghi_chu, l.nhom
+                FROM phieu_thu p JOIN loai_khoan_thu l ON l.id = p.loai_khoan_thu_id
+                WHERE p.id = ? AND (? IS NULL OR p.ho_khau_id = ?)
+                FOR UPDATE OF p
+                """)) {
             select.setLong(1, slipId);
+            select.setObject(2, householdId, java.sql.Types.BIGINT);
+            select.setObject(3, householdId, java.sql.Types.BIGINT);
             try (var row = select.executeQuery()) {
                 if (!row.next()) throw new SlipNotFoundException(slipId);
                 return new Locked(row.getString(1), row.getBigDecimal(2), row.getDate(3).toLocalDate(),
-                        row.getString(4));
+                        row.getString(4), row.getString(5));
             }
         }
+    }
+
+    static BigDecimal paid(Connection connection, long slipId) throws SQLException {
+        var amounts = new BillingSql(connection).rows(
+                "SELECT so_tien_thuc_nhan FROM tong_thanh_toan_phieu WHERE phieu_thu_id = ?",
+                row -> row.getBigDecimal(1), slipId);
+        return amounts.isEmpty() ? BigDecimal.ZERO : amounts.get(0);
+    }
+
+    static void settle(Connection connection, long slipId) throws SQLException {
+        update(connection, "UPDATE phieu_thu SET trang_thai = 'DA_THU' WHERE id = ? AND trang_thai = 'CHUA_THU'",
+                slipId);
     }
 
     private static void update(Connection connection, String sql, long id) throws SQLException {
@@ -194,22 +229,12 @@ public class PaymentActions {
     }
 
     @FunctionalInterface
-    interface Work<T> {
+    private interface Work<T> {
         T run(Connection connection) throws SQLException;
     }
 
     private <T> T inTransaction(Work<T> work) throws SQLException {
-        try (var connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                T result = work.run(connection);
-                connection.commit();
-                return result;
-            } catch (RuntimeException | SQLException failure) {
-                connection.rollback();
-                throw failure;
-            }
-        }
+        return BillingSql.transaction(dataSource, db -> work.run(db.connection()));
     }
 
     public static final class SlipNotFoundException extends IllegalArgumentException {

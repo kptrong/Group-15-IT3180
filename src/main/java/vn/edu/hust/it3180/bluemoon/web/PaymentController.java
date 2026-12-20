@@ -241,6 +241,7 @@ public class PaymentController {
         common(model, account, "Phiếu thu số " + id);
         model.addAttribute("slip", slip);
         model.addAttribute("history", slips.history(id));
+        model.addAttribute("paymentEntries", slips.paymentHistory(id));
         model.addAttribute("today", today);
         model.addAttribute("canAdjust", account.role() == AccountIdentity.Role.CAP_TAI_KHOAN);
         model.addAttribute("error", error);

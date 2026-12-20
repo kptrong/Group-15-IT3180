@@ -21,6 +21,7 @@ Các sơ đồ là những phần của cùng một mô hình. Tên bảng lặp
 | Hộ, loại phí, kỳ và phiếu phải thu | Mỗi bảng cha có quan hệ `1–N` đến `phieu_thu`. Mỗi phiếu gắn đúng một hộ, một loại phí và một kỳ tháng hoặc năm phù hợp. MySQL bảo đảm tổ hợp ba khóa là duy nhất. |
 | Quỹ, đợt và đóng góp | Một loại quỹ có nhiều đợt. Hộ và đợt có quan hệ `N–N` qua `dong_gop`, tối đa một dòng thực nhận mỗi hộ–đợt ở v1.0. Loại đóng góp xác định qua đợt. |
 | Phiếu và xác nhận đã thu | Một phiếu có `0..1` dòng `thanh_toan_phieu`. Mỗi xác nhận thu thuộc đúng một phiếu. |
+| Phiếu và khai báo nộp tiền | Một phiếu có `0..N` dòng `giao_dich_nop_tien` (V8). Tổng thực nhận lấy từ view `tong_thanh_toan_phieu` trên giao dịch đã duyệt và bản ghi thu đủ nội bộ. |
 
 ### 2.1. Tài khoản, căn hộ và nhân khẩu
 
@@ -28,6 +29,7 @@ Các sơ đồ là những phần của cùng một mô hình. Tên bảng lặp
 erDiagram
     yeu_cau_dang_ky |o..o| tai_khoan : "duoc cap"
     tai_khoan |o..o{ yeu_cau_dang_ky : "duyet"
+    nhan_khau |o..o| tai_khoan : "lien ket cu dan"
     can_ho ||..o{ dien_tich_can_ho : "co dien tich theo ky"
     can_ho ||..o{ khoang_o : "co lich su o"
     ho_khau ||..o{ khoang_o : "cu tru"
@@ -40,6 +42,13 @@ erDiagram
     ho_khau |o..o{ tam_tru_tam_vang : "ho lien quan"
     tai_khoan ||..o{ tam_tru_tam_vang : "ghi nhan"
 
+    tai_khoan {
+        bigint id PK
+        bigint yeu_cau_id FK
+        bigint nhan_khau_id FK "V5, duy nhat khi co"
+        enum quyen
+        enum trang_thai
+    }
     khoang_o {
         bigint id PK
         bigint can_ho_id FK
@@ -82,6 +91,9 @@ erDiagram
     tai_khoan ||..o{ dong_gop : "xac nhan"
     phieu_thu ||--o| thanh_toan_phieu : "xac nhan thu"
     tai_khoan ||..o{ thanh_toan_phieu : "ghi thu"
+    phieu_thu ||..o{ giao_dich_nop_tien : "co lan nop"
+    tai_khoan |o..o{ giao_dich_nop_tien : "gui khai bao"
+    tai_khoan |o..o{ giao_dich_nop_tien : "duyet hoac tu choi"
     phieu_thu ||..o{ dieu_chinh_phieu : "co lich su"
     tai_khoan ||..o{ dieu_chinh_phieu : "dieu chinh"
 
@@ -186,7 +198,7 @@ Kiểu chung của các cột `id` và `*_id` là `BIGINT UNSIGNED` theo mục 1
 
 | Bảng và mục đích | Cột chính | MySQL | Nghiệp vụ |
 | --- | --- | --- | --- |
-| `tai_khoan` — Xác thực, quyền và hồ sơ BQT | `id`, `yeu_cau_id?`, `ten_dang_nhap VARCHAR(64)`, `mat_khau_bam VARCHAR(255)`, `quyen ENUM(CAP_TAI_KHOAN,NGHIEP_VU)`, `trang_thai ENUM(CHO_KICH_HOAT,HOAT_DONG,KHOA)`, `ho_ten VARCHAR(120)`, `email VARCHAR(254)?`, `dien_thoai VARCHAR(20)?`, `tao_luc DATETIME(3)`, `doi_mat_khau_luc DATETIME(3)?` | PK `id`. FK `yeu_cau_id → yeu_cau_dang_ky.id`. UQ `(ten_dang_nhap)`, UQ `(yeu_cau_id)` khi có giá trị. | Duyệt yêu cầu và cấp tài khoản trong một giao dịch. Tài khoản đầu tiên lấy cấu hình ngoài mã nguồn, có thể có `yeu_cau_id = NULL`. Chỉ tài khoản hoạt động đăng nhập được. Băm và xác thực mật khẩu, kiểm tra quyền khi duyệt hoặc sửa hồ sơ. |
+| `tai_khoan` — Xác thực và phân quyền | `id`, `yeu_cau_id?`, `nhan_khau_id?` (V5), `ten_dang_nhap VARCHAR(64)`, `mat_khau_bam VARCHAR(255)`, `quyen ENUM(CAP_TAI_KHOAN,NGHIEP_VU,RESIDENT)`, `trang_thai ENUM(CHO_KICH_HOAT,HOAT_DONG,KHOA)`, `ho_ten VARCHAR(120)`, `email VARCHAR(254)?`, `dien_thoai VARCHAR(20)?`, `tao_luc DATETIME(3)`, `doi_mat_khau_luc DATETIME(3)?` | PK `id`. FK `yeu_cau_id → yeu_cau_dang_ky.id`, FK `nhan_khau_id → nhan_khau.id`. UQ tên đăng nhập, yêu cầu và nhân khẩu. CHECK quyền `RESIDENT` đi cùng liên kết nhân khẩu và tài khoản nội bộ có liên kết trống. | Duyệt và cấp tài khoản trong một giao dịch. Cấp quyền `RESIDENT` khi nhân khẩu có đúng một liên kết hộ đang hiệu lực. Phạm vi tra cứu dùng quan hệ thành viên hiện tại, được tính lại theo ID tài khoản. Tài khoản đầu tiên lấy cấu hình ngoài mã nguồn. Chỉ tài khoản hoạt động đăng nhập được. |
 | `yeu_cau_dang_ky` — Yêu cầu cấp tài khoản | `id`, `ten_dang_nhap VARCHAR(64)`, `ten_dang_nhap_cho VARCHAR(64)?` (cột sinh), `ho_ten VARCHAR(120)`, `email VARCHAR(254)?`, `dien_thoai VARCHAR(20)?`, `trang_thai ENUM(CHO_DUYET,DA_DUYET,TU_CHOI)`, `gui_luc DATETIME(3)`, `duyet_boi_id?`, `duyet_luc DATETIME(3)?`, `ly_do VARCHAR(255)?` | PK `id`. FK `duyet_boi_id → tai_khoan.id`. Cột sinh nhận tên khi `CHO_DUYET` và `NULL` khi đã xử lý. UQ `(ten_dang_nhap_cho)`. CHECK có ít nhất một cách liên hệ. | Kiểm tra tên chuẩn hóa chưa được cấp. Khi gửi, ghi yêu cầu chờ và kiểm tra tên đã cấp bằng dữ liệu hiện hành trong cùng giao dịch. Khi duyệt, khóa yêu cầu và ghi người/thời điểm xử lý. Lưu lý do từ chối. |
 | `can_ho` — Danh mục căn hộ | `id`, `ma_can VARCHAR(32)`, `tang SMALLINT?`, `vi_tri VARCHAR(120)?`, `ghi_chu VARCHAR(255)?` | PK `id`. UQ `(ma_can)`. | Mã căn duy nhất trong chung cư. Diện tích của căn được đọc từ lịch sử theo ngày yêu cầu. |
 | `dien_tich_can_ho` — Diện tích tính phí có hiệu lực | `id`, `can_ho_id`, `dien_tich_m2 DECIMAL(10,2)`, `tu_ngay DATE`, `den_ngay DATE?` | PK `id`. FK `can_ho_id → can_ho.id`. UQ `(can_ho_id, tu_ngay)`. CHECK diện tích dương và ngày kết thúc sau ngày bắt đầu nếu có. | Các khoảng của một căn không chồng lấn. Căn thiếu diện tích tại mốc xét làm phát sinh lỗi cho khoản tính theo diện tích. |
@@ -208,6 +220,7 @@ Kiểu chung của các cột `id` và `*_id` là `BIGINT UNSIGNED` theo mục 1
 | `dong_gop` — Sổ tiền đóng góp thực nhận | `id`, `ho_khau_id`, `dot_id`, `so_tien DECIMAL(16,0)`, `ngay_thu DATE`, `ghi_boi_id`, `ghi_luc DATETIME(3)` | PK `id`. FK `ho_khau_id → ho_khau.id`, `dot_id → dot_dong_gop.ky_thu_id`, `ghi_boi_id → tai_khoan.id`. UQ `(ho_khau_id, dot_id)`. CHECK số tiền dương. | Tạo bản ghi khi thực nhận ở đợt hợp lệ. Loại quỹ lấy qua đợt. Tổng hợp số tiền, số lượt và số hộ theo các dòng thực nhận. Phần công nợ dùng dữ liệu từ phiếu phải thu. |
 | `phieu_thu` — Phiếu phải thu của một hộ, một loại và một kỳ | `id`, `ho_khau_id`, `loai_khoan_thu_id`, `ky_thu_id`, `khoang_o_id?`, `dong_thong_bao_id?` (v2.0), `ngay_xet DATE?`, `so_tien_goc DECIMAL(16,0)`, `so_tien_hien_hanh DECIMAL(16,0)`, `can_cu_goc JSON`, `han_nop DATE`, `trang_thai ENUM(CHUA_THU,DA_THU,DA_HUY)`, `ghi_chu VARCHAR(255)?`, `tao_boi_id?`, `tao_luc DATETIME(3)` | PK `id`. FK `ho_khau_id → ho_khau.id`, `loai_khoan_thu_id → loai_khoan_thu.id`, `ky_thu_id → ky_thu.id`, `khoang_o_id → khoang_o.id`, `tao_boi_id → tai_khoan.id`. v2.0 thêm FK `dong_thong_bao_id → dong_thong_bao_thu_ho.id`. UQ `(ho_khau_id, loai_khoan_thu_id, ky_thu_id)`, v2.0 thêm UQ `(dong_thong_bao_id)` khi có nguồn. CHECK hai số tiền dương. | Chỉ lập phiếu cho nhóm bắt buộc hoặc thu hộ, với kỳ khớp chu kỳ và nguồn. Khoảng ở phải thuộc đúng hộ và chứa mốc xét khi dùng để tính. Phiếu thu hộ dùng đúng dòng nguồn của hộ, dịch vụ và kỳ. `tao_boi_id` trống cho tác vụ tự động. Lưu căn cứ và giá trị gốc cố định. Chỉ cập nhật số hiện hành của phiếu chưa thu qua quy trình điều chỉnh. |
 | `thanh_toan_phieu` — Xác nhận thu đủ | `phieu_thu_id`, `so_tien_thuc_nhan DECIMAL(16,0)`, `ngay_thu DATE`, `xac_nhan_boi_id`, `ghi_luc DATETIME(3)` | PK/FK `phieu_thu_id → phieu_thu.id`. FK `xac_nhan_boi_id → tai_khoan.id`. CHECK số tiền dương. PK bảo đảm tối đa một giao dịch. | Khóa phiếu, kiểm tra chưa thu và tiền nhận bằng số hiện hành. Lưu giao dịch và đổi trạng thái cùng nhau. Gửi lại truy xuất giao dịch gốc. |
+| `giao_dich_nop_tien` — Khai báo và thu phần còn thiếu (V8) | `id`, `phieu_thu_id`, `nguoi_khai_id?`, `so_tien DECIMAL(16,0)`, `phuong_thuc`, `ghi_chu?`, `trang_thai`, `tao_luc`, `xu_ly_boi?`, `xu_ly_luc?`, `ngay_thu?`, `ly_do?` | PK `id`, FK phiếu, người khai và người xử lý. CHECK số tiền dương và dữ liệu duyệt tương ứng với trạng thái. | Khóa phiếu trước lúc duyệt, xác nhận thu trực tiếp, chỉnh tiền hoặc hủy. So số khai với số dư tại lúc duyệt. View `tong_thanh_toan_phieu` cộng dòng đã duyệt với lần thu bên luồng cũ. |
 | `dieu_chinh_phieu` — Lịch sử sửa, hủy và đối soát | `id`, `phieu_thu_id`, `thuc_hien_boi_id`, `loai ENUM(CHINH_SUA,HUY,DOI_SOAT)`, `ly_do VARCHAR(255)`, `truoc JSON?`, `sau JSON?`, `ghi_luc DATETIME(3)` | PK `id`. FK `phieu_thu_id → phieu_thu.id`, `thuc_hien_boi_id → tai_khoan.id`. CHECK có dữ liệu trước/sau khi sửa hoặc hủy. UQ bổ sung — không có. | Kiểm soát quyền và trạng thái. Sửa/hủy phiếu chưa thu cùng nhật ký trong một giao dịch. Sau thu chỉ thêm ghi nhận đối soát theo phạm vi hiện tại. |
 
 Các tổ hợp của `loai_khoan_thu`. `TU_NGUYEN` đi với `DOT` và `THUC_GOP`. `THU_HO` đi với `THANG` và `THONG_BAO`. `BAT_BUOC` đi với `THANG` hoặc `NAM` và một trong `DIEN_TICH`, `CO_DINH`, `THANH_VIEN`, `NHAP_TAY`. `GUI_XE` thuộc `BAT_BUOC` và chỉ theo `THANG`. Với `ky_thu`, hai thành phần của khóa tháng/năm có giá trị để MySQL chặn trùng. Các dòng đợt dùng khóa mã đợt vì `UNIQUE` cho phép nhiều giá trị `NULL`. [MySQL 8.4 — UNIQUE](https://dev.mysql.com/doc/refman/8.4/en/create-table.html)

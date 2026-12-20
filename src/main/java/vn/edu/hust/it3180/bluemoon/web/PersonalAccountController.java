@@ -18,9 +18,8 @@ import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
 
 @Controller
-@RequestMapping("/ca-nhan")
+@RequestMapping({"/ca-nhan", "/cu-dan/ho-so"})
 public class PersonalAccountController {
-    private static final String REDIRECT = "redirect:/ca-nhan";
     private final AccountService accounts;
 
     public PersonalAccountController(AccountService accounts) {
@@ -33,6 +32,9 @@ public class PersonalAccountController {
         model.addAttribute("section", "ca-nhan");
         model.addAttribute("pageTitle", "Hồ sơ cá nhân");
         model.addAttribute("profile", accounts.profile(account));
+        model.addAttribute("profilePath", profilePath(account));
+        if (account.role() == AccountIdentity.Role.RESIDENT)
+            return ResidentPortalController.view(model, "profile", "Hồ sơ cá nhân");
         return "workspace";
     }
 
@@ -45,7 +47,7 @@ public class PersonalAccountController {
         try {
             accounts.updateProfile(account, displayName, email, phone);
             redirect.addFlashAttribute("profileSuccess", "Đã lưu hồ sơ cá nhân.");
-            return REDIRECT;
+            return "redirect:" + profilePath(account);
         } catch (IllegalArgumentException invalid) {
             model.addAttribute("profileError", invalid.getMessage());
             model.addAttribute("profileForm", new ProfileForm(displayName, email, phone));
@@ -62,11 +64,15 @@ public class PersonalAccountController {
         try {
             accounts.changePassword(account, currentPassword, newPassword, confirmation);
             redirect.addFlashAttribute("passwordSuccess", "Đã đổi mật khẩu.");
-            return REDIRECT;
+            return "redirect:" + profilePath(account);
         } catch (IllegalArgumentException invalid) {
             model.addAttribute("passwordError", invalid.getMessage());
             return profile(account, model);
         }
+    }
+
+    private static String profilePath(AccountIdentity account) {
+        return account.role() == AccountIdentity.Role.RESIDENT ? "/cu-dan/ho-so" : "/ca-nhan";
     }
 
     @ExceptionHandler(SecurityException.class)

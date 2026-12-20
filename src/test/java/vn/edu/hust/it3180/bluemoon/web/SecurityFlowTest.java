@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -170,6 +171,28 @@ class SecurityFlowTest {
     }
 
     @Test
+    void registrarCanOpenTheRejectionFormAndSubmitAReason() throws Exception {
+        var registrar = new AccountIdentity(2, "admin", "Quản trị viên", AccountIdentity.Role.CAP_TAI_KHOAN);
+        when(accounts.authenticate("admin", "fixture-password")).thenReturn(Optional.of(registrar));
+        when(accounts.pendingRequests(registrar)).thenReturn(List.of(
+                new AccountService.PendingRequest(42, "resident-test", "Người dùng thử", "test@example.test", null)));
+        var login = mvc.perform(post("/dang-nhap").with(csrf())
+                        .param("username", "admin").param("password", "fixture-password"))
+                .andExpect(redirectedUrl("/")).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+
+        mvc.perform(get("/tai-khoan").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<details class=\"account-rejection\">")))
+                .andExpect(content().string(containsString("action=\"/tai-khoan/42/duyet\"")))
+                .andExpect(content().string(containsString("action=\"/tai-khoan/42/tu-choi\"")))
+                .andExpect(content().string(containsString("for=\"reason-42\"")));
+        mvc.perform(post("/tai-khoan/42/tu-choi").session(session).with(csrf()).param("reason", "Thiếu thông tin"))
+                .andExpect(redirectedUrl("/tai-khoan?daTuChoi"));
+        verify(accounts).reject(registrar, 42, "Thiếu thông tin");
+    }
+
+    @Test
     void reportingRendersSelectedMonthAndTotals() throws Exception {
         var session = loginAsOperator();
         var month = YearMonth.of(2026, 12);
@@ -183,7 +206,7 @@ class SecurityFlowTest {
                 .andExpect(content().string(containsString("value=\"2026-12\"")))
                 .andExpect(content().string(containsString("525.000 đồng")))
                 .andExpect(content().string(containsString("750.000 đồng")))
-                .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=DA_THU")))
+                .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=CO_TIEN_THU")))
                 .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=CON_PHAI_THU")));
     }
 

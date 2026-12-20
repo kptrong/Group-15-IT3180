@@ -15,6 +15,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.SecurityFilterChain;
+import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
 
 @Configuration(proxyBeanMethods = false)
@@ -29,17 +30,32 @@ public class SecurityConfiguration {
         return http.authorizeHttpRequests(rules -> rules
                         .requestMatchers("/css/**", "/dang-nhap", "/dang-ky", "/kich-hoat", "/error").permitAll()
                         .requestMatchers("/tai-khoan", "/tai-khoan/**").hasRole("CAP_TAI_KHOAN")
+                        .requestMatchers("/thu-phi/nop-tien", "/thu-phi/nop-tien/**").hasRole("CAP_TAI_KHOAN")
                         .requestMatchers("/khoan-thu/thiet-lap", "/khoan-thu/thiet-lap/**").hasRole("CAP_TAI_KHOAN")
                         // TV06: sửa, hủy và ghi sai lệch phiếu chỉ dành cho người có quyền cấp tài khoản.
                         .requestMatchers(HttpMethod.POST, "/thu-phi/*/sua", "/thu-phi/*/huy", "/thu-phi/*/sai-lech")
                         .hasRole("CAP_TAI_KHOAN")
-                        .anyRequest().authenticated())
+                        .requestMatchers(HttpMethod.GET, "/cu-dan", "/cu-dan/**").hasRole("RESIDENT")
+                        .requestMatchers(HttpMethod.POST, "/cu-dan/gui-xe", "/cu-dan/ho-so/thong-tin",
+                                "/cu-dan/ho-so/doi-mat-khau", "/cu-dan/phan-anh", "/cu-dan/thong-bao/*/doc",
+                                "/cu-dan/phieu-phi/*/nop-tien").hasRole("RESIDENT")
+                        .requestMatchers("/", "/cu-tru", "/cu-tru/**", "/api/cu-tru/**", "/khoan-thu", "/khoan-thu/**",
+                                "/thu-phi", "/thu-phi/**", "/thong-ke", "/ca-nhan", "/ca-nhan/**", "/js/resident-picker.js")
+                        .hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU")
+                        .anyRequest().denyAll())
                 .formLogin(form -> form.loginPage("/dang-nhap").loginProcessingUrl("/dang-nhap")
-                        .defaultSuccessUrl("/", true).failureUrl("/dang-nhap?loi"))
+                        .successHandler((request, response, authentication) -> {
+                            var account = (AccountIdentity) authentication.getPrincipal();
+                            response.sendRedirect(request.getContextPath() + homeFor(account));
+                        }).failureUrl("/dang-nhap?loi"))
                 .logout(logout -> logout.logoutUrl("/dang-xuat").logoutSuccessUrl("/dang-nhap?daThoat")
                         .invalidateHttpSession(true).clearAuthentication(true).deleteCookies("JSESSIONID"))
                 .csrf(Customizer.withDefaults())
                 .build();
+    }
+
+    static String homeFor(AccountIdentity account) {
+        return account.role() == AccountIdentity.Role.RESIDENT ? ResidentPortalController.HOME : "/";
     }
 
     private record DatabaseAuthenticationProvider(AccountService accounts) implements AuthenticationProvider {

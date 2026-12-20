@@ -11,13 +11,15 @@
     </nav>
 </aside>
 <header class="topbar" th:fragment="topbar"><span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
-    <a th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
+    <a class="button outline" th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
     <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
 <nav class="sub-nav" aria-label="Thu phí" th:fragment="tabs(current)">
     <a th:href="@{/thu-phi}" th:aria-current="${current == 'phieu' ? 'page' : null}">Phiếu thu</a>
     <a th:href="@{/thu-phi/dong-gop}" th:aria-current="${current == 'dong-gop' ? 'page' : null}">Đóng góp tự nguyện</a>
     <a th:href="@{/thu-phi/dong-gop/thong-ke}" th:aria-current="${current == 'thong-ke-dong-gop' ? 'page' : null}">Thống kê đóng góp</a>
     <a th:href="@{/thu-phi/doi-soat}" th:aria-current="${current == 'doi-soat' ? 'page' : null}">Đối soát</a>
+    <a th:if="${account != null and account.role.name() == 'CAP_TAI_KHOAN'}"
+       th:href="@{/thu-phi/nop-tien}" th:aria-current="${current == 'nop-tien' ? 'page' : null}">Duyệt nộp tiền</a>
 </nav>
 </body>
 </html>

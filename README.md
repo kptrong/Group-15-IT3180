@@ -11,7 +11,7 @@ Từ phiên MySQL của quản trị viên, tạo database phát triển trống
 ```sql
 CREATE DATABASE bluemoon_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE USER 'bluemoon_dev'@'127.0.0.1' IDENTIFIED BY 'replace-with-your-local-password';
-GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, CREATE VIEW, SHOW VIEW
     ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
 ```
 
@@ -48,11 +48,42 @@ Luồng **Khoản thu → Sinh phiếu tháng** có [hướng dẫn TV05, dữ l
 
 1. Người đăng ký chọn **Yêu cầu cấp tài khoản** trên màn hình đăng nhập và gửi thông tin liên hệ.
 2. Người có quyền mở **Cấp tài khoản** để duyệt hoặc từ chối. Khi duyệt, gửi mã kích hoạt hiển thị một lần cho người đăng ký qua kênh nội bộ. Mã có hiệu lực 24 giờ.
-3. Người đăng ký dùng **Kích hoạt tài khoản** để đặt mật khẩu. Sau khi kích hoạt mới có thể đăng nhập với quyền nghiệp vụ.
+3. Người đăng ký dùng **Kích hoạt tài khoản** để đặt mật khẩu. Sau khi kích hoạt, ứng dụng đưa tài khoản vào khu vực tương ứng với quyền đã cấp.
 
 Chạy `mvn verify` để kiểm tra route nội bộ, đăng nhập, đăng xuất và CSRF bằng MockMvc. Để thử với MySQL, chạy ứng dụng và kiểm tra đăng nhập đúng, sai mật khẩu, tài khoản `KHOA`, truy cập route nội bộ khi chưa đăng nhập và sau khi đăng xuất.
 
 Sau `mvn verify`, cũng có thể khởi động bằng `java -jar target/bluemoon-0.1.0-SNAPSHOT.jar` với cùng các biến môi trường.
+
+## Demo cổng cư dân
+
+Nếu tài khoản MySQL hiện có được cấp theo README cũ, dùng phiên quản trị MySQL để bổ sung quyền cho migration V8. Thay phần tên tài khoản và host bằng đúng tài khoản MySQL đang sử dụng.
+
+```sql
+GRANT CREATE VIEW, SHOW VIEW ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
+```
+
+### Chuẩn bị dữ liệu
+
+1. Chạy ứng dụng trên schema thử riêng để Flyway áp dụng V1–V8. Để có sẵn loại xe và giá gửi xe mẫu, chạy với profile `demo` theo phần bên dưới.
+2. Tạo hai căn `R-101` (75 m²), `R-102` (50 m²) và hai hộ `RES-A`, `RES-B`. Chọn ngày có hiệu lực từ 20/11/2026 hoặc sớm hơn ngày thử. Có thể chọn hai nhân khẩu mẫu theo số định danh `990000000001` và `990000000002`.
+3. Đặt đơn giá quản lý `QL` là 7.000 đồng/m² từ 01/12/2026 và sinh riêng mã `QL` kỳ 12/2026. Hai hộ mẫu có phiếu **525.000 đồng** và **350.000 đồng**. Nếu dùng tháng khác, bảo đảm hộ, diện tích và giá đã có hiệu lực tại ngày đầu tháng đó.
+4. Gửi đơn `resident-a` và `resident-b` ở màn hình **Yêu cầu cấp tài khoản**. Ở phiên quản trị, vào **Cấp tài khoản → Duyệt làm tài khoản cư dân**, tra nhân khẩu, chọn đúng người đang thuộc từng hộ và chuyển mã kích hoạt cho đúng tài khoản. Nếu cần tài khoản nhân viên để thử, gửi thêm một đơn và chọn **Duyệt** theo quy trình thường để cấp quyền `NGHIEP_VU`.
+5. Kích hoạt rồi đăng nhập từng tài khoản trong các phiên trình duyệt riêng. Trang **Hộ của tôi** hiện đúng căn. Tại **Phiếu phí của tôi**, mở phiếu của hộ hiện tại và kiểm tra ID phiếu hộ kia trả 404.
+
+### Nghiệm thu từng mốc
+
+1. **Gửi xe.** Cư dân A mở **Gửi xe**, khai biển số `30A-51234`, chọn xe máy và ngày bắt đầu 05/12/2026. Nhân viên vào **Cư trú → Yêu cầu gửi xe** và duyệt với ngày bắt đầu thực tế. A thấy mã `GX-…` đã duyệt, B chỉ thấy yêu cầu hộ B. Trong danh sách gửi xe nội bộ có đúng một đăng ký cho yêu cầu. Sinh phí gửi xe tháng 12 với đơn giá mẫu **70.000 đồng** để đối chiếu. Thử thêm một yêu cầu trùng biển số đang gửi và một yêu cầu bị từ chối có lý do.
+2. **Hồ sơ và phản ánh.** A sửa tên hiển thị, email và điện thoại ở **Hồ sơ cá nhân**, tải lại và kiểm tra tên mới trong thanh trên. Đổi mật khẩu, rồi đăng nhập lại bằng mật khẩu mới. A gửi một phản ánh. Nhân viên vào **Cư trú → Phản ánh**, phản hồi và đổi trạng thái. A mở **Thông báo**, bấm vào phản ánh rồi đánh dấu đã đọc. B không thấy thông báo của A.
+3. **Nộp một phần.** Quản trị mở phiếu quản lý chưa thu của A, chỉnh số tiền hiện hành thành **100.000 đồng** với lý do thử. A mở phiếu, khai chuyển khoản **30.000 đồng** và ghi lại mã `NT-…`. Phiếu còn **100.000 đồng** khi chờ duyệt. Quản trị vào **Thu phí → Duyệt nộp tiền**, đối chiếu giao dịch ngoài hệ thống rồi duyệt. Lúc này phiếu đã thu **30.000 đồng**, còn **70.000 đồng**. Nhân viên vào chi tiết phiếu và xác nhận thu phần còn thiếu. Phiếu chuyển đã thu đủ, lịch sử giữ hai lần thu. Đối chiếu lại số đã thu và còn phải thu của cùng kỳ.
+4. **Kiểm tra phạm vi sau khi rời hộ.** Sau khi hoàn thành ba mốc, giữ phiên A đang mở và ghi hộ A rời hẳn tại ngày nghiệp vụ thử. Khi tải lại, A mất quyền xem phiếu, yêu cầu gửi xe và phản ánh của hộ cũ. Khi B chuyển vào căn của A, B vẫn tra theo mã hộ `RES-B`.
+
+Cư dân khai nộp tiền mặt hoặc chuyển khoản đã thực hiện bên ngoài BlueMoon. Phiếu phí bắt buộc còn dư giữ trạng thái chưa thu hoặc quá hạn. Dòng chờ duyệt hoặc bị từ chối chưa làm thay đổi số dư. Khi đã nhận một phần, phiếu không thể hủy và số phải thu sau điều chỉnh phải lớn hơn số đã nhận. Phí thu hộ và đóng góp tiếp tục qua quy trình hiện có. Thời gian ghi nhận lần thu từ khai báo là ngày duyệt theo giờ Việt Nam.
+
+Để chạy hai ca MySQL riêng của cổng cư dân, tạo hai schema thử trống và trỏ `RESIDENT_PORTAL_TEST_DB_URL` và `RESIDENT_UPGRADE_TEST_DB_URL` tới từng schema, cùng các biến `_USER` và `_PASSWORD` tương ứng. Ca nâng cấp tạo phiếu đã thu ở V4 rồi chạy tiếp tới V8, kiểm tra số tiền và lịch sử thu.
+
+```powershell
+mvn "-Dtest=ResidentPortalMySqlTest,ResidentMigrationMySqlTest" test
+```
 
 ## Chạy demo Buổi 4
 

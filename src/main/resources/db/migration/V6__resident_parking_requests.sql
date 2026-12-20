@@ -1,0 +1,23 @@
+CREATE TABLE yeu_cau_gui_xe (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tai_khoan_id BIGINT UNSIGNED NOT NULL,
+    ho_khau_id BIGINT UNSIGNED NOT NULL,
+    nhan_khau_id BIGINT UNSIGNED NOT NULL,
+    loai_xe_id BIGINT UNSIGNED NOT NULL,
+    bien_so VARCHAR(24) NOT NULL,
+    ngay_mong_muon DATE NOT NULL,
+    trang_thai ENUM('CHO_DUYET','DA_DUYET','TU_CHOI') NOT NULL DEFAULT 'CHO_DUYET',
+    dang_ky_id BIGINT UNSIGNED UNIQUE,
+    ly_do VARCHAR(255),
+    xu_ly_boi BIGINT UNSIGNED,
+    xu_ly_luc DATETIME(3),
+    tao_luc DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    FOREIGN KEY (tai_khoan_id) REFERENCES tai_khoan(id),
+    FOREIGN KEY (ho_khau_id) REFERENCES ho_khau(id),
+    FOREIGN KEY (nhan_khau_id) REFERENCES nhan_khau(id),
+    FOREIGN KEY (loai_xe_id) REFERENCES loai_xe(id),
+    FOREIGN KEY (dang_ky_id) REFERENCES dang_ky_gui_xe(id),
+    FOREIGN KEY (xu_ly_boi) REFERENCES tai_khoan(id),
+    INDEX (ho_khau_id, id),
+    INDEX (trang_thai, id)
+) ENGINE=InnoDB;

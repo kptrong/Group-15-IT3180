@@ -18,8 +18,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.server.ResponseStatusException;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
+import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 
 @Controller
@@ -78,6 +80,35 @@ public class WorkspaceController {
         try {
             model.addAttribute("activationCode", accounts.approve(identity, requestId));
         } catch (IllegalStateException failure) {
+            model.addAttribute("error", failure.getMessage());
+        }
+        return requests(identity, model);
+    }
+
+    @GetMapping("/tai-khoan/{requestId}/duyet-cu-dan")
+    String chooseResident(@PathVariable long requestId, @RequestParam(defaultValue = "") String q,
+                          @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        var request = accounts.pendingRequests(identity).stream().filter(item -> item.id() == requestId)
+                .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Yêu cầu đã được xử lý hoặc không tồn tại."));
+        model.addAttribute("pendingRequest", request);
+        model.addAttribute("q", q);
+        try {
+            model.addAttribute("candidates", accounts.residentCandidates(identity, q, HouseholdService.today()));
+        } catch (IllegalArgumentException invalid) {
+            model.addAttribute("error", invalid.getMessage());
+        }
+        return view(model, identity, "duyet-cu-dan", "Duyệt làm tài khoản cư dân");
+    }
+
+    @PostMapping("/tai-khoan/{requestId}/duyet-cu-dan")
+    String approveResident(@PathVariable long requestId, @RequestParam(required = false) Long membershipId,
+                           @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        try {
+            if (membershipId == null) throw new IllegalArgumentException("Hãy chọn nhân khẩu.");
+            model.addAttribute("activationCode",
+                    accounts.approveResident(identity, requestId, membershipId, HouseholdService.today()));
+        } catch (IllegalArgumentException | IllegalStateException failure) {
             model.addAttribute("error", failure.getMessage());
         }
         return requests(identity, model);

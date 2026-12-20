@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Yêu cầu gửi xe · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Yêu cầu gửi xe</h1>
+        <nav th:replace="~{residence-fragments :: tabs('parking-requests')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <section class="panel">
+            <p th:if="${#lists.isEmpty(requests)}">Chưa có yêu cầu chờ duyệt.</p>
+            <ul class="request-list">
+                <li th:each="item : ${requests}">
+                    <div class="request-details">
+                        <strong th:text="|GX-${item.id} · ${item.plate}|"></strong>
+                        <span th:text="|${item.household} · ${item.type} · ${item.requested}|"></span>
+                    </div>
+                    <div class="request-actions">
+                        <details><summary class="button primary">Duyệt</summary>
+                            <form class="fields" method="post" th:action="@{/cu-tru/yeu-cau-gui-xe/{id}/duyet(id=${item.id})}">
+                                <label th:for="|start-${item.id}|">Ngày bắt đầu thực tế</label>
+                                <input th:id="|start-${item.id}|" name="start" type="date" th:value="${item.requested}" required>
+                                <button class="button primary" type="submit">Xác nhận duyệt</button>
+                            </form>
+                        </details>
+                        <details><summary class="button outline danger">Từ chối</summary>
+                            <form class="fields" method="post" th:action="@{/cu-tru/yeu-cau-gui-xe/{id}/tu-choi(id=${item.id})}">
+                                <label th:for="|reason-${item.id}|">Lý do</label>
+                                <input th:id="|reason-${item.id}|" name="reason" maxlength="255" required>
+                                <button class="button outline danger" type="submit">Xác nhận từ chối</button>
+                            </form>
+                        </details>
+                    </div>
+                </li>
+            </ul>
+        </section>
+    </main>
+</div>
+</body>
+</html>

@@ -126,6 +126,18 @@ Danh sách phiếu cho lọc theo hộ, loại phí, kỳ và trạng thái. Kho
 
 Buổi 4 áp dụng hai quyền `CAP_TAI_KHOAN` và `NGHIEP_VU`. Tài khoản đầu tiên được cấp từ biến môi trường khi bảng trống. Tài khoản cấp qua yêu cầu nhận mã kích hoạt dùng một lần có hiệu lực 24 giờ. Người duyệt chuyển mã qua kênh nội bộ. Việc kích hoạt đổi giá trị băm sang mật khẩu do người dùng đặt.
 
+### 5.2. Cổng cư dân và thao tác tự phục vụ
+
+Cổng cư dân là phần mở rộng sau Buổi 4. Người có quyền `CAP_TAI_KHOAN` duyệt đơn và chọn hồ sơ nhân khẩu có đúng một liên kết hộ tại ngày duyệt. Khi liên kết đã chọn hết hiệu lực hoặc thay đổi trước lúc xác nhận, người duyệt tra cứu lại. Tài khoản `RESIDENT` liên kết duy nhất với nhân khẩu và dùng chung quy trình kích hoạt. Quy trình duyệt tài khoản nghiệp vụ vẫn cấp `NGHIEP_VU`.
+
+- **Hộ của tôi** hiện mã hộ, căn hiện tại nếu có, họ tên chủ hộ, họ tên và vai trò hoặc quan hệ của thành viên đang hiệu lực.
+- **Phiếu phí của tôi** hiện tên khoản, kỳ, tiền phải thu hiện hành, tiền đã nhận, hạn và trạng thái. Phiếu đã hủy xuất hiện trong lịch sử với số phải thu để trống.
+- Hệ thống xác định hộ tại mỗi yêu cầu theo ID tài khoản và khoảng thành viên `[từ ngày, đến ngày)` của ngày nghiệp vụ Việt Nam. Cư dân xem các kỳ cũ của hộ đang thuộc về. Từ ngày rời hộ, phiên đang đăng nhập mất quyền đọc phiếu của hộ cũ. Đổi hộ ở cùng căn vẫn giữ ranh giới dữ liệu theo ID hộ.
+- **Trang chủ và gửi xe.** Hiện tối đa năm phiếu cần nộp và năm yêu cầu gửi xe mới nhất. Nhân viên duyệt hoặc từ chối có lý do. Phí chỉ xét đăng ký gửi xe đã tạo. Khi duyệt, lưu đăng ký và kết quả trong cùng giao dịch.
+- **Hồ sơ, phản ánh và thông báo.** Cư dân đổi tên hiển thị, email, điện thoại và mật khẩu của chính tài khoản. Thông tin nhân khẩu và quyền cấp qua luồng quản trị. Cư dân xem phản ánh mình gửi và thông báo gửi đích danh, theo hộ hiện tại. Quyết định gửi xe và phản hồi mới sinh thông báo có liên kết tới nội dung được phép đọc.
+- **Khai báo nộp tiền.** Tài khoản `RESIDENT` khai tiền mặt hoặc chuyển khoản đã thực hiện bên ngoài BlueMoon cho phiếu phí bắt buộc thuộc hộ hiện tại. `CAP_TAI_KHOAN` duyệt hoặc từ chối có lý do. Duyệt theo số còn thiếu tại thời điểm xử lý, lưu ngày duyệt làm ngày ghi nhận. Chỉ khoản đã duyệt được tính vào đã thu. Phiếu chuyển `DA_THU` khi nhận đủ. Nhân viên có thể xác nhận thu phần còn thiếu qua luồng nội bộ.
+- **Điều chỉnh và đối soát.** Phí bắt buộc còn phải thu và tổng quá hạn dùng số dư sau các lần thu. Phiếu đã thu một phần giữ lịch sử, không hủy và chỉ được điều chỉnh số phải thu lên mức lớn hơn số đã nhận. Khoản đã khai hợp lệ vẫn thuộc phiếu của hộ gốc khi người khai đổi hộ. Đóng góp tự nguyện và thu hộ giữ luồng riêng.
+
 ### UC-01 — Tạo hộ khẩu và ghi nhận biến động
 
 **Tiền điều kiện và đầu vào.** BQT đã đăng nhập. Dùng mã hộ duy nhất, mã căn có trong danh mục, ngày bắt đầu ở, hồ sơ nhân khẩu đã có để làm chủ hộ và ghi chú tùy chọn. Khi tính phí, diện tích lấy từ căn hộ theo mốc của kỳ.

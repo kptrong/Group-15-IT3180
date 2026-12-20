@@ -77,12 +77,17 @@
                 </form>
                 <p class="form-hint" th:if="${#lists.isEmpty(residents)}">Chưa có kết quả phù hợp.</p>
                 <div class="table-wrap" th:unless="${#lists.isEmpty(residents)}">
-                    <table><thead><tr><th>ID</th><th>Họ tên</th><th>Số định danh</th><th>Ngày sinh</th><th></th></tr></thead>
+                    <table class="resident-table">
+                        <thead><tr><th>ID</th><th>Họ tên</th><th>Số định danh</th><th>Ngày sinh</th><th>Thao tác</th></tr></thead>
                         <tbody><tr th:each="resident : ${residents}">
-                            <td th:text="${resident.id}"></td><td th:text="${resident.name}"></td>
-                            <td th:text="${resident.identityNumber ?: '—'}"></td>
+                            <td th:text="${resident.id}"></td>
+                            <td class="resident-name" th:text="${resident.name}"></td>
+                            <td class="resident-identity" th:text="${resident.identityNumber ?: '—'}"></td>
                             <td th:text="${resident.birthDate ?: '—'}"></td>
-                            <td><a th:href="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}">Mở hồ sơ</a></td>
+                            <td>
+                                <a class="button outline" th:href="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}"
+                                   th:aria-label="|Mở hồ sơ của ${resident.name}|">Mở hồ sơ</a>
+                            </td>
                         </tr></tbody>
                     </table>
                 </div>

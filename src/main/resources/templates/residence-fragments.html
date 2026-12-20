@@ -10,7 +10,7 @@
 </aside>
 <header class="topbar" th:fragment="topbar">
     <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
-    <a th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
+    <a class="button outline" th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
     <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form>
 </header>
 <nav class="sub-nav" aria-label="Điều hướng cư trú" th:fragment="tabs(current)">
@@ -18,6 +18,8 @@
     <a th:href="@{/cu-tru/can-ho}" th:attr="aria-current=${current == 'apartments' ? 'page' : null}">Căn hộ</a>
     <a th:href="@{/cu-tru/ho-khau}" th:attr="aria-current=${current == 'households' ? 'page' : null}">Hộ khẩu</a>
     <a th:href="@{/cu-tru/phuong-tien}" th:attr="aria-current=${current == 'parking' ? 'page' : null}">Gửi xe</a>
+    <a th:href="@{/cu-tru/yeu-cau-gui-xe}" th:attr="aria-current=${current == 'parking-requests' ? 'page' : null}">Yêu cầu gửi xe</a>
+    <a th:href="@{/cu-tru/phan-anh}" th:attr="aria-current=${current == 'feedback' ? 'page' : null}">Phản ánh</a>
 </nav>
 <div th:fragment="messages">
     <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
