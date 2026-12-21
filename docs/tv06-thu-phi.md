@@ -34,7 +34,7 @@ Trạng thái lưu trong `phieu_thu.trang_thai` chỉ có `CHUA_THU`, `DA_THU`, 
 | Từ trạng thái | Thao tác | Sang | Ghi dữ liệu | Quyền |
 | --- | --- | --- | --- | --- |
 | *(chưa có)* | TV05 sinh phiếu | `CHUA_THU` | `phieu_thu` | Hệ thống / BQT |
-| `CHUA_THU` (kể cả quá hạn) | Xác nhận thu đủ | `DA_THU` | 1 dòng `thanh_toan_phieu`: số tiền = `so_tien_hien_hanh`, `ngay_thu`, `xac_nhan_boi_id`, `ghi_luc` | Mọi tài khoản đã đăng nhập |
+| `CHUA_THU` (kể cả quá hạn) | Xác nhận thu đủ | `DA_THU` | Phiếu chưa nhận đồng nào: 1 dòng `thanh_toan_phieu` (số tiền = `so_tien_hien_hanh`, `ngay_thu`, `xac_nhan_boi_id`, `ghi_luc`). Phiếu đã nhận một phần qua khai nộp (V8): 1 dòng `giao_dich_nop_tien` `NOI_BO`, `DA_DUYET` cho phần còn thiếu | Mọi tài khoản đã đăng nhập |
 | `CHUA_THU` | Sửa số tiền / hạn / ghi chú | `CHUA_THU` | Cập nhật phiếu, **giữ `so_tien_goc`**; `dieu_chinh_phieu` loại `CHINH_SUA` với lý do, `truoc`, `sau` | `CAP_TAI_KHOAN` |
 | `CHUA_THU` | Hủy (sai hộ / loại phí / kỳ) | `DA_HUY` | `dieu_chinh_phieu` loại `HUY` với lý do | `CAP_TAI_KHOAN` |
 | `DA_THU` | Xác nhận thu lại | `DA_THU` | Không ghi; báo "đã thu trước đó" | — |
@@ -42,7 +42,7 @@ Trạng thái lưu trong `phieu_thu.trang_thai` chỉ có `CHUA_THU`, `DA_THU`, 
 | `DA_THU` | Sửa / hủy | — | **Từ chối (409)**, hướng dẫn dùng ghi sai lệch | — |
 | `DA_HUY` | Thu / sửa / hủy | — | **Từ chối (409)**; phiếu hủy vẫn tra được | — |
 
-**Chống ghi trùng.** Mỗi thao tác khóa dòng phiếu bằng `SELECT … FOR UPDATE` trong một giao dịch; `thanh_toan_phieu` có khóa chính `phieu_thu_id`. Thử 5 lần bấm đồng thời trên MySQL: đúng 1 lần thu được ghi, 4 lần còn lại trả "đã thu trước đó".
+**Chống ghi trùng.** Mỗi thao tác khóa dòng phiếu bằng `SELECT … FOR UPDATE` trong một giao dịch; `thanh_toan_phieu` có khóa chính `phieu_thu_id`. Từ V8, số đã nhận đọc qua view `tong_thanh_toan_phieu` (gộp `thanh_toan_phieu` và `giao_dich_nop_tien` đã duyệt), nên khi kiểm "đúng một giao dịch" phải đếm cả hai bảng. Thử 5 lần bấm đồng thời trên MySQL: đúng 1 lần thu được ghi, 4 lần còn lại trả "đã thu trước đó".
 
 **Quyền.** Thu phí và ghi đóng góp: mọi tài khoản BQT. Sửa, hủy, ghi sai lệch: chỉ `CAP_TAI_KHOAN` (chặn ở `SecurityConfiguration`, tài khoản `NGHIEP_VU` nhận 403 và không thấy các form này).
 
@@ -62,7 +62,7 @@ Trạng thái lưu trong `phieu_thu.trang_thai` chỉ có `CHUA_THU`, `DA_THU`, 
 
 | Dữ liệu | Nguồn | Quy tắc |
 | --- | --- | --- |
-| Đã thu | `thanh_toan_phieu.so_tien_thuc_nhan` của phiếu `DA_THU` | Gắn kỳ theo `phieu_thu.ky_thu_id`, không theo ngày thu |
+| Đã thu | `tong_thanh_toan_phieu.so_tien_thuc_nhan` (gộp `thanh_toan_phieu` và `giao_dich_nop_tien` đã duyệt) | Gắn kỳ theo `phieu_thu.ky_thu_id`, không theo ngày thu |
 | Công nợ | `phieu_thu.so_tien_hien_hanh`, `CHUA_THU`, nhóm `BAT_BUOC` | Phiếu hủy không tính |
 | Quá hạn | Như công nợ và `han_nop < ngày đối chiếu` | Suy ra khi đọc. `reconcile()` trả về `overdue` và `overdueCount` |
 | Thu hộ chưa thu | Như công nợ nhưng nhóm `THU_HO` | Tách riêng |
