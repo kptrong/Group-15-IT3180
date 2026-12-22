@@ -166,6 +166,26 @@ public class HouseholdService {
         });
     }
 
+    public void renameApartment(long apartmentId, String newCode) throws SQLException {
+        String normalized = code(newCode, "Mã căn");
+        transaction(connection -> {
+            lockApartment(connection, apartmentId);
+            updateCode(connection, "UPDATE can_ho SET ma_can = ? WHERE id = ?",
+                    "Mã căn đã tồn tại.", normalized, apartmentId);
+            return null;
+        });
+    }
+
+    public void renameHousehold(long householdId, String newCode) throws SQLException {
+        String normalized = code(newCode, "Mã hộ");
+        transaction(connection -> {
+            lockHousehold(connection, householdId);
+            updateCode(connection, "UPDATE ho_khau SET ma_ho = ? WHERE id = ?",
+                    "Mã hộ đã tồn tại.", normalized, householdId);
+            return null;
+        });
+    }
+
     public void changeArea(long apartmentId, BigDecimal area, LocalDate start) throws SQLException {
         BigDecimal size = area(area);
         requireDate(start);
@@ -470,6 +490,18 @@ public class HouseholdService {
             try (var result = statement.executeQuery()) {
                 return result.next();
             }
+        }
+    }
+
+    private static void updateCode(Connection connection, String sql, String duplicate, String code, long id)
+            throws SQLException {
+        try {
+            update(connection, sql, code, id);
+        } catch (SQLException error) {
+            if (error.getErrorCode() == 1062) {
+                throw new IllegalArgumentException(duplicate, error);
+            }
+            throw error;
         }
     }
 

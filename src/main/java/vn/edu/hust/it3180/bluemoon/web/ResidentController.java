@@ -23,6 +23,23 @@ import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 @Controller
 public class ResidentController {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final String DETAIL = "/cu-tru/nhan-khau/{id}";
+    private static final String STAYS = DETAIL + "/ho-so-cu-tru";
+    private static final String HISTORY = DETAIL + "/lich-su-ho";
+    private static final String CHANGES = DETAIL + "/bien-dong";
+
+    private enum DetailPage {
+        PROFILE("Thông tin nhân khẩu"),
+        STAYS("Tạm trú / Tạm vắng"),
+        HISTORY("Lịch sử hộ"),
+        CHANGES("Biến động nhân khẩu");
+
+        private final String title;
+
+        DetailPage(String title) {
+            this.title = title;
+        }
+    }
 
     private final ResidentService residents;
 
@@ -41,11 +58,30 @@ public class ResidentController {
         return renderList(q, account, model, null, Map.of(), "", "", "", "", "");
     }
 
-    @GetMapping("/cu-tru/nhan-khau/{id}")
+    @GetMapping(DETAIL)
     String detail(@PathVariable long id, @RequestParam(required = false) LocalDate asOf,
                   @AuthenticationPrincipal AccountIdentity account, Model model)
             throws SQLException {
-        return populateDetail(id, account, model, null, Map.of(), asOf);
+        if (asOf != null) return "redirect:" + HISTORY + "?asOf=" + asOf;
+        return populateDetail(id, account, model, DetailPage.PROFILE, null, Map.of(), null);
+    }
+
+    @GetMapping(STAYS)
+    String stayDetails(@PathVariable long id, @AuthenticationPrincipal AccountIdentity account, Model model)
+            throws SQLException {
+        return populateDetail(id, account, model, DetailPage.STAYS, null, Map.of(), null);
+    }
+
+    @GetMapping(HISTORY)
+    String householdHistory(@PathVariable long id, @RequestParam(required = false) LocalDate asOf,
+                            @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+        return populateDetail(id, account, model, DetailPage.HISTORY, null, Map.of(), asOf);
+    }
+
+    @GetMapping(CHANGES)
+    String changeDetails(@PathVariable long id, @AuthenticationPrincipal AccountIdentity account, Model model)
+            throws SQLException {
+        return populateDetail(id, account, model, DetailPage.CHANGES, null, Map.of(), null);
     }
 
     @GetMapping("/api/cu-tru/nhan-khau")
@@ -110,7 +146,7 @@ public class ResidentController {
         }
     }
 
-    @PostMapping("/cu-tru/nhan-khau/{id}")
+    @PostMapping(DETAIL)
     String update(@PathVariable long id,
                   @RequestParam(defaultValue = "") String name,
                   @RequestParam(defaultValue = "") String identityNumber,
@@ -123,54 +159,54 @@ public class ResidentController {
         try {
             parsedBirthDate = parseOptionalDate(birthDate);
         } catch (DateTimeParseException invalidDate) {
-            return populateDetail(id, account, model,
+            return populateDetail(id, account, model, DetailPage.PROFILE,
                     "Ngày sinh không hợp lệ.",
                     Map.of("birthDate", "Ngày sinh không đúng định dạng YYYY-MM-DD."), null);
         }
 
         try {
             residents.save(id, name, identityNumber, parsedBirthDate, phone, note);
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:" + DETAIL;
         } catch (ResidentService.FieldValidationException validation) {
-            return populateDetail(id, account, model, validation.getMessage(), validation.fieldErrors(), null);
+            return populateDetail(id, account, model, DetailPage.PROFILE, validation.getMessage(), validation.fieldErrors(), null);
         } catch (IllegalArgumentException error) {
-            return populateDetail(id, account, model, error.getMessage(), Map.of(), null);
+            return populateDetail(id, account, model, DetailPage.PROFILE, error.getMessage(), Map.of(), null);
         }
     }
 
-    @PostMapping("/cu-tru/nhan-khau/{id}/ho-so-cu-tru")
+    @PostMapping(STAYS)
     String addStay(@PathVariable long id, @RequestParam String type, @RequestParam LocalDate start,
                    @RequestParam(required = false) LocalDate end, @RequestParam(required = false) Long householdId,
                    @RequestParam String reason, @AuthenticationPrincipal AccountIdentity account, Model model)
             throws SQLException {
         try {
             residents.addStay(id, householdId, type, start, end, reason, account.id());
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:" + STAYS;
         } catch (IllegalArgumentException error) {
-            return populateDetail(id, account, model, error.getMessage(), Map.of(), null);
+            return populateDetail(id, account, model, DetailPage.STAYS, error.getMessage(), Map.of(), null);
         }
     }
 
-    @PostMapping("/cu-tru/nhan-khau/{id}/ho-so-cu-tru/{stayId}/ket-thuc")
+    @PostMapping(STAYS + "/{stayId}/ket-thuc")
     String closeStay(@PathVariable long id, @PathVariable long stayId, @RequestParam LocalDate end,
                      @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
         try {
             residents.closeStay(id, stayId, end);
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:" + STAYS;
         } catch (IllegalArgumentException error) {
-            return populateDetail(id, account, model, error.getMessage(), Map.of(), null);
+            return populateDetail(id, account, model, DetailPage.STAYS, error.getMessage(), Map.of(), null);
         }
     }
 
-    @PostMapping("/cu-tru/nhan-khau/{id}/bien-dong")
+    @PostMapping(CHANGES)
     String addChange(@PathVariable long id, @RequestParam String type, @RequestParam LocalDate effective,
                      @RequestParam(required = false) Long householdId, @RequestParam(required = false) String reason,
                      @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
         try {
             residents.addChange(id, householdId, type, effective, reason, account.id());
-            return "redirect:/cu-tru/nhan-khau/" + id;
+            return "redirect:" + CHANGES;
         } catch (IllegalArgumentException error) {
-            return populateDetail(id, account, model, error.getMessage(), Map.of(), null);
+            return populateDetail(id, account, model, DetailPage.CHANGES, error.getMessage(), Map.of(), null);
         }
     }
 
@@ -193,7 +229,7 @@ public class ResidentController {
         return "residents";
     }
 
-    private String populateDetail(long id, AccountIdentity account, Model model, String error,
+    private String populateDetail(long id, AccountIdentity account, Model model, DetailPage page, String error,
                                   Map<String, String> fieldErrors, LocalDate asOf) throws SQLException {
         ResidentService.Resident resident;
         try {
@@ -203,17 +239,27 @@ public class ResidentController {
         }
         model.addAttribute("account", account);
         model.addAttribute("section", "cu-tru");
-        model.addAttribute("pageTitle", "Hồ sơ nhân khẩu");
+        model.addAttribute("pageTitle", page.title + " · " + resident.name());
         model.addAttribute("resident", resident);
-        model.addAttribute("stays", residents.stays(id));
-        model.addAttribute("changes", residents.changes(id));
-        model.addAttribute("memberships", residents.memberships(id));
-        LocalDate historyDate = asOf == null ? LocalDate.now(BUSINESS_ZONE) : asOf;
-        model.addAttribute("asOf", historyDate);
-        model.addAttribute("history", residents.historyAt(id, historyDate));
-        model.addAttribute("households", residents.households());
+        model.addAttribute("detailPage", page.name());
         model.addAttribute("error", error);
-        model.addAttribute("fieldErrors", fieldErrors);
+        switch (page) {
+            case PROFILE -> model.addAttribute("fieldErrors", fieldErrors);
+            case STAYS -> {
+                model.addAttribute("stays", residents.stays(id));
+                model.addAttribute("households", residents.households());
+            }
+            case HISTORY -> {
+                LocalDate historyDate = asOf == null ? LocalDate.now(BUSINESS_ZONE) : asOf;
+                model.addAttribute("asOf", historyDate);
+                model.addAttribute("history", residents.historyAt(id, historyDate));
+                model.addAttribute("memberships", residents.memberships(id));
+            }
+            case CHANGES -> {
+                model.addAttribute("changes", residents.changes(id));
+                model.addAttribute("households", residents.households());
+            }
+        }
         return "resident-detail";
     }
 

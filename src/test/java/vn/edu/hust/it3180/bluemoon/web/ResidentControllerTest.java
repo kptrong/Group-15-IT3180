@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.hamcrest.Matcher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -18,9 +19,12 @@ import vn.edu.hust.it3180.bluemoon.account.AccountService;
 import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -127,6 +131,83 @@ class ResidentControllerTest {
     }
 
     @Test
+    void eachDetailPageShowsItsOwnSectionAndNavigationLink() throws Exception {
+        var session = loginAsOperator();
+        LocalDate date = LocalDate.of(2026, 12, 20);
+        String path = "/cu-tru/nhan-khau/10";
+        var resident = new ResidentService.Resident(10L, "Nguyễn Minh An", "990000000001",
+                LocalDate.of(1990, 4, 12), "0900000001", null);
+        var openStay = new ResidentService.StayRecord(3L, 1L, "TAM_TRU", date.minusDays(1), null, "Ở với người thân");
+        var closedStay = new ResidentService.StayRecord(4L, 0L, "TAM_VANG", date.minusDays(5), date, "Đi du lịch");
+        var membership = new ResidentService.Membership(1L, "BM-H01", "CHU_HO", null, date.minusMonths(1), null);
+        when(residents.find(10L)).thenReturn(resident);
+        when(residents.stays(10L)).thenReturn(List.of(openStay, closedStay));
+        when(residents.memberships(10L)).thenReturn(List.of(membership));
+        when(residents.historyAt(10L, date)).thenReturn(new ResidentService.HistorySnapshot(date,
+                List.of(membership), List.of(openStay),
+                List.of(new ResidentService.ResidenceAtDate(1L, "BM-H01", "302", date.minusMonths(1), null))));
+        when(residents.changes(10L)).thenReturn(List.of(
+                new ResidentService.ChangeRecord(1L, 1L, "CHUYEN_CAN", date, null, "Cán bộ nghiệp vụ")));
+
+        mvc.perform(get(path).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<h1>Nguyễn Minh An</h1>")))
+                .andExpect(content().string(activeDetailLink(path)))
+                .andExpect(content().string(containsString("action=\"" + path + "\"")))
+                .andExpect(content().string(not(containsString("id=\"resident-stays-title\""))));
+        mvc.perform(get(path + "/ho-so-cu-tru").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(activeDetailLink(path + "/ho-so-cu-tru")))
+                .andExpect(content().string(containsString("action=\"" + path + "/ho-so-cu-tru\"")))
+                .andExpect(content().string(containsString("/ho-so-cu-tru/3/ket-thuc")))
+                .andExpect(content().string(not(containsString("/ho-so-cu-tru/4/ket-thuc"))))
+                .andExpect(content().string(not(containsString("id=\"resident-household-title\""))));
+        mvc.perform(get(path + "/lich-su-ho").session(session).param("asOf", date.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(activeDetailLink(path + "/lich-su-ho")))
+                .andExpect(content().string(containsString("action=\"" + path + "/lich-su-ho\"")))
+                .andExpect(content().string(containsString("Tình trạng ngày 20/12/2026")))
+                .andExpect(content().string(containsString("Hộ BM-H01 · Căn 302")))
+                .andExpect(content().string(not(containsString("id=\"resident-changes-title\""))));
+        mvc.perform(get(path + "/bien-dong").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(activeDetailLink(path + "/bien-dong")))
+                .andExpect(content().string(containsString("action=\"" + path + "/bien-dong\"")))
+                .andExpect(content().string(containsString("Chuyển căn")))
+                .andExpect(content().string(not(containsString("id=\"resident-info-title\""))));
+        mvc.perform(get(path).session(session).param("asOf", date.toString()))
+                .andExpect(redirectedUrl(path + "/lich-su-ho?asOf=" + date));
+    }
+
+    @Test
+    void detailActionsReturnToTheirOwnPageAfterSuccessOrValidationError() throws Exception {
+        var session = loginAsOperator();
+        String path = "/cu-tru/nhan-khau/10";
+        String stays = path + "/ho-so-cu-tru";
+        String movements = path + "/bien-dong";
+        var date = LocalDate.of(2026, 12, 20);
+        when(residents.find(10L)).thenReturn(new ResidentService.Resident(10L, "Nguyễn Minh An", null, null, null, null));
+        when(residents.stays(10L)).thenReturn(List.of());
+
+        mvc.perform(post(path).session(session).with(csrf()).param("name", "Nguyễn Minh An"))
+                .andExpect(redirectedUrl(path));
+        mvc.perform(post(stays).session(session).with(csrf())
+                        .param("type", "TAM_TRU").param("start", date.toString()).param("reason", "Ở cùng hộ"))
+                .andExpect(redirectedUrl(stays));
+        mvc.perform(post(stays + "/3/ket-thuc").session(session).with(csrf()).param("end", date.toString()))
+                .andExpect(redirectedUrl(stays));
+        mvc.perform(post(movements).session(session).with(csrf())
+                        .param("type", "CHUYEN_CAN").param("effective", date.toString()))
+                .andExpect(redirectedUrl(movements));
+        doThrow(new IllegalArgumentException("Hồ sơ đã kết thúc.")).when(residents).closeStay(10L, 4L, date);
+        mvc.perform(post(stays + "/4/ket-thuc").session(session).with(csrf()).param("end", date.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"resident-stays-title\"")))
+                .andExpect(content().string(containsString("Hồ sơ đã kết thúc.")))
+                .andExpect(content().string(not(containsString("id=\"resident-info-title\""))));
+    }
+
+    @Test
     void lookupApiReturnsIdDisplayNameAndEligibilityForHouseholdHeadSelection() throws Exception {
         var session = loginAsOperator();
         var resident = new ResidentService.Resident(
@@ -159,6 +240,10 @@ class ResidentControllerTest {
         mvc.perform(post("/cu-tru/nhan-khau").session(session)
                         .param("name", "Nguyễn Minh An"))
                 .andExpect(status().isForbidden());
+    }
+
+    private static Matcher<String> activeDetailLink(String href) {
+        return matchesPattern("(?s).*href=\"" + href + "\"\\s+aria-current=\"page\".*");
     }
 
     private MockHttpSession loginAsOperator() throws Exception {

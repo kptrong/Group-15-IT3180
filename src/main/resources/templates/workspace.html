@@ -6,14 +6,16 @@
     <title th:text="|${pageTitle} · BlueMoon|">BlueMoon</title>
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
 </head>
-<body class="workspace">
+<body class="workspace"
+      th:with="chargeSection=${section == 'khoan-thu' or section == 'khoan-thu-nam' or section == 'xem-truoc-sinh-phieu'
+          or section == 'lich-su-sinh-phieu' or section == 'thiet-lap-khoan-thu' or section == 'doi-chieu-thong-bao'}"
+      th:classappend="${chargeSection ? 'charge-workspace' : null}">
     <aside class="sidebar">
         <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
         <nav class="sidebar-nav" aria-label="Điều hướng chính">
             <a th:href="@{/}" th:aria-current="${section == 'tong-quan' ? 'page' : null}">Tổng quan</a>
             <a th:href="@{/cu-tru}" th:aria-current="${section == 'cu-tru' ? 'page' : null}">Cư trú</a>
-            <a th:href="@{/khoan-thu}"
-               th:aria-current="${section == 'khoan-thu' or section == 'thiet-lap-khoan-thu' or section == 'lich-su-sinh-phieu' ? 'page' : null}">Khoản thu</a>
+            <a th:href="@{/khoan-thu}" th:aria-current="${chargeSection ? 'page' : null}">Khoản thu</a>
             <a th:href="@{/thu-phi}" th:aria-current="${section == 'thu-phi' ? 'page' : null}">Thu phí</a>
             <a th:href="@{/thong-ke}" th:aria-current="${section == 'thong-ke' ? 'page' : null}">Thống kê</a>
             <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}"
@@ -30,15 +32,17 @@
             </form>
         </header>
         <main class="workspace-content">
-            <h1 th:unless="${section == 'khoan-thu'}" th:text="${pageTitle}">Tổng quan</h1>
-            <div class="charge-page-heading" th:if="${section == 'khoan-thu'}">
-                <h1 th:text="${pageTitle}">Khoản thu</h1>
-                <nav class="filter-actions charge-actions" aria-label="Điều hướng khoản thu">
-                    <a class="button outline" th:if="${account.role.name() == 'CAP_TAI_KHOAN'}"
-                       th:href="@{/khoan-thu/thiet-lap}">Thiết lập khoản thu</a>
-                    <a class="button outline" th:href="@{/khoan-thu/lich-su-sinh-phieu}">Lịch sử sinh phiếu</a>
-                </nav>
-            </div>
+            <h1 th:text="${pageTitle}">Tổng quan</h1>
+            <nav class="sub-nav" th:if="${chargeSection}" aria-label="Điều hướng khoản thu">
+                <a th:href="${#strings.isEmpty(month)} ? @{/khoan-thu} : @{/khoan-thu(month=${month},feeCode=${feeCode})}"
+                   th:aria-current="${section == 'khoan-thu' or section == 'xem-truoc-sinh-phieu' ? 'page' : null}">Theo tháng</a>
+                <a th:href="@{/khoan-thu/sinh-phieu-nam}"
+                   th:aria-current="${section == 'khoan-thu-nam' ? 'page' : null}">Theo năm</a>
+                <a th:href="@{/khoan-thu/lich-su-sinh-phieu}"
+                   th:aria-current="${section == 'lich-su-sinh-phieu' ? 'page' : null}">Lịch sử sinh phiếu</a>
+                <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/khoan-thu/thiet-lap}"
+                   th:aria-current="${section == 'thiet-lap-khoan-thu' or section == 'doi-chieu-thong-bao' ? 'page' : null}">Thiết lập khoản thu</a>
+            </nav>
 
             <section class="overview-grid" th:if="${section == 'tong-quan'}" aria-label="Các phân hệ">
                 <a class="module-card" th:href="@{/cu-tru}"><strong>Cư trú</strong><span>Căn hộ, hộ khẩu và nhân khẩu</span></a>
@@ -47,55 +51,18 @@
                 <a class="module-card" th:href="@{/thong-ke}"><strong>Thống kê</strong><span>Tiền thực nhận và công nợ</span></a>
             </section>
 
-            <th:block th:if="${section == 'khoan-thu'}">
-                <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-                <div class="charge-generation">
-                    <section class="panel" aria-labelledby="monthly-charge-title">
-                        <h2 id="monthly-charge-title">Sinh phiếu tháng</h2>
-                        <form th:action="@{/khoan-thu/sinh-phieu}" method="post">
-                            <div class="filter-form">
-                                <div>
-                                    <label for="charge-month">Kỳ thu</label>
-                                    <input id="charge-month" name="month" type="month" th:value="${month}" required>
-                                </div>
-                                <div>
-                                    <label for="monthly-fee-code">Mã loại phí</label>
-                                    <input id="monthly-fee-code" name="feeCode" maxlength="32"
-                                           th:value="${feeCode}" placeholder="Tất cả loại phí">
-                                </div>
-                            </div>
-                            <div class="filter-actions charge-actions charge-form-actions">
-                                <button class="button primary" type="submit">Sinh phiếu</button>
-                                <button class="button outline" type="submit"
-                                        th:formaction="@{/khoan-thu/sinh-phieu/xem-truoc}">Xem trước</button>
-                            </div>
-                        </form>
-                    </section>
-                    <section class="panel" aria-labelledby="annual-charge-title">
-                        <h2 id="annual-charge-title">Sinh phiếu năm</h2>
-                        <form th:action="@{/khoan-thu/sinh-phieu-nam}" method="post">
-                            <div class="filter-form">
-                                <div>
-                                    <label for="charge-year">Năm thu</label>
-                                    <input id="charge-year" name="year" type="number" min="1000" max="9999"
-                                           th:value="${year}" placeholder="2026" required>
-                                </div>
-                                <div>
-                                    <label for="annual-fee-code">Mã loại phí năm</label>
-                                    <input id="annual-fee-code" name="annualFeeCode" maxlength="32"
-                                           th:value="${annualFeeCode}" placeholder="Tất cả loại phí năm">
-                                </div>
-                            </div>
-                            <div class="filter-actions charge-actions charge-form-actions">
-                                <button class="button outline" type="submit">Sinh phiếu năm</button>
-                            </div>
-                        </form>
-                    </section>
-                </div>
+            <th:block th:if="${section == 'khoan-thu' or section == 'khoan-thu-nam'}">
+                <section th:replace="~{charge-generation :: form(${section == 'khoan-thu-nam'})}"></section>
                 <section class="panel charge-result" th:if="${result != null}" aria-labelledby="charge-result-title">
                     <h2 id="charge-result-title"
                         th:text="|Kết quả kỳ ${periodLabel != null ? periodLabel : month} · Lần sinh #${result.run}|"></h2>
-                    <p role="status" th:text="|Tạo mới ${result.count('TAO_MOI')} · Đã có ${result.count('DA_CO')} · Cần xử lý ${result.needsAttention()} · Miễn ${result.count('MIEN')}|"></p>
+                    <div class="charge-status-summary" role="status">
+                        <span class="status-tag status-DA_THU" th:text="|Tạo mới ${result.count('TAO_MOI')}|"></span>
+                        <span class="status-tag" th:text="|Đã có ${result.count('DA_CO')}|"></span>
+                        <span class="status-tag" th:classappend="${result.needsAttention() > 0 ? 'status-QUA_HAN' : null}"
+                              th:text="|Cần xử lý ${result.needsAttention()}|"></span>
+                        <span class="status-tag" th:if="${result.count('MIEN') > 0}" th:text="|Miễn ${result.count('MIEN')}|"></span>
+                    </div>
                     <div class="filter-actions charge-actions charge-result-actions">
                         <a class="button outline" th:href="@{/khoan-thu/lich-su-sinh-phieu/{id}(id=${result.run})}">Xem lần sinh trong lịch sử</a>
                         <a class="button outline" th:if="${month != null and !#strings.isEmpty(month)}"

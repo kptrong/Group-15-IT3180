@@ -55,7 +55,9 @@ class ResidentMigrationMySqlTest {
                     .isInstanceOf(SQLException.class);
             var current = config.target("8").load();
             assertThat(current.migrate().migrationsExecuted).isEqualTo(3);
-            assertThat(current.migrate().migrationsExecuted).isZero();
+            var withVietQr = config.target("9").load();
+            assertThat(withVietQr.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(withVietQr.migrate().migrationsExecuted).isZero();
             var slips = new PaymentSlips(source);
             assertThat(slips.find(slip, LocalDate.of(2026, 12, 3))).hasValueSatisfying(old -> {
                 assertThat(old.householdCode()).isEqualTo("OLD-HOME");

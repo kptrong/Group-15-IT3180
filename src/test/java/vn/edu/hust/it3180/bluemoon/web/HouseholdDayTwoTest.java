@@ -131,12 +131,16 @@ class HouseholdDayTwoTest {
                 .andExpect(status().is3xxRedirection()).andExpect(flash().attributeExists("periodSuccess"));
         mvc.perform(post("/khoan-thu/sinh-phieu").session(session).with(csrf())
                         .param("month", "2026-12").param("feeCode", "QL"))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("Tạo mới 1 · Đã có 0")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tạo mới 1")))
+                .andExpect(content().string(containsString("Đã có 0")))
                 .andExpect(content().string(containsString("525000")));
         long slipId = verifySlip(home);
         mvc.perform(post("/khoan-thu/sinh-phieu").session(session).with(csrf())
                         .param("month", "2026-12").param("feeCode", "QL"))
-                .andExpect(status().isOk()).andExpect(content().string(containsString("Tạo mới 0 · Đã có 1")));
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Tạo mới 0")))
+                .andExpect(content().string(containsString("Đã có 1")));
         assertThat(verifySlip(home)).isEqualTo(slipId);
         System.out.printf("TV03 Day 2 | resident=%d household=%d apartment=%d occupancy=%d from=%s asOf=%s "
                         + "area=%s members=%d rate=7000 slip=%d amount=525000 replay=DA_CO rollback=OK%n",

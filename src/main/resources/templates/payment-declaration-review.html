@@ -19,13 +19,17 @@
                     <div class="request-details">
                         <strong th:text="|${item.reference()} · ${item.household} · ${item.fee}|"></strong>
                         <a th:href="@{/thu-phi/{id}(id=${item.slipId})}" th:text="|Phiếu #${item.slipId}|"></a>
-                        <span th:text="|${#numbers.formatInteger(item.amount, 1, 'POINT')} đ · ${item.method.label()}|"></span>
+                        <span th:text="|${#numbers.formatInteger(item.amount, 1, 'POINT')} đ · ${item.methodLabel()}|"></span>
                         <span th:text="|Còn phải thu ${#numbers.formatInteger(item.remaining, 1, 'POINT')} đ|"></span>
+                        <span th:if="${item.transferReference != null}">
+                            Nội dung chuyển khoản <code th:text="${item.transferReference}"></code>
+                        </span>
                         <p class="portal-text" th:if="${item.note != null}" th:text="${item.note}"></p>
                     </div>
                     <form method="post" th:if="${item.amount.compareTo(item.remaining) <= 0}"
                           th:action="@{/thu-phi/nop-tien/{id}(id=${item.id})}">
-                        <button class="button primary" type="submit" name="decision" value="approve">Duyệt</button>
+                        <button class="button primary" type="submit" name="decision" value="approve"
+                                th:text="${item.simulatedTransfer ? 'Duyệt mô phỏng' : 'Duyệt'}"></button>
                     </form>
                     <details><summary class="button outline">Từ chối</summary>
                         <form class="fields" method="post" th:action="@{/thu-phi/nop-tien/{id}(id=${item.id})}">

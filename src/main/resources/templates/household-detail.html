@@ -15,6 +15,8 @@
         <h1 th:text="|Hộ ${detail.household.code}|">Hộ khẩu</h1>
         <nav th:replace="~{residence-fragments :: tabs('households')}"></nav>
         <div th:replace="~{residence-fragments :: messages}"></div>
+        <details th:replace="~{residence-fragments :: renameCode('Sửa mã hộ', 'Mã hộ mới',
+                 ${detail.household.code}, @{/cu-tru/ho-khau/{id}/doi-ma(id=${id})})}"></details>
         <div class="resident-layout">
             <section class="panel">
                 <h2>Thông tin theo ngày</h2>
@@ -95,7 +97,7 @@
             <div class="table-wrap" th:unless="${#lists.isEmpty(detail.members)}">
                 <table><thead><tr><th>Nhân khẩu</th><th>Vai trò</th><th>Quan hệ</th><th>Từ ngày</th><th>Đến trước ngày</th><th>Rời hộ</th></tr></thead>
                     <tbody><tr th:each="member : ${detail.members}">
-                        <td><a th:href="@{/cu-tru/nhan-khau/{id}(id=${member.residentId},asOf=${asOf})}"
+                        <td><a th:href="@{/cu-tru/nhan-khau/{id}/lich-su-ho(id=${member.residentId},asOf=${asOf})}"
                                th:text="${member.name}"></a></td>
                         <td th:text="${member.head ? 'Chủ hộ' : 'Thành viên'}"></td>
                         <td th:text="${member.relationship ?: '—'}"></td>

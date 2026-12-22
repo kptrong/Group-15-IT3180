@@ -32,13 +32,15 @@ public class SecurityConfiguration {
                         .requestMatchers("/tai-khoan", "/tai-khoan/**").hasRole("CAP_TAI_KHOAN")
                         .requestMatchers("/thu-phi/nop-tien", "/thu-phi/nop-tien/**").hasRole("CAP_TAI_KHOAN")
                         .requestMatchers("/khoan-thu/thiet-lap", "/khoan-thu/thiet-lap/**").hasRole("CAP_TAI_KHOAN")
+                        .requestMatchers(HttpMethod.POST, "/cu-tru/can-ho/*/doi-ma", "/cu-tru/ho-khau/*/doi-ma")
+                        .hasRole("CAP_TAI_KHOAN")
                         // TV06: sửa, hủy và ghi sai lệch phiếu chỉ dành cho người có quyền cấp tài khoản.
                         .requestMatchers(HttpMethod.POST, "/thu-phi/*/sua", "/thu-phi/*/huy", "/thu-phi/*/sai-lech")
                         .hasRole("CAP_TAI_KHOAN")
-                        .requestMatchers(HttpMethod.GET, "/cu-dan", "/cu-dan/**").hasRole("RESIDENT")
+                        .requestMatchers(HttpMethod.GET, "/cu-dan", "/cu-dan/**", "/js/resident-payment.js").hasRole("RESIDENT")
                         .requestMatchers(HttpMethod.POST, "/cu-dan/gui-xe", "/cu-dan/ho-so/thong-tin",
                                 "/cu-dan/ho-so/doi-mat-khau", "/cu-dan/phan-anh", "/cu-dan/thong-bao/*/doc",
-                                "/cu-dan/phieu-phi/*/nop-tien").hasRole("RESIDENT")
+                                "/cu-dan/phieu-phi/*/nop-tien", "/cu-dan/phieu-phi/*/qr-demo").hasRole("RESIDENT")
                         .requestMatchers("/", "/cu-tru", "/cu-tru/**", "/api/cu-tru/**", "/khoan-thu", "/khoan-thu/**",
                                 "/thu-phi", "/thu-phi/**", "/thong-ke", "/ca-nhan", "/ca-nhan/**", "/js/resident-picker.js")
                         .hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU")

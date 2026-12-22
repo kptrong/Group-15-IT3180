@@ -14,6 +14,8 @@
         <h1 th:text="|Căn ${detail.apartment.code}|">Căn hộ</h1>
         <nav th:replace="~{residence-fragments :: tabs('apartments')}"></nav>
         <div th:replace="~{residence-fragments :: messages}"></div>
+        <details th:replace="~{residence-fragments :: renameCode('Sửa tên căn hộ', 'Tên hiển thị (mã căn)',
+                 ${detail.apartment.code}, @{/cu-tru/can-ho/{id}/doi-ma(id=${id})})}"></details>
         <div class="resident-layout">
             <section class="panel">
                 <h2>Thông tin theo ngày</h2>

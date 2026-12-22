@@ -1,11 +1,15 @@
 package vn.edu.hust.it3180.bluemoon.web;
 
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -25,6 +29,7 @@ import vn.edu.hust.it3180.bluemoon.payment.PaymentDeclarations;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentActions;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips.ResidentFilter;
+import vn.edu.hust.it3180.bluemoon.payment.TransferDemoQr;
 
 @Controller
 @RequestMapping("/cu-dan")
@@ -123,32 +128,100 @@ public class ResidentPortalController {
     }
 
     @GetMapping("/phieu-phi/{id}")
-    String slip(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id, Model model)
+    String slip(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                @RequestParam(required = false) String qrDemo, Model model)
             throws SQLException {
-        var detail = portal.slip(account.id(), HouseholdService.today(), id)
+        LocalDate day = HouseholdService.today();
+        var detail = portal.slip(account.id(), day, id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu."));
         model.addAttribute("slip", detail.slip());
         model.addAttribute("paymentEntries", detail.entries());
+        if (qrDemo != null) {
+            try {
+                model.addAttribute("transfer", declarations.transferDraft(account.id(), day, id, qrDemo));
+            } catch (PaymentActions.SlipNotFoundException | PaymentDeclarations.TransferNotFoundException missing) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy mã QR mô phỏng.");
+            } catch (IllegalArgumentException | IllegalStateException invalid) {
+                model.addAttribute("error", invalid.getMessage());
+            }
+        }
         return view(model, "slip", "Phiếu phí #" + id);
     }
 
-    @PostMapping("/phieu-phi/{id}/nop-tien")
-    String declare(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
-                   @RequestParam(defaultValue = "") String amount, @RequestParam(defaultValue = "") String method,
-                   @RequestParam(required = false) String note, RedirectAttributes redirect) throws SQLException {
+    @PostMapping("/phieu-phi/{id}/qr-demo")
+    String prepareTransfer(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                           @RequestParam(defaultValue = "") String amount, @RequestParam(defaultValue = "") String method,
+                           @RequestParam(defaultValue = "") String note, RedirectAttributes redirect) throws SQLException {
         try {
-            if (!amount.strip().matches("[0-9]{1,16}")) {
-                throw new IllegalArgumentException("Nhập số tiền nguyên bằng chữ số, ví dụ 30000.");
-            }
-            long declaration = declarations.submit(account.id(), HouseholdService.today(), id,
-                    new java.math.BigDecimal(amount.strip()), method, note);
-            redirect.addFlashAttribute("success", "Đã gửi khai báo NT-" + declaration + " để chờ duyệt.");
+            if (!"CHUYEN_KHOAN".equals(method)) throw new IllegalArgumentException("Hãy chọn Chuyển khoản mô phỏng.");
+            String reference = declarations.prepareTransfer(account.id(), HouseholdService.today(), id, parseAmount(amount));
+            redirect.addAttribute("qrDemo", reference);
         } catch (PaymentActions.SlipNotFoundException missing) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu.");
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             redirect.addFlashAttribute("error", invalid.getMessage());
         }
+        preservePaymentForm(redirect, amount, method, note);
         return "redirect:/cu-dan/phieu-phi/" + id;
+    }
+
+    @GetMapping("/phieu-phi/{id}/qr-demo/{reference}.png")
+    ResponseEntity<byte[]> transferImage(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                                         @PathVariable String reference) throws SQLException, IOException {
+        try {
+            var draft = declarations.transferDraft(account.id(), HouseholdService.today(), id, reference);
+            if (draft.submitted()) return ResponseEntity.notFound().build();
+            return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())
+                    .body(TransferDemoQr.png(draft.amount(), draft.reference()));
+        } catch (PaymentActions.SlipNotFoundException | PaymentDeclarations.TransferNotFoundException missing) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalArgumentException | IllegalStateException invalid) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
+        }
+    }
+
+    @PostMapping("/phieu-phi/{id}/nop-tien")
+    String declare(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                   @RequestParam(defaultValue = "") String amount, @RequestParam(defaultValue = "") String method,
+                   @RequestParam(defaultValue = "") String note,
+                   @RequestParam(required = false) String reference,
+                   @RequestParam(defaultValue = "") String transferContent, RedirectAttributes redirect) throws SQLException {
+        try {
+            if ("CHUYEN_KHOAN".equals(method) && reference == null) {
+                throw new IllegalArgumentException("Hãy tạo mã QR mô phỏng trước khi gửi khai báo chuyển khoản.");
+            }
+            long declaration = declarations.submit(account.id(), HouseholdService.today(), id,
+                    parseAmount(amount), method, note, reference, transferContent);
+            redirect.addFlashAttribute("success", reference == null
+                    ? "Đã gửi khai báo NT-" + declaration + " để chờ duyệt."
+                    : "Đã ghi khai báo mô phỏng NT-" + declaration + ". Xem trạng thái trong lịch sử nộp tiền.");
+        } catch (PaymentActions.SlipNotFoundException | PaymentDeclarations.TransferNotFoundException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu.");
+        } catch (IllegalArgumentException | IllegalStateException invalid) {
+            redirect.addFlashAttribute("error", invalid.getMessage());
+            preservePaymentForm(redirect, amount, method, note);
+            if (transferContent.length() <= 255) {
+                redirect.addFlashAttribute("paymentTransferContent", transferContent);
+            }
+            if (reference != null) redirect.addAttribute("qrDemo", reference);
+        }
+        return "redirect:/cu-dan/phieu-phi/" + id;
+    }
+
+    private static BigDecimal parseAmount(String raw) {
+        String amount = raw.strip();
+        if (!amount.matches("[0-9]{1,16}")) {
+            throw new IllegalArgumentException("Nhập số tiền nguyên bằng chữ số, ví dụ 30000.");
+        }
+        return new BigDecimal(amount);
+    }
+
+    private static void preservePaymentForm(RedirectAttributes redirect, String amount, String method, String note) {
+        if (amount.length() <= 16) redirect.addFlashAttribute("paymentAmount", amount);
+        if ("CHUYEN_KHOAN".equals(method) || "TIEN_MAT".equals(method)) {
+            redirect.addFlashAttribute("paymentMethod", method);
+        }
+        if (note.length() <= 255) redirect.addFlashAttribute("paymentNote", note);
     }
 
     static String view(Model model, String section, String title) {

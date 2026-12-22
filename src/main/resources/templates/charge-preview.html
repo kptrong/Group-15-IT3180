@@ -1,23 +1,34 @@
 <section class="panel" th:fragment="content" xmlns:th="http://www.thymeleaf.org">
-    <p><a th:href="@{/khoan-thu(month=${month})}">Về màn hình sinh phiếu</a></p>
     <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-    <div th:if="${previewItems != null}">
+    <div th:if="${previewItems != null}"
+         th:with="upcoming=${previewItems.?[status == 'DU_KIEN']}, existing=${previewItems.?[status == 'DA_CO']},
+                  issues=${previewItems.?[status == 'THIEU_DU_LIEU' or status == 'LOI']}, exempt=${previewItems.?[status == 'MIEN']}">
         <h2 th:text="|Kỳ ${month} · ${#strings.isEmpty(feeCode) ? 'Tất cả loại phí' : feeCode}|"></h2>
-        <p>Đây là kết quả xem trước. Hệ thống sẽ kiểm tra lại dữ liệu khi bạn bấm Sinh phiếu.</p>
-        <p th:if="${#lists.isEmpty(previewItems)}">Kỳ này không có khoản nào để sinh phiếu.</p>
-        <th:block th:replace="~{charge-preview :: group('Dự kiến tạo', ${previewItems.?[status == 'DU_KIEN']})}"></th:block>
-        <th:block th:replace="~{charge-preview :: group('Đã có phiếu', ${previewItems.?[status == 'DA_CO']})}"></th:block>
-        <th:block th:replace="~{charge-preview :: group('Cần xử lý', ${previewItems.?[status == 'THIEU_DU_LIEU' or status == 'LOI']})}"></th:block>
-        <th:block th:replace="~{charge-preview :: group('Miễn', ${previewItems.?[status == 'MIEN']})}"></th:block>
-        <form th:action="@{/khoan-thu/sinh-phieu}" method="post">
+        <p class="form-hint">Chưa ghi phiếu. Kiểm tra kết quả dự kiến trước khi xác nhận.</p>
+        <div class="charge-status-summary">
+            <span class="status-tag status-DA_THU" th:text="|Dự kiến tạo ${#lists.size(upcoming)}|"></span>
+            <span class="status-tag" th:text="|Đã có ${#lists.size(existing)}|"></span>
+            <span class="status-tag" th:classappend="${#lists.isEmpty(issues) ? null : 'status-QUA_HAN'}"
+                  th:text="|Cần xử lý ${#lists.size(issues)}|"></span>
+            <span class="status-tag" th:unless="${#lists.isEmpty(exempt)}" th:text="|Miễn ${#lists.size(exempt)}|"></span>
+        </div>
+        <form class="filter-actions charge-actions charge-form-actions" th:action="@{/khoan-thu/sinh-phieu}" method="post">
             <input type="hidden" name="month" th:value="${month}">
             <input type="hidden" name="feeCode" th:value="${feeCode}">
             <button class="button primary" type="submit">Sinh phiếu</button>
+            <a class="button outline" th:href="@{/khoan-thu(month=${month},feeCode=${feeCode})}">Đổi kỳ hoặc loại phí</a>
         </form>
+        <p class="charge-preview-group" th:if="${#lists.isEmpty(previewItems)}">Kỳ này không có khoản nào để sinh phiếu.</p>
+        <th:block th:replace="~{charge-preview :: group('Cần xử lý', ${issues})}"></th:block>
+        <th:block th:replace="~{charge-preview :: group('Dự kiến tạo', ${upcoming})}"></th:block>
+        <th:block th:replace="~{charge-preview :: group('Đã có phiếu', ${existing})}"></th:block>
+        <th:block th:replace="~{charge-preview :: group('Miễn', ${exempt})}"></th:block>
     </div>
+    <a class="button outline" th:if="${previewItems == null}" th:href="@{/khoan-thu(month=${month},feeCode=${feeCode})}">Đổi kỳ hoặc loại phí</a>
 </section>
 
-<div th:fragment="group(title, items)" xmlns:th="http://www.thymeleaf.org" th:unless="${#lists.isEmpty(items)}">
+<div class="charge-preview-group" th:fragment="group(title, items)" xmlns:th="http://www.thymeleaf.org"
+     th:unless="${#lists.isEmpty(items)}">
     <h3 th:text="|${title} (${#lists.size(items)})|"></h3>
     <ul class="request-list">
         <li th:each="item : ${items}" class="request-details">

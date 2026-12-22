@@ -138,6 +138,20 @@ public class HouseholdController {
         }
     }
 
+    @PostMapping("/can-ho/{id}/doi-ma")
+    String renameApartment(@PathVariable long id, @RequestParam(defaultValue = "") String code,
+                           @RequestParam(required = false) LocalDate asOf, RedirectAttributes redirect)
+            throws SQLException {
+        return rename(APARTMENTS + "/" + id, asOf, code, redirect, () -> households.renameApartment(id, code));
+    }
+
+    @PostMapping("/ho-khau/{id}/doi-ma")
+    String renameHousehold(@PathVariable long id, @RequestParam(defaultValue = "") String code,
+                           @RequestParam(required = false) LocalDate asOf, RedirectAttributes redirect)
+            throws SQLException {
+        return rename(HOUSEHOLDS + "/" + id, asOf, code, redirect, () -> households.renameHousehold(id, code));
+    }
+
     @PostMapping("/can-ho/{id}/dien-tich")
     String changeArea(@PathVariable long id, @RequestParam BigDecimal area, @RequestParam LocalDate start,
                       RedirectAttributes redirect) throws SQLException {
@@ -171,6 +185,19 @@ public class HouseholdController {
                       @AuthenticationPrincipal AccountIdentity account, RedirectAttributes redirect) throws SQLException {
         return apply(HOUSEHOLDS + "/" + id, date, redirect,
                 () -> households.changeHead(id, memberId, date, account.id()));
+    }
+
+    private static String rename(String page, LocalDate date, String code, RedirectAttributes redirect, Change change)
+            throws SQLException {
+        try {
+            change.run();
+            redirect.addFlashAttribute("success", "Đã lưu thay đổi.");
+        } catch (IllegalArgumentException invalid) {
+            redirect.addFlashAttribute("renameError", invalid.getMessage());
+            redirect.addFlashAttribute("submittedCode", code);
+        }
+        if (date != null) redirect.addAttribute("asOf", date.toString());
+        return "redirect:" + page;
     }
 
     private static String apply(String page, LocalDate date, RedirectAttributes redirect, Change change)

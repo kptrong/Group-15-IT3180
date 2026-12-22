@@ -1,5 +1,6 @@
 package vn.edu.hust.it3180.bluemoon.billing;
 
+import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -7,8 +8,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import javax.imageio.ImageIO;
 import javax.sql.DataSource;
 
+import com.google.zxing.BinaryBitmap;
+import com.google.zxing.RGBLuminanceSource;
+import com.google.zxing.common.HybridBinarizer;
+import com.google.zxing.qrcode.QRCodeReader;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -278,14 +284,21 @@ class ResidentPortalMySqlTest {
         mvc.perform(declare(a, cancelled, "30000")).andExpect(redirectedUrl(BILLS + "/" + cancelled));
         mvc.perform(declare(a, utility, "30000")).andExpect(redirectedUrl(BILLS + "/" + utility));
         assertThat(db.rows("SELECT id FROM giao_dich_nop_tien", r -> r.getLong(1))).isEmpty();
-        mvc.perform(declare(a, bill, "30000")).andExpect(redirectedUrl(detail));
+        String reference = verifyTransferDraft(db, a, b, bill, utility, cancelled);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(declareTransfer(a, bill, "30000", reference)).andExpect(redirectedUrl(detail));
+        }
+        assertThat(db.rows("SELECT ma_vietqr FROM giao_dich_nop_tien", r -> r.getString(1))).containsExactly(reference);
         long id = db.rows("SELECT id FROM giao_dich_nop_tien WHERE phieu_thu_id = ?", r -> r.getLong(1), bill).get(0);
         mvc.perform(get(detail).session(a)).andExpect(content().string(containsString("NT-" + id)))
                 .andExpect(content().string(containsString("Chờ duyệt")));
         mvc.perform(get(queue).session(operator)).andExpect(status().isForbidden());
         mvc.perform(get(queue).session(a)).andExpect(status().isForbidden());
         mvc.perform(get(queue).session(admin)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("NT-" + id)));
+                .andExpect(content().string(containsString("NT-" + id)))
+                .andExpect(content().string(containsString("Duyệt mô phỏng")))
+                .andExpect(content().string(containsString(reference)));
+        mvc.perform(get(detail + "/qr-demo/" + reference + ".png").session(a)).andExpect(status().isNotFound());
         mvc.perform(post(queue + "/" + id).session(operator).with(csrf()).param("decision", "approve"))
                 .andExpect(status().isForbidden());
         mvc.perform(post(queue + "/" + id).session(admin).param("decision", "approve"))
@@ -363,6 +376,64 @@ class ResidentPortalMySqlTest {
         return raceBill;
     }
 
+    private String verifyTransferDraft(BillingSql db, MockHttpSession a, MockHttpSession b, long bill, long utility,
+                                       long cancelled) throws Exception {
+        String detail = BILLS + "/" + bill;
+        mvc.perform(post(detail + "/qr-demo").session(a).param("amount", "30000").param("method", "CHUYEN_KHOAN"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(detail + "/nop-tien").session(a).with(csrf())
+                        .param("amount", "30000").param("method", "CHUYEN_KHOAN"))
+                .andExpect(redirectedUrl(detail));
+        mvc.perform(prepareTransfer(b, bill, "30000")).andExpect(status().isNotFound());
+        mvc.perform(prepareTransfer(a, bill, "100001")).andExpect(redirectedUrl(detail));
+        mvc.perform(prepareTransfer(a, utility, "30000")).andExpect(redirectedUrl(BILLS + "/" + utility));
+        mvc.perform(prepareTransfer(a, cancelled, "30000")).andExpect(redirectedUrl(BILLS + "/" + cancelled));
+        assertThat(db.rows("SELECT ma_tham_chieu FROM yeu_cau_vietqr", r -> r.getString(1))).isEmpty();
+        String location = mvc.perform(prepareTransfer(a, bill, "30000"))
+                .andExpect(redirectedUrlPattern(detail + "?qrDemo=*")).andReturn().getResponse().getRedirectedUrl();
+        String reference = location.substring(location.indexOf('=') + 1);
+        assertThat(reference).matches("BM[0-9A-F]{20}");
+        mvc.perform(prepareTransfer(a, bill, "40000"))
+                .andExpect(redirectedUrlPattern(detail + "?qrDemo=*"));
+        assertThat(db.rows("SELECT ma_tham_chieu FROM yeu_cau_vietqr", r -> r.getString(1)))
+                .hasSize(2).contains(reference);
+        assertThat(db.rows("SELECT id FROM giao_dich_nop_tien", r -> r.getLong(1))).isEmpty();
+        mvc.perform(get(detail).session(a).param("qrDemo", reference))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Gửi chuyển khoản mô phỏng")))
+                .andExpect(content().string(containsString("BLUE-MOON-DEMO")))
+                .andExpect(content().string(containsString("Không chuyển tiền thật.")))
+                .andExpect(content().string(containsString("30.000 đ")))
+                .andExpect(content().string(containsString(reference)));
+        String imagePath = detail + "/qr-demo/" + reference + ".png";
+        mvc.perform(get(imagePath).session(b)).andExpect(status().isNotFound());
+        mvc.perform(get(BILLS + "/" + utility + "/qr-demo/" + reference + ".png").session(a))
+                .andExpect(status().isNotFound());
+        byte[] bytes = mvc.perform(get(imagePath).session(a)).andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andReturn().getResponse().getContentAsByteArray();
+        var image = ImageIO.read(new ByteArrayInputStream(bytes));
+        int width = image.getWidth(), height = image.getHeight();
+        var pixels = new RGBLuminanceSource(width, height, image.getRGB(0, 0, width, height, null, 0, width));
+        String payload = new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(pixels))).getText();
+        assertThat(payload).isEqualTo("BLUEMOON DEMO | KHONG THANH TOAN | " + reference + " | 30000 VND");
+        db.execute("UPDATE yeu_cau_vietqr SET bin_ngan_hang = '123456' WHERE ma_tham_chieu = ?", reference);
+        mvc.perform(get(imagePath).session(a)).andExpect(status().isNotFound());
+        mvc.perform(declareTransfer(a, bill, "30000", reference)).andExpect(status().isNotFound());
+        db.execute("UPDATE yeu_cau_vietqr SET bin_ngan_hang = '000000' WHERE ma_tham_chieu = ?", reference);
+        mvc.perform(declareTransfer(a, bill, "29999", reference))
+                .andExpect(redirectedUrl(location));
+        mvc.perform(declareTransfer(b, bill, "30000", reference)).andExpect(status().isNotFound());
+        assertThat(db.rows("SELECT id FROM giao_dich_nop_tien", r -> r.getLong(1))).isEmpty();
+        return reference;
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder prepareTransfer(
+            MockHttpSession session, long slipId, String amount) {
+        return post(BILLS + "/" + slipId + "/qr-demo").session(session).with(csrf())
+                .param("method", "CHUYEN_KHOAN").param("amount", amount);
+    }
+
     private static boolean tryReview(PaymentDeclarations declarations, long id, long operator, LocalDate today,
                                      CountDownLatch start) throws Exception {
         start.await();
@@ -388,7 +459,13 @@ class ResidentPortalMySqlTest {
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder declare(
             MockHttpSession session, long bill, String amount) {
         return post(BILLS + "/" + bill + "/nop-tien").session(session).with(csrf())
-                .param("amount", amount).param("method", "CHUYEN_KHOAN").param("note", "Đã chuyển ngoài ứng dụng");
+                .param("amount", amount).param("method", "TIEN_MAT");
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder declareTransfer(
+            MockHttpSession session, long bill, String amount, String reference) {
+        return post(BILLS + "/" + bill + "/nop-tien").session(session).with(csrf())
+                .param("amount", amount).param("method", "CHUYEN_KHOAN").param("reference", reference);
     }
 
     private MockHttpSession verifyResidentProfile(BillingSql db, MockHttpSession a, long resident) throws Exception {

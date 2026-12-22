@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -130,6 +131,33 @@ class HouseholdDatabaseTest {
                 new HouseholdService.Area(earlierArea, nextDay, firstAreaDate));
         assertThat(service.householdDetail(newHousehold, nextDay).residence().area()).isEqualByComparingTo(earlierArea);
         assertThat(service.householdDetail(newHousehold, firstAreaDate).residence().area()).isEqualByComparingTo(AREA);
+
+        assertThatThrownBy(() -> service.renameApartment(apartment, " 303 "))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Mã căn đã tồn tại.");
+        assertThatThrownBy(() -> service.renameHousehold(a, " bm-h04 "))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Mã hộ đã tồn tại.");
+        assertThatThrownBy(() -> service.renameHousehold(a, " "))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("từ 1 đến 32 ký tự");
+        var slips = new PaymentSlips(dataSource);
+        var originalSlip = slips.find(slip, DECEMBER).orElseThrow();
+        var originalApartment = service.apartmentDetail(apartment);
+        service.renameApartment(apartment, " 302-a ");
+        service.renameHousehold(a, " bm-h01-moi ");
+        assertThat(service.lookupByCode("BM-H01", DECEMBER)).isEmpty();
+        assertThat(service.lookupByCode("BM-H01-MOI", DECEMBER)).hasValueSatisfying(found -> {
+            assertThat(found.householdId()).isEqualTo(a);
+            assertThat(found.residence().occupancyId()).isEqualTo(december.occupancyId());
+            assertThat(found.residence().apartmentCode()).isEqualTo("302-A");
+        });
+        var renamedApartment = service.apartmentDetail(apartment);
+        assertThat(renamedApartment.apartment().id()).isEqualTo(apartment);
+        assertThat(renamedApartment.apartment().code()).isEqualTo("302-A");
+        assertThat(renamedApartment.areas()).isEqualTo(originalApartment.areas());
+        assertThat(service.householdDetail(a, JANUARY.minusDays(1)).members()).isEqualTo(departed.members());
+        assertThat(slips.find(slip, DECEMBER)).hasValueSatisfying(found -> {
+            assertThat(found.householdCode()).isEqualTo("BM-H01-MOI");
+            assertThat(found).usingRecursiveComparison().ignoringFields("householdCode").isEqualTo(originalSlip);
+        });
     }
 
     private static void assertHead(HouseholdService.HouseholdDetail detail, LocalDate date, long residentId) {
