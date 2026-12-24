@@ -299,7 +299,7 @@ class ResidentPortalMySqlTest {
         mvc.perform(get(queue).session(a)).andExpect(status().isForbidden());
         mvc.perform(get(queue).session(admin)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("NT-" + id)))
-                .andExpect(content().string(containsString("Duyệt mô phỏng")))
+                .andExpect(content().string(containsString("name=\"decision\" value=\"approve\">Duyệt</button>")))
                 .andExpect(content().string(containsString("Mã tham chiếu <code>" + reference + "</code>")))
                 .andExpect(content().string(containsString("Nội dung chuyển khoản <span class=\"portal-text\">"
                         + TRANSFER_CONTENT + "</span>")));

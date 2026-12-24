@@ -56,6 +56,9 @@ public record BillingSql(Connection connection) {
     public interface Work<T> { T run(BillingSql db) throws SQLException; }
 
     private static void bind(PreparedStatement statement, Object[] values) throws SQLException {
-        for (int i = 0; i < values.length; i++) statement.setObject(i + 1, values[i]);
+        for (int i = 0; i < values.length; i++) {
+            Object value = values[i] instanceof Enum<?> item ? item.name() : values[i];
+            statement.setObject(i + 1, value);
+        }
     }
 }

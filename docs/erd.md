@@ -198,7 +198,7 @@ Kiểu chung của các cột `id` và `*_id` là `BIGINT UNSIGNED` theo mục 1
 
 | Bảng và mục đích | Cột chính | MySQL | Nghiệp vụ |
 | --- | --- | --- | --- |
-| `tai_khoan` — Xác thực và phân quyền | `id`, `yeu_cau_id?`, `nhan_khau_id?` (V5), `ten_dang_nhap VARCHAR(64)`, `mat_khau_bam VARCHAR(255)`, `quyen ENUM(CAP_TAI_KHOAN,NGHIEP_VU,RESIDENT)`, `trang_thai ENUM(CHO_KICH_HOAT,HOAT_DONG,KHOA)`, `ho_ten VARCHAR(120)`, `email VARCHAR(254)?`, `dien_thoai VARCHAR(20)?`, `tao_luc DATETIME(3)`, `doi_mat_khau_luc DATETIME(3)?` | PK `id`. FK `yeu_cau_id → yeu_cau_dang_ky.id`, FK `nhan_khau_id → nhan_khau.id`. UQ tên đăng nhập, yêu cầu và nhân khẩu. CHECK quyền `RESIDENT` đi cùng liên kết nhân khẩu và tài khoản nội bộ có liên kết trống. | Duyệt và cấp tài khoản trong một giao dịch. Cấp quyền `RESIDENT` khi nhân khẩu có đúng một liên kết hộ đang hiệu lực. Phạm vi tra cứu dùng quan hệ thành viên hiện tại, được tính lại theo ID tài khoản. Tài khoản đầu tiên lấy cấu hình ngoài mã nguồn. Chỉ tài khoản hoạt động đăng nhập được. |
+| `tai_khoan` — Xác thực và phân quyền | `id`, `yeu_cau_id?`, `nhan_khau_id?` (V5), `ten_dang_nhap VARCHAR(64)`, `mat_khau_bam VARCHAR(255)`, `quyen ENUM(CAP_TAI_KHOAN,NGHIEP_VU,RESIDENT,KY_THUAT_VIEN)`, `trang_thai ENUM(CHO_KICH_HOAT,HOAT_DONG,KHOA)`, `ho_ten VARCHAR(120)`, `email VARCHAR(254)?`, `dien_thoai VARCHAR(20)?`, `tao_luc DATETIME(3)`, `doi_mat_khau_luc DATETIME(3)?` | PK `id`. FK `yeu_cau_id → yeu_cau_dang_ky.id`, FK `nhan_khau_id → nhan_khau.id`. UQ tên đăng nhập, yêu cầu và nhân khẩu. CHECK quyền `RESIDENT` đi cùng liên kết nhân khẩu và tài khoản nội bộ có liên kết trống. | Duyệt và cấp tài khoản trong một giao dịch. Cấp quyền `RESIDENT` khi nhân khẩu có đúng một liên kết hộ đang hiệu lực. Phạm vi tra cứu dùng quan hệ thành viên hiện tại, được tính lại theo ID tài khoản. Tài khoản đầu tiên lấy cấu hình ngoài mã nguồn. Chỉ tài khoản hoạt động đăng nhập được. |
 | `yeu_cau_dang_ky` — Yêu cầu cấp tài khoản | `id`, `ten_dang_nhap VARCHAR(64)`, `ten_dang_nhap_cho VARCHAR(64)?` (cột sinh), `ho_ten VARCHAR(120)`, `email VARCHAR(254)?`, `dien_thoai VARCHAR(20)?`, `trang_thai ENUM(CHO_DUYET,DA_DUYET,TU_CHOI)`, `gui_luc DATETIME(3)`, `duyet_boi_id?`, `duyet_luc DATETIME(3)?`, `ly_do VARCHAR(255)?` | PK `id`. FK `duyet_boi_id → tai_khoan.id`. Cột sinh nhận tên khi `CHO_DUYET` và `NULL` khi đã xử lý. UQ `(ten_dang_nhap_cho)`. CHECK có ít nhất một cách liên hệ. | Kiểm tra tên chuẩn hóa chưa được cấp. Khi gửi, ghi yêu cầu chờ và kiểm tra tên đã cấp bằng dữ liệu hiện hành trong cùng giao dịch. Khi duyệt, khóa yêu cầu và ghi người/thời điểm xử lý. Lưu lý do từ chối. |
 | `can_ho` — Danh mục căn hộ | `id`, `ma_can VARCHAR(32)`, `tang SMALLINT?`, `vi_tri VARCHAR(120)?`, `ghi_chu VARCHAR(255)?` | PK `id`. UQ `(ma_can)`. | Mã căn duy nhất trong chung cư. Diện tích của căn được đọc từ lịch sử theo ngày yêu cầu. |
 | `dien_tich_can_ho` — Diện tích tính phí có hiệu lực | `id`, `can_ho_id`, `dien_tich_m2 DECIMAL(10,2)`, `tu_ngay DATE`, `den_ngay DATE?` | PK `id`. FK `can_ho_id → can_ho.id`. UQ `(can_ho_id, tu_ngay)`. CHECK diện tích dương và ngày kết thúc sau ngày bắt đầu nếu có. | Các khoảng của một căn không chồng lấn. Căn thiếu diện tích tại mốc xét làm phát sinh lỗi cho khoản tính theo diện tích. |
@@ -288,6 +288,60 @@ Chỉ mục tra cứu ưu tiên theo `phieu_thu(ky_thu_id, trang_thai, han_nop)`
 
 - Migration tạo `yeu_cau_dang_ky` trước, tạo `tai_khoan`, sau đó mới thêm FK trỏ tới người duyệt. Các FK dùng hành vi mặc định của InnoDB để bảo toàn bản ghi được tham chiếu.
 - Các cột mã và tên đăng nhập dùng đối chiếu nhị phân. Dịch vụ Java cần lưu đúng dạng chuẩn hóa trước khi ghi, chẳng hạn mã hộ viết hoa và bỏ khoảng trắng hai đầu. Cột `can_cu_goc` yêu cầu một đối tượng JSON. Từng trường trong đối tượng và giá trị bất biến của phiếu được kiểm tra ở nghiệp vụ.
-- Các cột thời điểm bắt buộc nhận thời điểm UTC do bên ghi truyền vào. Migration khởi tạo cấu trúc; danh mục, đơn giá và tài khoản được tạo khi triển khai nghiệp vụ tương ứng.
+- Các cột thời điểm hiện có nhận thời điểm UTC do bên ghi truyền vào. Ngoại lệ của module bảo trì V11 được mô tả ở mục 8: lịch, thực tế và nhật ký lưu giờ Việt Nam. Migration khởi tạo cấu trúc; danh mục, đơn giá và tài khoản được tạo khi triển khai nghiệp vụ tương ứng.
 - Các kiểm tra chồng lấn khoảng hiệu lực, chủ hộ hiện hành, loại phiếu khớp kỳ và tính nhất quán giữa phiếu và giao dịch thu thuộc giao dịch nghiệp vụ ở mục 4.
+
+## 8. Thiết bị, lịch bảo trì và kỹ thuật viên — V11
+
+```mermaid
+erDiagram
+    thiet_bi ||..o{ cong_viec_bao_tri : "co lich va lich su"
+    tai_khoan |o..o{ cong_viec_bao_tri : "duoc phan cong"
+    tai_khoan ||..o{ cong_viec_bao_tri : "tao lich"
+    cong_viec_bao_tri ||..o{ lich_su_bao_tri : "ghi tung phien ban"
+    tai_khoan ||..o{ lich_su_bao_tri : "thao tac"
+    thiet_bi {
+        bigint id PK
+        varchar ma_thiet_bi UK
+        varchar ten
+        varchar loai
+        varchar vi_tri
+        date ngay_su_dung
+        enum trang_thai
+        bigint phien_ban
+    }
+    cong_viec_bao_tri {
+        bigint id PK
+        bigint thiet_bi_id FK
+        bigint ky_thuat_vien_id FK "nullable khi chua phan cong"
+        datetime bat_dau_du_kien
+        datetime ket_thuc_du_kien
+        enum trang_thai
+        datetime bat_dau_thuc_te
+        datetime ket_thuc_thuc_te
+        varchar ket_qua
+        varchar ly_do_huy
+        bigint tao_boi FK
+        bigint phien_ban
+    }
+    lich_su_bao_tri {
+        bigint id PK
+        bigint cong_viec_id FK
+        bigint phien_ban "unique cung cong_viec_id"
+        enum hanh_dong
+        varchar trang_thai_truoc
+        varchar trang_thai_sau
+        varchar chi_tiet
+        bigint nguoi_thao_tac_id FK
+        datetime thoi_diem
+    }
+```
+
+`tai_khoan.quyen` bổ sung `KY_THUAT_VIEN`; ràng buộc V5 vẫn yêu cầu nhân khẩu chỉ khi là `RESIDENT`, nên kỹ thuật viên là tài khoản nội bộ có `nhan_khau_id` trống. Không tạo bảng tài khoản riêng.
+
+`thiet_bi.ma_thiet_bi` duy nhất sau chuẩn hóa chữ hoa/bỏ khoảng trắng hai đầu. Trạng thái thiết bị là `DANG_HOAT_DONG`, `DANG_BAO_TRI`, `NGUNG_SU_DUNG`. Mỗi lịch chính là một dòng `cong_viec_bao_tri`, không có bản sao công việc. Các khoảng dự kiến dùng `[bắt đầu, kết thúc)`; dịch vụ khóa thiết bị rồi công việc, tiếp theo các ID tài khoản kỹ thuật viên theo thứ tự tăng dần, để kiểm tra chồng lịch trong cùng transaction ở mức READ COMMITTED, kể cả lịch đầu tiên chưa có bản ghi để khóa.
+
+Khóa ngoại giữ lịch sử; không có luồng xóa. CHECK bảo đảm kết thúc dự kiến sau bắt đầu, trạng thái phù hợp phân công, mốc thực tế, kết quả và lý do hủy. Hai cột sinh `thiet_bi_dang_lam`, `ky_thuat_dang_lam` nhận ID chỉ khi đang thực hiện, có khóa duy nhất để bảo đảm tối đa một công việc đang chạy cho mỗi tài nguyên. Chỉ mục theo thiết bị/kỹ thuật viên/trạng thái/thời gian phục vụ lọc và phát hiện xung đột. `phien_ban` bảo vệ form cũ; nhật ký duy nhất theo công việc–phiên bản.
+
+Trong ba bảng V11, mọi `DATETIME(3)` dùng giờ dân sự `Asia/Ho_Chi_Minh` (UTC+7), cả lịch nhập, mốc thực tế và nhật ký; Java lấy thời gian qua `Clock` cùng múi giờ. Các bảng tài khoản, thu phí và cư trú hiện có giữ quy ước thời gian cũ. Chi tiết trạng thái và giả định: [module bảo trì](equipment-maintenance.md).
 

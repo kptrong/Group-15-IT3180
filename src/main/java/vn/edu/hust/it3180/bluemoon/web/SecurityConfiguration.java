@@ -30,6 +30,9 @@ public class SecurityConfiguration {
         return http.authorizeHttpRequests(rules -> rules
                         .requestMatchers("/css/**", "/dang-nhap", "/dang-ky", "/kich-hoat", "/error").permitAll()
                         .requestMatchers("/tai-khoan", "/tai-khoan/**").hasRole("CAP_TAI_KHOAN")
+                        .requestMatchers("/thiet-bi", "/thiet-bi/**").hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU")
+                        .requestMatchers("/ky-thuat", "/ky-thuat/**").hasRole("KY_THUAT_VIEN")
+                        .requestMatchers("/ca-nhan", "/ca-nhan/**").hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU", "KY_THUAT_VIEN")
                         .requestMatchers("/thu-phi/nop-tien", "/thu-phi/nop-tien/**").hasRole("CAP_TAI_KHOAN")
                         .requestMatchers("/khoan-thu/thiet-lap", "/khoan-thu/thiet-lap/**").hasRole("CAP_TAI_KHOAN")
                         .requestMatchers(HttpMethod.POST, "/cu-tru/can-ho/*/doi-ma", "/cu-tru/ho-khau/*/doi-ma")
@@ -57,7 +60,11 @@ public class SecurityConfiguration {
     }
 
     static String homeFor(AccountIdentity account) {
-        return account.role() == AccountIdentity.Role.RESIDENT ? ResidentPortalController.HOME : "/";
+        return switch (account.role()) {
+            case RESIDENT -> ResidentPortalController.HOME;
+            case KY_THUAT_VIEN -> "/ky-thuat/cong-viec";
+            default -> "/";
+        };
     }
 
     private record DatabaseAuthenticationProvider(AccountService accounts) implements AuthenticationProvider {

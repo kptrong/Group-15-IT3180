@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
+<main class="workspace-content maintenance-content"><h1 th:text="${pageTitle}"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
+<section class="panel maintenance-form"><form class="fields" method="post" th:action="${id == null} ? @{/thiet-bi/cong-viec} : @{/thiet-bi/cong-viec/{id}/sua(id=${id})}">
+    <input th:if="${id != null}" type="hidden" name="version" th:value="${form.version}">
+    <label for="schedule-device">Thiết bị</label><select id="schedule-device" name="deviceId" required>
+        <option value="">Chọn thiết bị</option><option th:each="item : ${devices}" th:value="${item.id}" th:text="|${item.code} · ${item.name} · ${item.location}|" th:selected="${item.id == form.deviceId}" th:disabled="${item.status.name() == 'NGUNG_SU_DUNG' or (id != null and item.id != form.deviceId)}"></option>
+    </select>
+    <label for="schedule-description">Nội dung bảo trì</label><textarea id="schedule-description" name="description" maxlength="1000" rows="3" th:text="${form.description}" required></textarea>
+    <label for="schedule-start">Bắt đầu dự kiến (giờ Việt Nam)</label><input id="schedule-start" type="datetime-local" name="start" th:value="${form.start}" required>
+    <label for="schedule-end">Kết thúc dự kiến (giờ Việt Nam)</label><input id="schedule-end" type="datetime-local" name="end" th:value="${form.end}" required>
+    <label for="schedule-tech">Người phụ trách</label><select id="schedule-tech" name="technicianId"><option value="">Chưa phân công</option><option th:each="item : ${technicians}" th:value="${item.id}" th:selected="${item.id == form.technicianId}" th:text="|${item.name} (${item.username})|"></option></select>
+    <p class="form-hint">Chỉ hiển thị kỹ thuật viên đang hoạt động. Nếu người cũ không còn trong danh sách, hãy chọn lại hoặc lưu chưa phân công.</p>
+    <label for="schedule-note">Ghi chú</label><textarea id="schedule-note" name="note" maxlength="1000" rows="3" th:text="${form.note}"></textarea>
+    <div class="maintenance-actions"><button class="button primary" type="submit">Lưu lịch và phân công</button><a class="button outline" th:href="${id == null} ? @{/thiet-bi/lich-bao-tri} : @{/thiet-bi/cong-viec/{id}(id=${id})}">Quay lại</a></div>
+</form></section></main></div></body></html>

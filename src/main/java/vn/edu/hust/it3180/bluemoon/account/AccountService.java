@@ -116,12 +116,16 @@ public final class AccountService {
     }
 
     public String approve(AccountIdentity reviewer, long requestId) throws SQLException {
-        return approve(reviewer, requestId, null, null);
+        return approve(reviewer, requestId, null, null, AccountIdentity.Role.NGHIEP_VU);
+    }
+
+    public String approveTechnician(AccountIdentity reviewer, long requestId) throws SQLException {
+        return approve(reviewer, requestId, null, null, AccountIdentity.Role.KY_THUAT_VIEN);
     }
 
     public String approveResident(AccountIdentity reviewer, long requestId, long membershipId, LocalDate asOf)
             throws SQLException {
-        return approve(reviewer, requestId, membershipId, Objects.requireNonNull(asOf));
+        return approve(reviewer, requestId, membershipId, Objects.requireNonNull(asOf), AccountIdentity.Role.RESIDENT);
     }
 
     public List<ResidentCandidate> residentCandidates(AccountIdentity reviewer, String query, LocalDate asOf)
@@ -129,12 +133,12 @@ public final class AccountService {
         return accounts.residentCandidates(reviewer.id(), clean(query, 120), asOf);
     }
 
-    private String approve(AccountIdentity reviewer, long requestId, Long membershipId, LocalDate asOf)
+    private String approve(AccountIdentity reviewer, long requestId, Long membershipId, LocalDate asOf, AccountIdentity.Role role)
             throws SQLException {
         byte[] randomBytes = new byte[24];
         RANDOM.nextBytes(randomBytes);
         String code = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
-        accounts.approve(reviewer.id(), requestId, passwords.encode(code), membershipId, asOf);
+        accounts.approve(reviewer.id(), requestId, passwords.encode(code), membershipId, asOf, role.name());
         return code;
     }
 

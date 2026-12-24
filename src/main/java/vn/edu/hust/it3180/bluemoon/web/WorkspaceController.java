@@ -93,6 +93,17 @@ public class WorkspaceController {
         return view(model, identity, "duyet-cu-dan", "Duyệt làm tài khoản cư dân");
     }
 
+    @PostMapping("/tai-khoan/{requestId}/duyet-ky-thuat-vien")
+    String approveTechnician(@PathVariable long requestId, @AuthenticationPrincipal AccountIdentity identity,
+                             Model model) throws SQLException {
+        try {
+            model.addAttribute("activationCode", accounts.approveTechnician(identity, requestId));
+        } catch (IllegalStateException failure) {
+            model.addAttribute("error", failure.getMessage());
+        }
+        return requests(identity, model);
+    }
+
     @PostMapping("/tai-khoan/{requestId}/duyet-cu-dan")
     String approveResident(@PathVariable long requestId, @RequestParam(required = false) Long membershipId,
                            @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {

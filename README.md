@@ -93,6 +93,14 @@ Xem [kịch bản gửi xe, ranh giới giao dịch và kiểm thử MySQL](docs
 mvn "-Dtest=ResidentPortalMySqlTest,ResidentMigrationMySqlTest" test
 ```
 
+## Thiết bị & bảo trì
+
+Ban quản lý (`CAP_TAI_KHOAN`, `NGHIEP_VU`) mở **Thiết bị & bảo trì**: danh mục tại `/thiet-bi`, lịch tại `/thiet-bi/lich-bao-tri`, công việc tại `/thiet-bi/cong-viec`. V11 thêm thiết bị, một bảng lịch/công việc dùng chung và nhật ký xử lý; giữ nguyên V1–V10.
+
+Người đăng ký gửi yêu cầu cấp tài khoản như cũ. Quản trị viên mở **Cấp tài khoản → Duyệt làm kỹ thuật viên**, chuyển mã kích hoạt một lần cho người đăng ký. Sau khi kích hoạt, tài khoản `KY_THUAT_VIEN` vào `/ky-thuat/cong-viec`, chỉ thấy và xử lý việc của mình; tiếp tục dùng **Hồ sơ cá nhân** để sửa thông tin, đổi mật khẩu. Cư dân giữ cổng riêng.
+
+Xem [hướng dẫn demo, quy tắc trạng thái, múi giờ và kiểm thử MySQL](docs/equipment-maintenance.md). Kiểm thử module dùng riêng `EQUIPMENT_TEST_DB_*` và `EQUIPMENT_UPGRADE_TEST_DB_*`; không trỏ các biến kiểm thử vào `bluemoon_dev`.
+
 ## Chạy demo Buổi 4
 
 Sau khi đặt các biến kết nối như trên, khởi động với profile `demo` để tự nạp danh mục điện, nước, internet, loại xe và biểu phí gửi xe mẫu sau khi Flyway chạy.
