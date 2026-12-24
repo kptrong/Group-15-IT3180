@@ -64,7 +64,7 @@ GRANT CREATE VIEW, SHOW VIEW ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
 
 ### Chuẩn bị dữ liệu
 
-1. Chạy ứng dụng trên schema thử riêng để Flyway áp dụng V1–V8. Để có sẵn loại xe và giá gửi xe mẫu, chạy với profile `demo` theo phần bên dưới.
+1. Chạy ứng dụng trên schema thử riêng để Flyway áp dụng V1–V10. Để có sẵn loại xe và giá gửi xe mẫu, chạy với profile `demo` theo phần bên dưới.
 2. Tạo hai căn `R-101` (75 m²), `R-102` (50 m²) và hai hộ `RES-A`, `RES-B`. Chọn ngày có hiệu lực từ 20/11/2026 hoặc sớm hơn ngày thử. Có thể chọn hai nhân khẩu mẫu theo số định danh `990000000001` và `990000000002`.
 3. Đặt đơn giá quản lý `QL` là 7.000 đồng/m² từ 01/12/2026 và sinh riêng mã `QL` kỳ 12/2026. Hai hộ mẫu có phiếu **525.000 đồng** và **350.000 đồng**. Nếu dùng tháng khác, bảo đảm hộ, diện tích và giá đã có hiệu lực tại ngày đầu tháng đó.
 4. Gửi đơn `resident-a` và `resident-b` ở màn hình **Yêu cầu cấp tài khoản**. Ở phiên quản trị, vào **Cấp tài khoản → Duyệt làm tài khoản cư dân**, tra nhân khẩu, chọn đúng người đang thuộc từng hộ và chuyển mã kích hoạt cho đúng tài khoản. Nếu cần tài khoản nhân viên để thử, gửi thêm một đơn và chọn **Duyệt** theo quy trình thường để cấp quyền `NGHIEP_VU`.
@@ -81,13 +81,13 @@ Cư dân có thể khai nộp tiền mặt hoặc trình diễn chuyển khoản
 
 ### Thử mã QR chuyển khoản mô phỏng
 
-Chạy BlueMoon như bình thường. Tại chi tiết phiếu phí bắt buộc, cư dân chọn **Chuyển khoản mô phỏng**, nhập số tiền rồi bấm **Tạo mã QR mô phỏng**. BlueMoon hiển thị tài khoản giả `BLUE-MOON-DEMO`. Máy ảnh đọc QR dưới dạng văn bản chứa mã tham chiếu và số tiền. QR dùng để trình diễn và không khởi tạo lệnh thanh toán ngân hàng.
+Tại chi tiết phiếu phí bắt buộc, cư dân chọn **Chuyển khoản**, nhập số tiền rồi bấm **Tạo mã QR**. BlueMoon hiển thị tài khoản mô phỏng `BLUE-MOON`. Quét mã bằng máy ảnh để xem mã tham chiếu và số tiền dưới dạng văn bản demo.
 
-Sau khi bấm **Gửi chuyển khoản mô phỏng**, quản trị viên vào **Thu phí → Duyệt nộp tiền** để xem mã và bấm **Duyệt mô phỏng**. Flyway dùng V9 để lưu mã tham chiếu và bảo đảm một mã chỉ gắn với một khai báo. Số dư trên BlueMoon cập nhật sau khi duyệt.
+Cư dân nhập **Nội dung chuyển khoản** rồi bấm **Gửi**. Quản trị viên vào **Thu phí → Duyệt nộp tiền** để đối chiếu mã tham chiếu và nội dung cư dân đã nhập rồi bấm **Duyệt mô phỏng**. V9 liên kết mỗi mã với tối đa một khai báo. V10 lưu nội dung chuyển khoản. BlueMoon cập nhật số dư khi duyệt.
 
 Xem [kịch bản gửi xe, ranh giới giao dịch và kiểm thử MySQL](docs/resident-parking-request.md) để kiểm tra ngày mong muốn khác ngày duyệt thực tế, cư dân rời hộ, duyệt đồng thời và giữ phiếu đã sinh. Tính năng dùng bảng yêu cầu ở V6; không chỉnh sửa các migration đã áp dụng.
 
-Để chạy hai ca MySQL riêng của cổng cư dân, tạo hai schema thử trống và trỏ `RESIDENT_PORTAL_TEST_DB_URL` và `RESIDENT_UPGRADE_TEST_DB_URL` tới từng schema, cùng các biến `_USER` và `_PASSWORD` tương ứng. Ca nâng cấp tạo phiếu đã thu ở V4 rồi chạy tiếp tới V8, kiểm tra số tiền và lịch sử thu.
+Để chạy hai ca MySQL riêng của cổng cư dân, tạo hai schema thử trống và trỏ `RESIDENT_PORTAL_TEST_DB_URL` và `RESIDENT_UPGRADE_TEST_DB_URL` tới từng schema, cùng các biến `_USER` và `_PASSWORD` tương ứng. Ca nâng cấp tạo phiếu đã thu ở V4 rồi chạy tiếp tới V10, kiểm tra số tiền và lịch sử thu.
 
 ```powershell
 mvn "-Dtest=ResidentPortalMySqlTest,ResidentMigrationMySqlTest" test

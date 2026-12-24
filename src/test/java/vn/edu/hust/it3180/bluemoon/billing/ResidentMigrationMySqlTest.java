@@ -57,7 +57,9 @@ class ResidentMigrationMySqlTest {
             assertThat(current.migrate().migrationsExecuted).isEqualTo(3);
             var withVietQr = config.target("9").load();
             assertThat(withVietQr.migrate().migrationsExecuted).isEqualTo(1);
-            assertThat(withVietQr.migrate().migrationsExecuted).isZero();
+            var withTransferContent = config.target("10").load();
+            assertThat(withTransferContent.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(withTransferContent.migrate().migrationsExecuted).isZero();
             var slips = new PaymentSlips(source);
             assertThat(slips.find(slip, LocalDate.of(2026, 12, 3))).hasValueSatisfying(old -> {
                 assertThat(old.householdCode()).isEqualTo("OLD-HOME");
@@ -68,6 +70,7 @@ class ResidentMigrationMySqlTest {
             assertThat(slips.paymentHistory(slip)).singleElement().satisfies(entry -> {
                 assertThat(entry.reference()).isEqualTo("PT-" + slip);
                 assertThat(entry.amount()).isEqualByComparingTo("525000");
+                assertThat(entry.transferContent()).isNull();
             });
         }
     }

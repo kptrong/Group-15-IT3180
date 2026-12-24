@@ -59,6 +59,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -71,6 +72,7 @@ class ResidentPortalMySqlTest {
     private static final String PASSWORD = "portal-fixture-password";
     private static final String HOME = "/cu-dan/ho-cua-toi";
     private static final String BILLS = "/cu-dan/phieu-phi";
+    private static final String TRANSFER_CONTENT = "Nộp phí quản lý tháng 12";
     private static final Pattern ACTIVATION = Pattern.compile("<code class=\"activation-code\">([^<]+)</code>");
 
     @Autowired MockMvc mvc;
@@ -291,13 +293,16 @@ class ResidentPortalMySqlTest {
         assertThat(db.rows("SELECT ma_vietqr FROM giao_dich_nop_tien", r -> r.getString(1))).containsExactly(reference);
         long id = db.rows("SELECT id FROM giao_dich_nop_tien WHERE phieu_thu_id = ?", r -> r.getLong(1), bill).get(0);
         mvc.perform(get(detail).session(a)).andExpect(content().string(containsString("NT-" + id)))
+                .andExpect(content().string(containsString(TRANSFER_CONTENT)))
                 .andExpect(content().string(containsString("Chờ duyệt")));
         mvc.perform(get(queue).session(operator)).andExpect(status().isForbidden());
         mvc.perform(get(queue).session(a)).andExpect(status().isForbidden());
         mvc.perform(get(queue).session(admin)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("NT-" + id)))
                 .andExpect(content().string(containsString("Duyệt mô phỏng")))
-                .andExpect(content().string(containsString(reference)));
+                .andExpect(content().string(containsString("Mã tham chiếu <code>" + reference + "</code>")))
+                .andExpect(content().string(containsString("Nội dung chuyển khoản <span class=\"portal-text\">"
+                        + TRANSFER_CONTENT + "</span>")));
         mvc.perform(get(detail + "/qr-demo/" + reference + ".png").session(a)).andExpect(status().isNotFound());
         mvc.perform(post(queue + "/" + id).session(operator).with(csrf()).param("decision", "approve"))
                 .andExpect(status().isForbidden());
@@ -400,9 +405,8 @@ class ResidentPortalMySqlTest {
         assertThat(db.rows("SELECT id FROM giao_dich_nop_tien", r -> r.getLong(1))).isEmpty();
         mvc.perform(get(detail).session(a).param("qrDemo", reference))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Gửi chuyển khoản mô phỏng")))
-                .andExpect(content().string(containsString("BLUE-MOON-DEMO")))
-                .andExpect(content().string(containsString("Không chuyển tiền thật.")))
+                .andExpect(content().string(containsString("BLUE-MOON")))
+                .andExpect(content().string(containsString("name=\"transferContent\"")))
                 .andExpect(content().string(containsString("30.000 đ")))
                 .andExpect(content().string(containsString(reference)));
         String imagePath = detail + "/qr-demo/" + reference + ".png";
@@ -421,6 +425,11 @@ class ResidentPortalMySqlTest {
         mvc.perform(get(imagePath).session(a)).andExpect(status().isNotFound());
         mvc.perform(declareTransfer(a, bill, "30000", reference)).andExpect(status().isNotFound());
         db.execute("UPDATE yeu_cau_vietqr SET bin_ngan_hang = '000000' WHERE ma_tham_chieu = ?", reference);
+        mvc.perform(post(detail + "/nop-tien").session(a).with(csrf())
+                        .param("method", "CHUYEN_KHOAN").param("amount", "30000")
+                        .param("reference", reference).param("transferContent", "   "))
+                .andExpect(redirectedUrl(location))
+                .andExpect(flash().attribute("error", "Nhập nội dung chuyển khoản."));
         mvc.perform(declareTransfer(a, bill, "29999", reference))
                 .andExpect(redirectedUrl(location));
         mvc.perform(declareTransfer(b, bill, "30000", reference)).andExpect(status().isNotFound());
@@ -465,7 +474,8 @@ class ResidentPortalMySqlTest {
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder declareTransfer(
             MockHttpSession session, long bill, String amount, String reference) {
         return post(BILLS + "/" + bill + "/nop-tien").session(session).with(csrf())
-                .param("amount", amount).param("method", "CHUYEN_KHOAN").param("reference", reference);
+                .param("amount", amount).param("method", "CHUYEN_KHOAN").param("reference", reference)
+                .param("transferContent", TRANSFER_CONTENT);
     }
 
     private MockHttpSession verifyResidentProfile(BillingSql db, MockHttpSession a, long resident) throws Exception {
