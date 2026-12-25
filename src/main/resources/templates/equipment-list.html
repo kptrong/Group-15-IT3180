@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Thiết bị · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body">
+<header th:replace="~{maintenance-fragments :: topbar}"></header><main class="workspace-content maintenance-content">
+    <h1>Thiết bị &amp; bảo trì</h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav>
+    <div th:replace="~{maintenance-fragments :: messages}"></div>
+    <section class="panel">
+        <div class="maintenance-heading"><h2>Danh mục thiết bị</h2><a class="button primary" th:href="@{/thiet-bi/them}">Thêm thiết bị</a></div>
+        <form class="report-filter" method="get" th:action="@{/thiet-bi}">
+            <div><label for="equipment-query">Mã hoặc tên</label><input id="equipment-query" name="q" th:value="${q}" maxlength="120"></div>
+            <div><label for="equipment-type">Loại</label><select id="equipment-type" name="type"><option value="">Tất cả</option><option th:each="item : ${types}" th:value="${item}" th:text="${item}" th:selected="${item == type}"></option></select></div>
+            <div><label for="equipment-state">Trạng thái</label><select id="equipment-state" name="state"><option value="">Tất cả</option><option th:each="item : ${deviceStatuses}" th:value="${item.name()}" th:text="${item.label()}" th:selected="${item.name() == state}"></option></select></div>
+            <button class="button outline" type="submit">Tra cứu</button>
+        </form>
+    </section>
+    <section class="panel"><p th:if="${#lists.isEmpty(devices)}">Chưa có thiết bị phù hợp.</p><div class="table-wrap" th:unless="${#lists.isEmpty(devices)}"><table>
+        <thead><tr><th>Mã thiết bị</th><th>Tên / Loại</th><th>Vị trí</th><th>Ngày sử dụng</th><th>Trạng thái</th></tr></thead>
+        <tbody><tr th:each="item : ${devices}"><td><a th:href="@{/thiet-bi/{id}(id=${item.id})}" th:text="${item.code}"></a></td><td><span th:text="${item.name}"></span><br><span th:text="${item.type}"></span></td><td th:text="${item.location}"></td><td th:text="${#temporals.format(item.commissioned,'dd/MM/yyyy')}"></td><td th:text="${item.status.label()}"></td></tr></tbody>
+    </table></div></section>
+</main></div></body></html>

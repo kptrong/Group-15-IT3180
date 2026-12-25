@@ -4,6 +4,7 @@ public record AccountIdentity(long id, String username, String displayName, Role
     public enum Role {
         CAP_TAI_KHOAN,
         NGHIEP_VU,
-        RESIDENT
+        RESIDENT,
+        KY_THUAT_VIEN
     }
 }

@@ -11,15 +11,22 @@
           or section == 'lich-su-sinh-phieu' or section == 'thiet-lap-khoan-thu' or section == 'doi-chieu-thong-bao'}"
       th:classappend="${chargeSection ? 'charge-workspace' : null}">
     <aside class="sidebar">
-        <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+        <a class="brand" th:href="${account.role.name() == 'KY_THUAT_VIEN'} ? @{/ky-thuat/cong-viec} : @{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
         <nav class="sidebar-nav" aria-label="Điều hướng chính">
+            <th:block th:if="${account.role.name() == 'KY_THUAT_VIEN'}">
+                <a th:href="@{/ky-thuat/cong-viec}">Công việc của tôi</a>
+                <a th:href="@{/ca-nhan}" aria-current="page">Hồ sơ cá nhân</a>
+            </th:block>
+            <th:block th:unless="${account.role.name() == 'KY_THUAT_VIEN'}">
             <a th:href="@{/}" th:aria-current="${section == 'tong-quan' ? 'page' : null}">Tổng quan</a>
             <a th:href="@{/cu-tru}" th:aria-current="${section == 'cu-tru' ? 'page' : null}">Cư trú</a>
+            <a th:href="@{/thiet-bi}">Thiết bị &amp; bảo trì</a>
             <a th:href="@{/khoan-thu}" th:aria-current="${chargeSection ? 'page' : null}">Khoản thu</a>
             <a th:href="@{/thu-phi}" th:aria-current="${section == 'thu-phi' ? 'page' : null}">Thu phí</a>
             <a th:href="@{/thong-ke}" th:aria-current="${section == 'thong-ke' ? 'page' : null}">Thống kê</a>
             <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}"
                th:aria-current="${section == 'tai-khoan' or section == 'duyet-cu-dan' ? 'page' : null}">Cấp tài khoản</a>
+            </th:block>
         </nav>
     </aside>
     <div class="workspace-body">
@@ -180,6 +187,9 @@
                             <div class="request-actions">
                                 <form th:action="@{/tai-khoan/{id}/duyet(id=${request.id})}" method="post">
                                     <button class="button primary" type="submit">Duyệt</button>
+                                </form>
+                                <form th:action="@{/tai-khoan/{id}/duyet-ky-thuat-vien(id=${request.id})}" method="post">
+                                    <button class="button outline" type="submit">Duyệt làm kỹ thuật viên</button>
                                 </form>
                                 <a class="button outline" th:href="@{/tai-khoan/{id}/duyet-cu-dan(id=${request.id})}">
                                     Duyệt làm tài khoản cư dân

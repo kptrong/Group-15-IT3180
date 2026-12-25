@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
+<main class="workspace-content maintenance-content"><h1 th:text="${pageTitle}"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
+<section class="panel maintenance-form"><form class="fields" method="post" th:action="${id == null} ? @{/thiet-bi} : @{/thiet-bi/{id}/sua(id=${id})}">
+    <input th:if="${id != null}" type="hidden" name="version" th:value="${form.version}">
+    <label for="equipment-code">Mã thiết bị</label><input id="equipment-code" name="code" th:value="${form.code}" maxlength="32" required>
+    <label for="equipment-name">Tên thiết bị</label><input id="equipment-name" name="name" th:value="${form.name}" maxlength="120" required>
+    <label for="equipment-kind">Loại thiết bị</label><input id="equipment-kind" name="type" th:value="${form.type}" maxlength="80" placeholder="Ví dụ: Thang máy, Máy bơm" required>
+    <label for="equipment-location">Vị trí lắp đặt</label><input id="equipment-location" name="location" th:value="${form.location}" maxlength="160" required>
+    <label for="equipment-date">Ngày đưa vào sử dụng</label><input id="equipment-date" name="commissioned" type="date" th:value="${form.commissioned}" required>
+    <label for="equipment-note">Ghi chú</label><textarea id="equipment-note" name="note" maxlength="1000" rows="3" th:text="${form.note}"></textarea>
+    <p class="form-hint">Trạng thái bảo trì được cập nhật khi kỹ thuật viên bắt đầu hoặc kết thúc công việc. Ngừng sử dụng tại trang chi tiết.</p>
+    <div class="maintenance-actions"><button class="button primary" type="submit">Lưu thiết bị</button><a class="button outline" th:href="${id == null} ? @{/thiet-bi} : @{/thiet-bi/{id}(id=${id})}">Quay lại</a></div>
+</form></section></main></div></body></html>

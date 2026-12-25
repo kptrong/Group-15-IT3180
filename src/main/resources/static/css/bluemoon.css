@@ -17,6 +17,19 @@ body, input, button { font-size: 1rem; }
 input, button, select { font-family: inherit; }
 a { color: var(--blue-dark); text-underline-offset: .18em; }
 :focus-visible { outline: 3px solid #6b8cff; outline-offset: 3px; }
+.maintenance-content { display: grid; gap: 1.1rem; }
+.maintenance-content > h1 { margin-bottom: .25rem; }
+.maintenance-heading, .maintenance-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+.maintenance-heading { justify-content: space-between; margin-bottom: 1rem; }
+.maintenance-actions { margin-top: 1rem; }
+.maintenance-form { max-width: 48rem; width: 100%; }
+.maintenance-content textarea { width: 100%; resize: vertical; font: inherit; border: 1px solid var(--border); border-radius: .5rem; padding: .7rem; }
+.maintenance-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.maintenance-overdue { background: #fff4e6; border-left: 4px solid #bc5718; }
+.maintenance-late { display: block; margin-top: .35rem; color: #8a3810; }
+.maintenance-history { display: grid; gap: 1rem; padding-left: 1.5rem; }
+.maintenance-history li { padding: .3rem 0; }
+.maintenance-content .facts dd { min-width: 0; }
 h1, h2, p { margin: 0; }
 h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.1; letter-spacing: -.045em; }
 h2 { font-size: 1.15rem; }

@@ -210,13 +210,13 @@ final class JdbcAccounts {
         }
     }
 
-    void approve(long reviewerId, long requestId, String activationHash, Long membershipId, LocalDate asOf)
+    void approve(long reviewerId, long requestId, String activationHash, Long membershipId, LocalDate asOf, String issuedRole)
             throws SQLException {
-        review(reviewerId, requestId, "DA_DUYET", null, activationHash, membershipId, asOf);
+        review(reviewerId, requestId, "DA_DUYET", null, activationHash, membershipId, asOf, issuedRole);
     }
 
     void reject(long reviewerId, long requestId, String reason) throws SQLException {
-        review(reviewerId, requestId, "TU_CHOI", reason, null, null, null);
+        review(reviewerId, requestId, "TU_CHOI", reason, null, null, null, null);
     }
 
     boolean activate(long accountId, String previousHash, String passwordHash) throws SQLException {
@@ -237,7 +237,7 @@ final class JdbcAccounts {
     }
 
     private void review(long reviewerId, long requestId, String state, String reason, String activationHash,
-                        Long membershipId, LocalDate asOf) throws SQLException {
+                        Long membershipId, LocalDate asOf, String issuedRole) throws SQLException {
         String select = """
                 SELECT id, ten_dang_nhap, ho_ten, email, dien_thoai
                 FROM yeu_cau_dang_ky WHERE id = ? AND trang_thai = 'CHO_DUYET' FOR UPDATE
@@ -265,7 +265,7 @@ final class JdbcAccounts {
                     if (accountExists(connection, request.username())) {
                         throw new IllegalStateException("Tên đăng nhập đã được sử dụng.");
                     }
-                    createIssuedAccount(connection, request, activationHash, residentId);
+                    createIssuedAccount(connection, request, activationHash, residentId, issuedRole);
                 }
                 try (var statement = connection.prepareStatement(update)) {
                     statement.setString(1, state);
@@ -289,7 +289,7 @@ final class JdbcAccounts {
     }
 
     private static void createIssuedAccount(Connection connection, AccountService.PendingRequest request,
-                                            String activationHash, Long residentId) throws SQLException {
+                                            String activationHash, Long residentId, String issuedRole) throws SQLException {
         String sql = """
                 INSERT INTO tai_khoan (yeu_cau_id, ten_dang_nhap, ho_ten, email, dien_thoai, mat_khau_bam,
                                        quyen, trang_thai, tao_luc, nhan_khau_id)
@@ -302,7 +302,7 @@ final class JdbcAccounts {
             statement.setString(4, request.email());
             statement.setString(5, request.phone());
             statement.setString(6, activationHash);
-            statement.setString(7, residentId == null ? "NGHIEP_VU" : "RESIDENT");
+            statement.setString(7, issuedRole);
             if (residentId == null) statement.setNull(8, Types.BIGINT);
             else statement.setLong(8, residentId);
             statement.executeUpdate();

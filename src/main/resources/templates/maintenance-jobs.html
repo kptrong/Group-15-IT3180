@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
+<main class="workspace-content maintenance-content"><h1 th:text="${pageTitle}"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
+<section class="panel"><div class="maintenance-heading"><h2>Tra cứu công việc</h2><a th:if="${manager}" class="button primary" th:href="@{/thiet-bi/cong-viec/them}">Tạo lịch bảo trì</a></div>
+<p class="form-hint">Lịch và thời gian thực tế hiển thị theo giờ Việt Nam (UTC+7). Công việc quá giờ kết thúc dự kiến, chưa hoàn thành hoặc hủy, được đánh dấu quá hạn.</p>
+<form class="report-filter" method="get" th:action="${listPath}">
+    <div><label for="job-from">Từ ngày</label><input id="job-from" type="date" name="from" th:value="${from}"></div><div><label for="job-to">Đến ngày</label><input id="job-to" type="date" name="to" th:value="${to}"></div>
+    <div th:if="${manager}"><label for="job-device">Thiết bị</label><select id="job-device" name="deviceId"><option value="">Tất cả</option><option th:each="item : ${devices}" th:value="${item.id}" th:selected="${item.id == deviceId}" th:text="|${item.code} · ${item.name}|"></option></select></div>
+    <div th:if="${manager}"><label for="job-tech">Kỹ thuật viên</label><select id="job-tech" name="technicianId"><option value="">Tất cả</option><option th:each="item : ${technicians}" th:value="${item.id}" th:selected="${item.id == technicianId}" th:text="|${item.name} (${item.username})|"></option></select></div>
+    <div><label for="job-state">Trạng thái</label><select id="job-state" name="state"><option value="">Tất cả</option><option th:each="item : ${jobStatuses}" th:value="${item.name()}" th:text="${item.label()}" th:selected="${item.name() == state}"></option></select></div>
+    <button class="button outline" type="submit">Lọc lịch</button><a th:href="${listPath}">Bỏ lọc</a>
+</form></section><section class="panel"><div th:replace="~{maintenance-fragments :: jobs(${jobs})}"></div></section>
+</main></div></body></html>

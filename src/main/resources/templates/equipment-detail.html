@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chi tiết thiết bị · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
+<main class="workspace-content maintenance-content"><h1 th:text="|${device.code} · ${device.name}|"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
+<section class="panel"><dl class="facts"><dt>Loại</dt><dd th:text="${device.type}"></dd><dt>Vị trí</dt><dd th:text="${device.location}"></dd><dt>Ngày đưa vào sử dụng</dt><dd th:text="${#temporals.format(device.commissioned,'dd/MM/yyyy')}"></dd><dt>Trạng thái</dt><dd th:text="${device.status.label()}"></dd><dt>Ghi chú</dt><dd class="maintenance-text" th:text="${#strings.isEmpty(device.note) ? '—' : device.note}"></dd></dl>
+    <div class="maintenance-actions" th:if="${manager}">
+        <a class="button outline" th:href="@{/thiet-bi/{id}/sua(id=${device.id})}">Sửa thiết bị</a>
+        <a class="button primary" th:if="${device.status.name() != 'NGUNG_SU_DUNG'}" th:href="@{/thiet-bi/cong-viec/them(deviceId=${device.id})}">Lập lịch bảo trì</a>
+        <form method="post" th:if="${device.status.name() != 'NGUNG_SU_DUNG'}" th:action="@{/thiet-bi/{id}/ngung-su-dung(id=${device.id})}"><input type="hidden" name="version" th:value="${device.version}"><button class="button outline danger" type="submit">Ngừng sử dụng</button></form>
+    </div>
+</section>
+<section class="panel"><h2>Lịch sắp tới</h2><div th:replace="~{maintenance-fragments :: jobs(${upcoming})}"></div></section>
+<section class="panel"><h2>Lịch sử bảo trì</h2><p class="form-hint">Mở từng công việc để xem nhật ký phân công, đổi lịch, kết quả và thời gian thực tế.</p><div th:replace="~{maintenance-fragments :: jobs(${history})}"></div></section>
+</main></div></body></html>
