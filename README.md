@@ -1,145 +1,351 @@
-# BlueMoon
+# BlueMoon · Quản lý chung cư
 
-Ứng dụng web quản lý chung cư BlueMoon dùng Java 17, Spring Boot, Thymeleaf và MySQL. Buổi 4 có đăng nhập, đăng xuất, cấp tài khoản nội bộ và bố cục điều hướng chung. Xem [yêu cầu](docs/requirements.md) và [thiết kế dữ liệu](docs/erd.md).
+**Nhóm 15 · IT3180 – Nhập môn Công nghệ phần mềm · Đại học Bách khoa Hà Nội (HUST)**
 
-## Chuẩn bị
+BlueMoon giúp Ban quản lý theo dõi cư trú, lập phiếu phí, đối soát tiền đã nhận và phân công bảo trì. Cư dân có thể xem phiếu của hộ mình, gửi yêu cầu nộp tiền, đăng ký gửi xe và theo dõi phản ánh. Kỹ thuật viên cập nhật tiến độ ngay trên công việc được giao.
 
-Cài JDK 17, Maven 3.9+ và MySQL 8.4. Kiểm tra `java -version`, `mvn -version` và bảo đảm Maven đang dùng JDK 17. Nếu dùng Windows, có thể chạy `mysql.exe` từ thư mục `bin` của bộ cài hoặc mở MySQL Workbench. Quy trình dưới đây đã được kiểm chứng với MySQL 8.4.9.
+[Chạy lần đầu](#lan-dau) · [Chạy lại](#chay-lai) · [Cấp tài khoản](#tai-khoan) · [Demo căn 302](#demo) · [Kiểm thử](#kiem-thu) · [Gỡ lỗi](#go-loi) · [Mã nguồn](#ma-nguon)
 
-Từ phiên MySQL của quản trị viên, tạo database phát triển trống và tài khoản riêng. Thay mật khẩu mẫu bằng mật khẩu cục bộ của bạn.
+![Thống kê tháng 12/2026 của Ban quản lý với một hộ, đã thu 525.000 đồng, đạt 41% và còn 750.000 đồng](docs/evidence/thong-ke-bluemoon.png)
+
+*Ảnh chụp từ [kịch bản căn 302](#demo). Chọn **Tổng đã thu** hoặc **Còn phải thu** để mở danh sách phiếu tương ứng trong cùng kỳ.*
+
+> [!NOTE]
+> BlueMoon mô phỏng chuyển khoản bằng QR. Mã chỉ chứa thông tin minh họa. Hãy dùng dữ liệu giả khi trình diễn và không chuyển tiền thật.
+
+<a id="lan-dau"></a>
+## 1. Chạy lần đầu
+
+Dự án dùng **Java 17**, **Spring Boot 3.5.16**, **Thymeleaf**, **Spring Security**, **JDBC**, **MySQL** và **Flyway**. Maven đóng gói cả giao diện và máy chủ trong một ứng dụng. Bạn chỉ cần chạy một tiến trình Java bên cạnh MySQL.
+
+### Bước 1 · Chuẩn bị môi trường
+
+Cài Git, JDK 17, Maven 3.9.x và MySQL Server 8.0 hoặc 8.4. Có thể dùng MySQL Workbench để chạy các khối SQL. Kiểm tra dòng `Java version` của Maven cũng là 17.
+
+```shell
+java -version
+mvn -version
+git clone https://github.com/kptrong/Group-15-IT3180.git
+cd Group-15-IT3180
+```
+
+Nếu đã có mã nguồn, chỉ cần mở terminal tại thư mục chứa [pom.xml](pom.xml). Lần chạy đầu cần kết nối đến Maven Central để tải thư viện.
+
+### Bước 2 · Tạo cơ sở dữ liệu
+
+**Nếu đã có `bluemoon_dev` và tài khoản MySQL sử dụng được**, chuyển sang bước 3. Với máy mới, mở phiên quản trị MySQL, thay mật khẩu mẫu bên dưới bằng mật khẩu riêng rồi chạy một lần.
 
 ```sql
 CREATE DATABASE bluemoon_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-CREATE USER 'bluemoon_dev'@'127.0.0.1' IDENTIFIED BY 'replace-with-your-local-password';
+CREATE USER 'bluemoon_dev'@'127.0.0.1' IDENTIFIED BY 'THAY_BANG_MAT_KHAU_MYSQL_CUA_BAN';
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, CREATE VIEW, SHOW VIEW
     ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
 ```
 
-## Chạy từ bản clone
+Ứng dụng cần database có sẵn. Khi khởi động, Flyway tự tạo bảng và nâng cấp schema theo [các migration](src/main/resources/db/migration). Không cần nhập thủ công các tệp SQL trong `docs/demo`.
 
-Mở terminal ở thư mục gốc dự án. Đặt các biến trong cùng phiên terminal chạy Maven. [`.env.example`](.env.example) là tệp tham khảo. Khi bảng tài khoản còn trống, đặt thêm tên đăng nhập và mật khẩu của quản trị viên đầu tiên.
+<a id="ket-noi"></a>
+### Bước 3 · Kết nối MySQL và khởi động
+
+Mở **PowerShell** ở thư mục dự án và chạy các lệnh dưới đây trong **cùng cửa sổ**. [`.env.example`](.env.example) liệt kê các biến để tham khảo. Ứng dụng đọc biến môi trường của tiến trình, không tự nạp tệp `.env`.
 
 ```powershell
 $env:BLUEMOON_DB_URL = 'jdbc:mysql://127.0.0.1:3306/bluemoon_dev'
 $env:BLUEMOON_DB_USER = 'bluemoon_dev'
-$env:BLUEMOON_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'MySQL password' -AsSecureString)).Password
-$env:BLUEMOON_ADMIN_USER = 'bluemoon_admin'
-$env:BLUEMOON_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'BlueMoon admin password' -AsSecureString)).Password
-mvn spring-boot:run
+$env:BLUEMOON_DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Mat khau MySQL' -AsSecureString)).Password
 ```
 
-Trên Bash, dùng `export` cho URL và các tên người dùng. Đọc mật khẩu bằng `read -rsp 'MySQL password: ' BLUEMOON_DB_PASSWORD` và `read -rsp 'BlueMoon admin password: ' BLUEMOON_ADMIN_PASSWORD`, sau đó `export BLUEMOON_DB_PASSWORD BLUEMOON_ADMIN_PASSWORD`. Giữ mật khẩu ngoài mã nguồn. Có thể đặt `BLUEMOON_ADMIN_NAME` cho tên hiển thị và `BLUEMOON_PORT` nếu cần dùng cổng khác 8080.
-
-Flyway áp dụng các migration trong `src/main/resources/db/migration` khi khởi động và lưu phiên bản trong `flyway_schema_history`. V2 thêm ba hồ sơ nhân khẩu giả để trình bày luồng TV02; định danh demo bắt đầu bằng `99000000000`. Mở [trang đăng nhập cục bộ](http://127.0.0.1:8080/dang-nhap) và dùng tài khoản vừa thiết lập. Mật khẩu mới phải có ít nhất 12 ký tự và tối đa 72 byte UTF-8. Khi bảng tài khoản đã có dữ liệu, ứng dụng bỏ qua lần khởi tạo tài khoản để giữ mật khẩu và quyền hiện tại. Các lần chạy sau có thể bỏ hai biến `BLUEMOON_ADMIN_*` dùng để thiết lập tên đăng nhập và mật khẩu.
-
-## Bốn vai trò trong BlueMoon
-
-| Vai trò | Mã lưu trong MySQL | Phạm vi |
-| --- | --- | --- |
-| Quản trị viên (ADMIN) | `CAP_TAI_KHOAN` | Cấp tài khoản Ban quản lý, khóa và mở khóa các tài khoản khác. Cấu hình lịch hệ thống. Xem thống kê, đối soát, đóng góp, lịch sử sinh phiếu, phiếu và biên lai ở chế độ chỉ đọc. |
-| Ban quản lý (MANAGER) | `NGHIEP_VU` | Quản lý cư trú, duyệt tài khoản cư dân và kỹ thuật viên, xử lý phản ánh, gửi xe, thiết bị và bảo trì. Kiêm kế toán, thiết lập đơn giá, kỳ, quỹ và thu hộ, sinh và điều chỉnh phiếu, duyệt nộp tiền và xem báo cáo. |
-| Kỹ thuật viên (TECHNICIAN) | `KY_THUAT_VIEN` | Xem thiết bị liên quan và công việc được giao, xác nhận bắt đầu và hoàn thành kèm kết quả. |
-| Cư dân (RESIDENT) | `RESIDENT` | Tra cứu hộ, phiếu, biên lai, khai nộp tiền, đăng ký gửi xe, gửi phản ánh và xem thông báo trong phạm vi được cấp. |
-
-Tất cả đều được quản lý hồ sơ và mật khẩu của chính mình. Chỉ Ban quản lý có thể xác nhận và duyệt giao dịch. Quyền được kiểm tra cả khi gọi URL trực tiếp.
-
-**Nếu mới có tài khoản quản trị**, mở cửa sổ riêng tư và gửi đơn **Ban quản lý**. Quản trị viên vào **Quản lý tài khoản**, đặt tên đăng nhập (ví dụ `bql01`) rồi bấm **Duyệt vào Ban quản lý**. Dùng mã được cấp để kích hoạt và đăng nhập bằng tài khoản này.
-
-Flyway V14 thay đổi đơn đăng ký. V15 bổ sung hủy yêu cầu nộp tiền, thông báo và góp quỹ chờ duyệt. Tài khoản đã cấp và các lần thu cũ vẫn được giữ. Với đơn cũ chưa phân loại hoặc thuộc nhóm Nhân viên, quản trị viên chỉ xếp vào Ban quản lý nếu đã xác minh đúng vai trò. Với đơn cư dân hoặc kỹ thuật viên thiếu định danh, từ chối kèm hướng dẫn gửi lại. Khóa tài khoản làm phiên trên máy chủ này hết hiệu lực ở yêu cầu kế tiếp.
-
-Trong **Cấu hình hệ thống** (`/cau-hinh`), Quản trị viên có thể bật, tắt hoặc dùng mặc định của môi trường cho lịch sinh phiếu tháng và năm. Thay đổi được lưu trong MySQL và áp dụng ở lần chạy kế tiếp. Giờ chạy vẫn theo cấu hình cron. Mặc định ban đầu giữ nguyên giá trị của `BLUEMOON_SCHEDULE_MONTHLY_ENABLED` và `BLUEMOON_SCHEDULE_ANNUAL_ENABLED`.
-
-## Nhân khẩu và cư trú
-
-Mở **Cư trú** để tìm nhân khẩu theo họ tên, số định danh hoặc điện thoại; tạo và cập nhật hồ sơ; xem lịch sử hộ, vai trò, biến động và hồ sơ tạm trú/tạm vắng. Số định danh được chuẩn hóa chữ hoa và có ràng buộc duy nhất. Hồ sơ cư trú dùng khoảng ngày `[từ ngày, đến ngày)`, vì vậy ngày kết thúc phải sau ngày bắt đầu. Mở một nhân khẩu từ danh sách để ghi hồ sơ cư trú hoặc biến động có ngày hiệu lực.
-
-Xem [checklist TV02 Buổi 5](docs/tv02-buoi-5-handoff.md) để lặp lại ca tra cứu, ngày biên tạm vắng và bàn giao bằng chứng cho TV03/TV01.
-
-Trong **Cư trú → Căn hộ / Hộ khẩu**, tạo căn và ghi diện tích theo ngày, lập hộ kèm chủ hộ, quản lý thành viên và ghi chuyển đến, chuyển căn hoặc chuyển đi. Chi tiết căn và hộ cho phép tra cứu theo ngày. Xem [demo BM-H01 và dữ liệu đầu kỳ bàn giao TV05](docs/tv03-can-ho-va-ho-khau.md).
-
-## Thu phí
-
-Ban quản lý mở **Thu phí → Theo hộ** và chọn tháng. Tiến độ bằng tổng tiền đã nhận chia cho tổng tiền hiện hành của các phiếu phí và thu hộ trong tháng, gồm cả gửi xe. Bỏ qua phiếu hủy và góp quỹ. Hộ chưa có khoản phải nộp hiện **Chưa phát sinh**. Bấm mã hộ để xem phiếu, bấm **Biên lai** để xem từng lần thu.
-
-- **Duyệt nộp tiền** nhận yêu cầu từ tài khoản cư dân, gồm cả thu hộ và góp quỹ. Mỗi phiếu chỉ có một yêu cầu chờ duyệt. Cư dân có thể hủy yêu cầu của mình khi còn chờ hoặc nộp cho phiếu khác. Tiền chỉ được ghi nhận sau khi duyệt.
-- **Quản lý phiếu** dùng để sửa, hủy hoặc ghi sai lệch. Không sửa hoặc hủy phiếu đang chờ duyệt. Phiếu đã thu một phần không thể hủy.
-- **Đóng góp tự nguyện** và **Thống kê đóng góp** hiển thị thực góp theo đợt. **Đối soát** so tổng kỳ với danh sách phiếu. Xem [quy tắc và ca thử](docs/tv06-thu-phi.md).
-
-## Cấp tài khoản và kiểm thử
-
-Luồng **Khoản thu → Sinh phiếu tháng** có [hướng dẫn TV05, dữ liệu thử và phiếu mẫu bàn giao TV06](docs/tv05-sinh-phieu.md). Flyway áp dụng thêm V3 để lưu đăng ký gửi xe, lịch sử giá và nguồn thu hộ.
-
-1. Chọn **Yêu cầu cấp tài khoản**, vai trò, họ tên và email hoặc điện thoại. Cư dân và kỹ thuật viên nhập thêm số định danh. Người duyệt đặt tên đăng nhập.
-2. Quản trị viên chỉ duyệt Ban quản lý. Ban quản lý vào **Duyệt tài khoản** để kiểm tra định danh kỹ thuật viên hoặc đối chiếu cư dân với đúng chủ hộ đang hiệu lực. Kỹ thuật viên không cần là cư dân. Gửi tên đăng nhập và mã kích hoạt qua kênh riêng. Mã hiển thị một lần và có hiệu lực 24 giờ.
-3. Người đăng ký dùng **Kích hoạt tài khoản** để đặt mật khẩu. Sau khi kích hoạt, ứng dụng đưa tài khoản vào khu vực tương ứng với quyền đã cấp.
-
-Chạy `mvn verify` để kiểm tra route nội bộ, đăng nhập, đăng xuất và CSRF bằng MockMvc. Để thử với MySQL, chạy ứng dụng và kiểm tra đăng nhập đúng, sai mật khẩu, tài khoản `KHOA`, truy cập route nội bộ khi chưa đăng nhập và sau khi đăng xuất.
-
-Sau `mvn verify`, cũng có thể khởi động bằng `java -jar target/bluemoon-0.1.0-SNAPSHOT.jar` với cùng các biến môi trường.
-
-## Demo cổng cư dân
-
-Nếu tài khoản MySQL hiện có được cấp theo README cũ, dùng phiên quản trị MySQL để bổ sung quyền cho migration V8. Thay phần tên tài khoản và host bằng đúng tài khoản MySQL đang sử dụng.
-
-```sql
-GRANT CREATE VIEW, SHOW VIEW ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
-```
-
-### Chuẩn bị dữ liệu
-
-1. Chạy ứng dụng trên schema thử riêng để Flyway áp dụng V1–V15. Để có sẵn loại xe và giá gửi xe mẫu, chạy với profile `demo` theo phần bên dưới.
-2. Dùng tài khoản Ban quản lý tạo hai căn `R-101` (75 m²), `R-102` (50 m²) và hai hộ `RES-A`, `RES-B`. Chọn ngày có hiệu lực từ 20/11/2026 hoặc sớm hơn ngày thử. Có thể chọn hai nhân khẩu mẫu theo số định danh `990000000001` và `990000000002`.
-3. Đặt đơn giá quản lý `QL` là 7.000 đồng/m² từ 01/12/2026 và sinh riêng mã `QL` kỳ 12/2026. Hai hộ mẫu có phiếu **525.000 đồng** và **350.000 đồng**. Nếu dùng tháng khác, bảo đảm hộ, diện tích và giá đã có hiệu lực tại ngày đầu tháng đó.
-4. Gửi hai đơn **Cư dân** bằng định danh của hai chủ hộ. Ban quản lý vào **Duyệt tài khoản → Đối chiếu chủ hộ**, kiểm tra họ tên, mã hộ và đặt tên `resident-a`, `resident-b`. Chuyển mã kích hoạt cho đúng người.
-5. Kích hoạt rồi đăng nhập từng tài khoản trong các phiên trình duyệt riêng. Trang **Hộ của tôi** hiện đúng căn. Tại **Phiếu phí của tôi**, mở phiếu của hộ hiện tại và kiểm tra ID phiếu hộ kia trả 404.
-
-### Nghiệm thu từng mốc
-
-1. **Gửi xe.** Cư dân A mở **Gửi xe**, khai biển số `30A-51234`, chọn xe máy và ngày bắt đầu 05/12/2026. Ban quản lý vào **Cư trú → Yêu cầu gửi xe** và duyệt với ngày bắt đầu thực tế. A thấy mã `GX-…` đã duyệt, B chỉ thấy yêu cầu hộ B. Trong danh sách gửi xe nội bộ có đúng một đăng ký cho yêu cầu. Sinh phí gửi xe tháng 12 với đơn giá mẫu **70.000 đồng** để đối chiếu. Thử thêm một yêu cầu trùng biển số đang gửi và một yêu cầu bị từ chối có lý do.
-2. **Hồ sơ và phản ánh.** A sửa tên hiển thị, email và điện thoại ở **Hồ sơ cá nhân**, tải lại và kiểm tra tên mới trong thanh trên. Đổi mật khẩu, rồi đăng nhập lại bằng mật khẩu mới. A gửi một phản ánh. Ban quản lý vào **Cư trú → Phản ánh**, phản hồi và đổi trạng thái. A mở **Thông báo**, bấm vào phản ánh rồi đánh dấu đã đọc. B không thấy thông báo của A.
-3. **Nộp một phần.** Ban quản lý mở phiếu quản lý chưa thu của A, chỉnh số tiền hiện hành thành **100.000 đồng** với lý do thử. A mở phiếu, tạo mã QR mô phỏng cho **30.000 đồng** và gửi khai báo. Phiếu còn **100.000 đồng** khi chờ duyệt. Ban quản lý vào **Thu phí → Duyệt nộp tiền** và bấm **Duyệt**. Lúc này phiếu đã thu **30.000 đồng**, còn **70.000 đồng**. Cư dân gửi yêu cầu nộp 70.000 đồng còn lại và Ban quản lý duyệt lần hai. Phiếu chuyển đã thu đủ, lịch sử giữ hai lần thu và mở được biên lai riêng cho mỗi lần. Đối chiếu lại số đã thu và còn phải thu của cùng kỳ.
-4. **Kiểm tra phạm vi sau khi rời hộ.** Sau khi hoàn thành ba mốc, giữ phiên A đang mở và ghi hộ A rời hẳn tại ngày nghiệp vụ thử. Khi tải lại, A mất quyền xem phiếu, yêu cầu gửi xe và phản ánh của hộ cũ. Khi B chuyển vào căn của A, B vẫn tra theo mã hộ `RES-B`.
-
-Phiếu còn dư giữ trạng thái chưa thu hoặc quá hạn. Khi điều chỉnh, tổng tiền phải lớn hơn số đã nhận. Ngày ghi nhận là ngày duyệt theo giờ Việt Nam. Với quỹ tự nguyện, cư dân vào **Góp quỹ**, chọn đợt đang mở và gửi số tiền tự chọn bằng tiền mặt hoặc chuyển khoản mô phỏng. Chỉ ghi một khoản thực góp mỗi hộ mỗi đợt khi duyệt. Cư dân xem kết quả trong **Thông báo** và lịch sử.
-
-### Thử mã QR chuyển khoản mô phỏng
-
-Tại chi tiết phiếu phí bắt buộc hoặc thu hộ, cư dân chọn **Chuyển khoản**, nhập số tiền rồi bấm **Tạo mã QR**. BlueMoon hiển thị tài khoản mô phỏng `BLUE-MOON`. Quét mã bằng máy ảnh để xem mã tham chiếu và số tiền dưới dạng văn bản demo.
-
-Cư dân nhập **Nội dung chuyển khoản** rồi bấm **Gửi**. Ban quản lý vào **Thu phí → Duyệt nộp tiền** để đối chiếu mã tham chiếu và nội dung cư dân đã nhập rồi bấm **Duyệt**. V9 liên kết mỗi mã với tối đa một khai báo. V10 lưu nội dung chuyển khoản. BlueMoon cập nhật số dư khi duyệt.
-
-### Phản ánh dịch vụ, thẻ gửi xe và biên lai
-
-- **Phản ánh.** Cư dân chọn **Kỹ thuật / Dịch vụ** khi báo vòi nước rò ở căn 302. Ban quản lý vào **Cư trú → Phản ánh**, kiểm tra phân loại rồi chọn **Giao việc**. Nhập lịch, chọn kỹ thuật viên đang hoạt động và để trống thiết bị nếu xử lý tại căn. Kỹ thuật viên mở **Công việc của tôi**, bắt đầu và ghi kết quả. Ban quản lý xem kết quả, gửi phản hồi và đánh dấu **Đã xử lý**. Cư dân đọc kết quả trong **Phản ánh** và nhận thông báo về phản hồi hoặc khi yêu cầu được đóng.
-- **Thẻ gửi xe.** Sau khi duyệt yêu cầu, vào **Cư trú → Gửi xe**, tìm biển số và chọn **Cấp thẻ**. Mở thẻ `TX-…`, chọn **Khóa thẻ** với lý do «Mất thẻ», rồi **Cấp lại thẻ**. Lịch sử giữ mã cũ, lý do, người và thời điểm xử lý. Cư dân thấy mã hiện tại trong **Gửi xe**. Tính phí vẫn dựa trên khoảng đăng ký gửi xe.
-- **Biên lai.** Trong chi tiết phiếu của cư dân hoặc ban quản lý, mở **Lịch sử nộp tiền → Biên lai**. Sau khi thu 30.000 đồng rồi thu nốt 70.000 đồng, hai biên lai thể hiện hai số tiền riêng. Chọn **In / Lưu PDF** để lưu qua hộp thoại in của trình duyệt. Khai báo chờ duyệt hoặc bị từ chối chưa có biên lai. Mã QR và tài khoản ngân hàng dùng dữ liệu mô phỏng.
-
-Flyway tự chạy migration V12 khi khởi động để bổ sung liên kết phản ánh–công việc và lịch sử thẻ. Biên lai đọc từ giao dịch đã nhận tiền, kể cả các giao dịch được xác nhận trước V12.
-
-Xem [kịch bản gửi xe, ranh giới giao dịch và kiểm thử MySQL](docs/resident-parking-request.md) để kiểm tra ngày mong muốn khác ngày duyệt thực tế, cư dân rời hộ, duyệt đồng thời và giữ phiếu đã sinh. Tính năng dùng bảng yêu cầu ở V6; không chỉnh sửa các migration đã áp dụng.
-
-Để chạy hai ca MySQL riêng của cổng cư dân, tạo hai schema thử trống và trỏ `RESIDENT_PORTAL_TEST_DB_URL` và `RESIDENT_UPGRADE_TEST_DB_URL` tới từng schema, cùng các biến `_USER` và `_PASSWORD` tương ứng. Ca nâng cấp tạo phiếu đã thu ở V4 rồi chạy tiếp tới V10, kiểm tra số tiền và lịch sử thu.
+**Chỉ khi bảng tài khoản trống**, đặt thêm hai biến để tạo quản trị viên đầu tiên. Mật khẩu BlueMoon phải có ít nhất **12 ký tự** và tối đa **72 byte UTF-8**.
 
 ```powershell
-mvn "-Dtest=ResidentPortalMySqlTest,ResidentMigrationMySqlTest" test
+$env:BLUEMOON_ADMIN_USER = 'bluemoon_admin'
+$env:BLUEMOON_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Mat khau admin BlueMoon moi' -AsSecureString)).Password
 ```
 
-## Thiết bị & bảo trì
-
-Ban quản lý (`NGHIEP_VU`) mở **Thiết bị & bảo trì**: danh mục tại `/thiet-bi`, lịch tại `/thiet-bi/lich-bao-tri`, công việc tại `/thiet-bi/cong-viec`. V11 thêm thiết bị, một bảng lịch/công việc dùng chung và nhật ký xử lý; giữ nguyên V1–V10.
-
-Người đăng ký chọn nhóm **Kỹ thuật viên** và cung cấp số định danh. Ban quản lý mở **Duyệt tài khoản**, xác minh, đặt tên đăng nhập và chọn **Duyệt làm kỹ thuật viên**. Gửi tên đăng nhập và mã kích hoạt cho người đăng ký. Sau khi kích hoạt, tài khoản `KY_THUAT_VIEN` vào `/ky-thuat/cong-viec`, chỉ thấy và xử lý việc của mình; tiếp tục dùng **Hồ sơ cá nhân** để sửa thông tin, đổi mật khẩu. Cư dân giữ cổng riêng.
-
-Xem [hướng dẫn demo, quy tắc trạng thái, múi giờ và kiểm thử MySQL](docs/equipment-maintenance.md). Kiểm thử module dùng riêng `EQUIPMENT_TEST_DB_*` và `EQUIPMENT_UPGRADE_TEST_DB_*`; không trỏ các biến kiểm thử vào `bluemoon_dev`.
-
-## Chạy demo Buổi 4
-
-Sau khi đặt các biến kết nối như trên, khởi động với profile `demo` để tự nạp danh mục điện, nước, internet, loại xe và biểu phí gửi xe mẫu sau khi Flyway chạy.
+Khởi động với cấu hình `demo` để có sẵn loại xe, giá gửi xe, dịch vụ thu hộ và nhà cung cấp mẫu.
 
 ```powershell
 mvn spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-Dữ liệu được nạp vào database trong `BLUEMOON_DB_URL` và được theo dõi trong `flyway_demo_schema_history`. Lần nạp đầu bổ sung danh mục còn thiếu và giữ các đơn giá đang có. Sau khi đăng nhập, tạo hộ rồi nhập xe tại **Cư trú → Gửi xe** và thông báo tại **Khoản thu → Thiết lập khoản thu**. Nếu chạy từ JAR, dùng `java -jar target/bluemoon-0.1.0-SNAPSHOT.jar --spring.profiles.active=demo`.
+<details>
+<summary>Linux, macOS hoặc Git Bash</summary>
 
-Nếu báo thiếu biến, đặt biến trong cùng terminal chạy Maven. Nếu MySQL từ chối kết nối, kiểm tra địa chỉ, cổng, quyền và mật khẩu. Nếu cần đổi schema sau khi V1 đã áp dụng, tạo migration có phiên bản mới để Flyway giữ lịch sử.
+```bash
+export BLUEMOON_DB_URL='jdbc:mysql://127.0.0.1:3306/bluemoon_dev'
+export BLUEMOON_DB_USER='bluemoon_dev'
+read -rsp 'Mat khau MySQL: ' BLUEMOON_DB_PASSWORD
+echo
+export BLUEMOON_DB_PASSWORD
+
+# Bỏ qua khối này nếu đã có tài khoản BlueMoon.
+export BLUEMOON_ADMIN_USER='bluemoon_admin'
+read -rsp 'Mat khau admin BlueMoon moi: ' BLUEMOON_ADMIN_PASSWORD
+echo
+export BLUEMOON_ADMIN_PASSWORD
+
+mvn spring-boot:run -Dspring-boot.run.profiles=demo
+```
+
+</details>
+
+### Bước 4 · Đăng nhập
+
+Chờ terminal hiện `Started BlueMoonApplication` và quá trình nạp dữ liệu mẫu hoàn tất. Giữ terminal đang chạy, mở **[http://127.0.0.1:8080/dang-nhap](http://127.0.0.1:8080/dang-nhap)** và đăng nhập bằng tài khoản đã tạo ở bước 3.
+
+| Thông tin | Dùng ở đâu? |
+| --- | --- |
+| `bluemoon_dev` và mật khẩu MySQL | Ứng dụng dùng để kết nối database. Tên database và tên người dùng MySQL trong ví dụ được đặt giống nhau. |
+| `bluemoon_admin` và mật khẩu BlueMoon | Bạn dùng để đăng nhập trang web. Đây là tên do bạn đặt ở bước 3. |
+| Mã kích hoạt | Người được duyệt dùng một lần để đặt mật khẩu. Quản trị viên khởi tạo từ môi trường không cần mã này. |
+
+**Quản trị viên có menu riêng.** Để mở Cư trú và Khoản thu, hãy [cấp tài khoản Ban quản lý](#tai-khoan).
+
+<a id="chay-lai"></a>
+## 2. Chạy lại khi đã có dữ liệu
+
+Nếu vẫn ở terminal đã thiết lập kết nối, chạy lệnh dưới đây. Nếu vừa mở terminal mới, đặt lại [ba biến `BLUEMOON_DB_*` ở bước 3](#ket-noi) trước khi chạy.
+
+```shell
+mvn spring-boot:run
+```
+
+- **Dừng ứng dụng** bằng `Ctrl+C`. Dữ liệu vẫn nằm trong MySQL.
+- **Đổi cổng** bằng `$env:BLUEMOON_PORT = '8081'` trong PowerShell trước khi chạy, sau đó truy cập `http://127.0.0.1:8081`.
+- **Chạy bản đóng gói** bằng `mvn verify`, sau đó `java -jar target/bluemoon-0.1.0-SNAPSHOT.jar`. Thêm `--spring.profiles.active=demo` sau tên JAR nếu cần nạp danh mục mẫu.
+- **Giữ tài khoản đã cấp.** Khi bảng `tai_khoan` đã có dữ liệu, các biến khởi tạo không đặt lại mật khẩu. Có thể bỏ cả hai biến bằng `Remove-Item Env:BLUEMOON_ADMIN_USER, Env:BLUEMOON_ADMIN_PASSWORD -ErrorAction SilentlyContinue`.
+
+<details>
+<summary>Dữ liệu nào được tạo tự động?</summary>
+
+| Chế độ | Dữ liệu | Bảng theo dõi |
+| --- | --- | --- |
+| Mọi lần khởi động | Các migration chưa áp dụng. V2 có ba nhân khẩu hư cấu, gồm Nguyễn Minh An với định danh `990000000001`. | `flyway_schema_history` |
+| Khi bật `demo` | [Điện, nước, internet và nhà cung cấp mẫu](docs/demo/tv04_buoi4_danh_muc.sql), [loại xe và biểu phí gửi xe](docs/demo/tv07_buoi4_bieu_phi.sql). | `flyway_demo_schema_history` |
+
+Hai tệp demo chạy trên database trong `BLUEMOON_DB_URL`. Dữ liệu vẫn còn khi chuyển về chế độ thường. Bạn tự tạo căn hộ, hộ khẩu, đơn giá quản lý và dịch vụ, tài khoản người dùng và phiếu thu.
+
+</details>
+
+<a id="tai-khoan"></a>
+## 3. Vai trò và cấp tài khoản
+
+| Vai trò | Mã trong MySQL | Chức năng chính |
+| --- | --- | --- |
+| **Quản trị viên** | `CAP_TAI_KHOAN` | Duyệt Ban quản lý, khóa hoặc mở khóa tài khoản khác, cấu hình lịch sinh phiếu. Xem báo cáo, đối soát, phiếu, biên lai và lịch sử sinh phiếu ở chế độ chỉ đọc. |
+| **Ban quản lý** | `NGHIEP_VU` | Duyệt cư dân và kỹ thuật viên. Quản lý cư trú, gửi xe, phản ánh, thiết bị và bảo trì. Kiêm kế toán, thiết lập khoản thu, sinh và điều chỉnh phiếu, duyệt nộp tiền, xem báo cáo. |
+| **Kỹ thuật viên** | `KY_THUAT_VIEN` | Xem công việc được giao và thiết bị liên quan, xác nhận đang làm việc và ghi kết quả hoàn thành. |
+| **Cư dân** | `RESIDENT` | Xem thông tin hộ, phiếu và biên lai, gửi yêu cầu nộp tiền hoặc góp quỹ, đăng ký gửi xe, gửi phản ánh và nhận thông báo. |
+
+Mọi vai trò đều có **Hồ sơ cá nhân** để sửa thông tin liên hệ và đổi mật khẩu. Chỉ Ban quản lý được duyệt nộp tiền.
+
+### Cấp tài khoản Ban quản lý
+
+1. Mở cửa sổ riêng tư, vào [Yêu cầu cấp tài khoản](http://127.0.0.1:8080/dang-ky), chọn **Ban quản lý**, nhập họ tên và email hoặc điện thoại.
+2. Trong phiên quản trị, mở **Quản lý tài khoản**, đặt tên đăng nhập, ví dụ `bql01`, rồi chọn **Duyệt vào Ban quản lý**.
+3. Chuyển tên đăng nhập và mã kích hoạt cho người đăng ký qua kênh riêng. Mã chỉ hiển thị một lần, có hiệu lực **24 giờ**.
+4. Người đăng ký mở [Kích hoạt tài khoản](http://127.0.0.1:8080/kich-hoat), nhập tên đăng nhập, mã và mật khẩu mới. Đăng nhập lại bằng `bql01` để tạo căn hộ và thiết lập khoản thu.
+
+### Cấp tài khoản cư dân và kỹ thuật viên
+
+Cả hai nhóm cần khai **số định danh** gồm 6–20 ký tự chữ cái không dấu, chữ số hoặc dấu gạch nối. Ban quản lý vào **Duyệt tài khoản** để xử lý, đặt tên đăng nhập và gửi mã kích hoạt như trên.
+
+- **Cư dân** cần có hồ sơ nhân khẩu và là chủ hộ tại ngày duyệt. Chọn **Đối chiếu chủ hộ**, kiểm tra định danh, họ tên và mã hộ. Mỗi nhân khẩu được liên kết với tối đa một tài khoản cư dân.
+- **Kỹ thuật viên** được Ban quản lý xác minh định danh trước khi duyệt. Người đăng ký có thể là người ngoài chung cư.
+
+<a id="demo"></a>
+## 4. Demo căn 302 từ lập hộ đến đối soát
+
+Dùng database mới để số liệu khớp ảnh đầu trang. Nếu đã có dữ liệu riêng, hãy chọn mã hộ và mã căn chưa sử dụng. Các thẻ **Thống kê** tính trên toàn bộ chung cư trong tháng đã chọn.
+
+### Lập hộ và sinh hai phiếu
+
+Đăng nhập bằng tài khoản **Ban quản lý**. Ví dụ dùng kỳ **12/2026**. Nếu chạy trước tháng này, chọn một tháng đã bắt đầu và đổi đồng bộ các ngày hiệu lực.
+
+| Bước | Màn hình | Dữ liệu nhập hoặc kết quả cần thấy |
+| --- | --- | --- |
+| 1 | Cư trú → Nhân khẩu | Tìm `990000000001` để kiểm tra hồ sơ Nguyễn Minh An đã có từ V2. |
+| 2 | Cư trú → Căn hộ | Tạo căn `302`, tầng `3`, diện tích `75` m² từ `01/12/2026`. |
+| 3 | Cư trú → Hộ khẩu | Tạo hộ `BM-H01`, chọn căn `302`, chọn Nguyễn Minh An làm chủ hộ từ `01/12/2026`. |
+| 4 | Khoản thu → Thiết lập khoản thu | Lưu lần lượt đơn giá quản lý `QL` là `7000` và dịch vụ `DV` là `10000` đồng/m². Cả hai có hiệu lực từ `01/12/2026`. |
+| 5 | Khoản thu → Theo tháng | Chọn tháng 12/2026, nhập `QL`, bấm **Xem trước** rồi **Sinh phiếu ngay**. Lặp lại với `DV`. |
+| 6 | Thu phí → Theo hộ | Chọn kỳ 12/2026, bấm `BM-H01`. Hai phiếu lần lượt là **525.000 đồng** và **750.000 đồng**. |
+
+**Thử sinh lại** cùng kỳ và mã `QL`. Kết quả phải là **Đã có 1**. Hệ thống giữ ID, số tiền và căn cứ tính của phiếu cũ. Nếu thiếu dữ liệu, sửa đúng mốc hiệu lực rồi sinh lại để bổ sung các phiếu còn thiếu.
+
+### Nộp tiền, duyệt và xem biên lai
+
+1. Đăng ký tài khoản **Cư dân** với số định danh `990000000001`. Ban quản lý đối chiếu hộ `BM-H01`, cấp tên `cd302` và chuyển mã kích hoạt.
+2. Sau khi kích hoạt, cư dân vào **Phiếu phí của tôi**, mở phiếu quản lý và gửi yêu cầu nộp **30.000 đồng** bằng tiền mặt.
+3. Ban quản lý vào **Thu phí → Duyệt nộp tiền**, kiểm tra yêu cầu rồi bấm **Duyệt**. Phiếu quản lý còn **495.000 đồng**.
+4. Cư dân gửi tiếp **495.000 đồng**. Sau khi Ban quản lý duyệt, phiếu quản lý đã thu đủ. Mở **Biên lai** để xem từng lần thu và chọn **In / Lưu PDF**.
+5. Ban quản lý vào **Thống kê**, chọn kỳ **12/2026** và bấm **Xem thống kê**. Đối chiếu với bảng dưới đây.
+
+| Mốc | Tổng đã thu | Tỷ lệ thu | Còn phải thu |
+| --- | ---: | ---: | ---: |
+| Đã lập hai phiếu, chưa duyệt tiền | 0 đồng | 0% | 1.275.000 đồng |
+| Đã duyệt lần đầu | 30.000 đồng | 2% | 1.245.000 đồng |
+| Đã duyệt đủ phí quản lý | **525.000 đồng** | **41%** | **750.000 đồng** |
+
+**Tỷ lệ thu** bằng số tiền đã nhận chia tổng phải thu của kỳ, làm tròn theo phần trăm. Tổng gồm phí bắt buộc, gửi xe và thu hộ, loại trừ phiếu hủy và góp quỹ. Thẻ **Hộ gia đình** đếm hộ và nhân khẩu đang cư trú vào ngày đầu tháng. Trong ví dụ này có **1 hộ và 1 nhân khẩu**.
+
+<details>
+<summary>Thử chuyển khoản, góp quỹ và điều chỉnh phiếu</summary>
+
+- **Chuyển khoản.** Trên phiếu còn dư, chọn **Chuyển khoản**, nhập số tiền và bấm **Tạo mã QR**. Nhập nội dung rồi gửi. Ban quản lý đối chiếu mã tham chiếu và nội dung ở **Duyệt nộp tiền**. Chỉ thao tác duyệt mới làm giảm số dư.
+- **Yêu cầu chờ duyệt.** Mỗi phiếu có tối đa một yêu cầu đang chờ. Cư dân có thể hủy yêu cầu của mình hoặc nộp cho phiếu khác. Khi bị từ chối, xem lý do trong lịch sử. Duyệt lại cùng yêu cầu không ghi thêm tiền.
+- **Góp quỹ.** Ban quản lý vào **Khoản thu → Thiết lập khoản thu**. Tạo quỹ `KHUYEN_HOC` (Khuyến học), mở đợt `KH-01` (Hỗ trợ học sinh) với khoảng ngày chứa ngày thử. Cư dân vào **Góp quỹ** và gửi 50.000 đồng. Sau khi duyệt, **Thống kê đóng góp** có một khoản thực góp. Hộ chưa góp không phát sinh nợ. Mỗi hộ góp tối đa một lần mỗi đợt.
+- **Quản lý phiếu.** Ban quản lý vào **Thu phí → Quản lý phiếu** để sửa hoặc hủy kèm lý do. Khi có yêu cầu chờ duyệt, cả hai thao tác bị khóa. Phiếu đã thu một phần không thể hủy và số tiền sau điều chỉnh phải lớn hơn số đã nhận. Phiếu đã thu đủ chỉ cho ghi sai lệch để đối soát.
+
+</details>
+
+<details>
+<summary>Thử gửi xe, thẻ xe và thu hộ điện, nước, internet</summary>
+
+Khởi động với `demo` ít nhất một lần trên database đang dùng. Thực hiện sau khi đối chiếu bảng trên vì các phiếu mới sẽ thay đổi tổng tháng.
+
+- **Gửi xe.** Cư dân gửi yêu cầu, Ban quản lý vào **Cư trú → Yêu cầu gửi xe** để duyệt ngày bắt đầu thực tế. Có thể đăng ký trực tiếp ở **Cư trú → Gửi xe**. Tại đây cũng có thể cấp, khóa, cấp lại thẻ và ngừng gửi.
+- **Tính tiền.** Sinh mã `XE` kỳ 12/2026 cho hộ có hai xe máy và một ô tô đang gửi. Với giá mẫu, một phiếu có giá trị **2 × 70.000 + 1.200.000 = 1.340.000 đồng**. Xe có hiệu lực ít nhất một ngày trong tháng được tính đủ tháng theo đơn giá ngày 01. Xe có ngày cuối còn gửi là 30/11 được loại khỏi tháng 12.
+- **Thu hộ.** Tại **Khoản thu → Thiết lập khoản thu**, nhập các thông báo dưới đây cho hộ `BM-H01`, kỳ 12/2026. Mỗi số tiền lấy từ thông báo của nhà cung cấp theo hộ và kỳ.
+
+| Nhà cung cấp mẫu | Dịch vụ | Mã thông báo ví dụ | Số tiền |
+| --- | --- | --- | ---: |
+| `B4-NCC-DIEN` | `DIEN` | `D-302-1226` | 450.000 đồng |
+| `B4-NCC-NUOC` | `NUOC` | `N-302-1226` | 120.000 đồng |
+| `B4-NCC-NET` | `NET` | `I-302-1226` | 200.000 đồng |
+
+Để thử sinh bù, nhập mã hộ chưa khớp cho dòng điện. Sinh phiếu tháng với ô mã phí để trống. Nước và internet được lập trước. Đối chiếu dòng điện với đúng hộ rồi sinh lại. Chỉ phát sinh thêm phiếu điện. Sau khi duyệt đủ tiền điện, **Đối soát** hiển thị thu hộ đã nhận **450.000 đồng** và thu hộ còn lại **320.000 đồng**.
+
+</details>
+
+<details>
+<summary>Thử phản ánh, bảo trì và thông báo</summary>
+
+1. Cấp và kích hoạt một tài khoản kỹ thuật viên, ví dụ `kt01`.
+2. Cư dân tạo phản ánh về vòi nước rò ở căn 302. Ban quản lý mở **Cư trú → Phản ánh**, phân loại và chọn **Giao việc**.
+3. Nhập lịch và chọn kỹ thuật viên. Với bảo trì định kỳ, Ban quản lý có thể lập công việc cho thiết bị tại **Thiết bị & bảo trì**.
+4. Kỹ thuật viên mở **Công việc của tôi**, bấm **Xác nhận đang làm việc**, nhập kết quả rồi **Xác nhận hoàn thành**.
+5. Ban quản lý kiểm tra nhật ký, phản hồi cho cư dân và đóng phản ánh. Cư dân xem kết quả trong **Phản ánh** và **Thông báo**.
+
+</details>
+
+<a id="kiem-thu"></a>
+## 5. Kiểm thử
+
+```shell
+mvn verify
+```
+
+Maven biên dịch, chạy các bài kiểm thử đủ điều kiện và đóng gói JAR. Đọc cả dòng `Tests run` và cột `Skipped` ở cuối log. Khi chưa cấu hình các biến MySQL riêng, những bài kiểm thử tích hợp tương ứng sẽ được bỏ qua.
+
+> [!IMPORTANT]
+> Dùng schema thử **trống, riêng cho từng bộ kiểm thử**. Một số bài tạo dữ liệu cố định hoặc nâng cấp từ phiên bản cũ. Không trỏ biến kiểm thử vào `bluemoon_dev` hay database có dữ liệu cần giữ.
+
+<details>
+<summary>Ví dụ chạy kiểm thử gửi xe và đối soát trên MySQL</summary>
+
+Trong phiên MySQL quản trị, tạo schema thử và cấp quyền cho tài khoản phát triển đã tạo ở bước 2.
+
+```sql
+CREATE DATABASE bluemoon_test_tv07 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, CREATE VIEW, SHOW VIEW
+    ON bluemoon_test_tv07.* TO 'bluemoon_dev'@'127.0.0.1';
+```
+
+Trong PowerShell đã đặt ba biến kết nối ở bước 3, chạy các lệnh sau.
+
+```powershell
+$env:TV07_TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3306/bluemoon_test_tv07'
+$env:TV07_TEST_DB_USER = $env:BLUEMOON_DB_USER
+$env:TV07_TEST_DB_PASSWORD = $env:BLUEMOON_DB_PASSWORD
+mvn "-Dtest=ParkingDatabaseTest" test
+```
+
+Kết quả mong đợi là `Tests run: 1, Failures: 0, Errors: 0, Skipped: 0`. Dùng schema trống khác nếu chạy lại. Sau khi thử, đóng terminal hoặc bỏ ba biến `TV07_TEST_DB_*` để lần `mvn verify` sau không chạy lại trên dữ liệu cũ.
+
+</details>
+
+<details>
+<summary>Các nhóm biến khi chạy toàn bộ kiểm thử MySQL</summary>
+
+Mỗi tiền tố trong bảng cần đủ ba hậu tố `_DB_URL`, `_DB_USER`, `_DB_PASSWORD`. Mỗi URL trỏ tới một schema riêng. Sau khi cấu hình, chạy `mvn verify` và kiểm tra `Skipped: 0`.
+
+| Phân hệ | Tiền tố |
+| --- | --- |
+| Nhân khẩu | `TV02_TEST` (cần thêm quyền `CREATE TEMPORARY TABLES` trên schema thử) |
+| Căn hộ, hộ khẩu và cư trú | `TV03_TEST`, `TV03_DAY2_TEST`, `TV03_DAY4_TEST`, `TV03_DAY5_TEST` |
+| Thông báo nhà cung cấp | `TV04_TEST` |
+| Sinh phiếu | `TV05_TEST`, `TV05_INTEGRATION` |
+| Gửi xe và đối soát | `TV07_TEST`, `PARKING_REQUEST_TEST` |
+| Cổng cư dân và nâng cấp dữ liệu | `RESIDENT_PORTAL_TEST`, `RESIDENT_UPGRADE_TEST` |
+| Thiết bị và bảo trì | `EQUIPMENT_TEST`, `EQUIPMENT_UPGRADE_TEST` |
+
+</details>
+
+<a id="go-loi"></a>
+## 6. Gỡ lỗi nhanh
+
+Khi Maven kết thúc bằng `BUILD FAILURE` hoặc `exit code: 1`, cuộn lên tìm dòng `Caused by` nêu nguyên nhân cụ thể. Khi chia sẻ log, che mật khẩu, mã kích hoạt và dữ liệu cá nhân.
+
+| Dấu hiệu | Cách xử lý |
+| --- | --- |
+| `mvn` hoặc `java` không được nhận diện | Kiểm tra `JAVA_HOME`, thêm thư mục `bin` của JDK và Maven vào `PATH`, mở terminal mới rồi chạy `mvn -version`. |
+| `No such host is known (repo.maven.apache.org)` | Kiểm tra mạng, DNS hoặc proxy. Khi kết nối lại, chạy `mvn -U verify` để Maven thử tải lại thư viện. |
+| `Missing environment variable` | Đặt lại ba biến MySQL trong đúng terminal chạy ứng dụng. Nếu chạy bằng IDE, cấu hình trong phiên chạy của IDE. |
+| `Access denied for user` hoặc MySQL `1045` | Thử `mysql -h 127.0.0.1 -P 3306 -u bluemoon_dev -p bluemoon_dev`. Kiểm tra đúng người dùng, host và mật khẩu MySQL, sau đó đặt lại `BLUEMOON_DB_PASSWORD`. |
+| `Unknown database` hoặc `Communications link failure` | Kiểm tra MySQL Server đang chạy, cổng 3306, tên database và URL bắt đầu bằng `jdbc:mysql://`. |
+| Lỗi mật khẩu khi khởi động | Nếu tạo admin, đặt đủ tên và mật khẩu hợp lệ. Nếu đã có tài khoản, bỏ cả hai biến khởi tạo. Mật khẩu MySQL và mật khẩu đăng nhập BlueMoon có quy tắc riêng. |
+| `FlywayValidateException` hoặc migration V8 thất bại | Kiểm tra lịch sử và lỗi SQL gốc như hướng dẫn dưới đây. V8 cần quyền tạo view. |
+| Không chọn được loại xe hoặc thiếu dịch vụ thu hộ | Kiểm tra đúng database và chạy với `demo`. Giá xe mẫu có hiệu lực từ 01/11/2026, dịch vụ thu hộ từ 01/12/2026. |
+| Không tìm thấy chủ hộ khi duyệt | Kiểm tra định danh, vai trò chủ hộ, khoảng thành viên tại ngày duyệt và tài khoản đã cấp. |
+| Phiếu thiếu diện tích hoặc đơn giá | Tra lịch sử ở **ngày 01 của kỳ**. Mốc kết thúc cư trú là ngày đầu tiên hết hiệu lực. Bổ sung mốc thiếu rồi sinh lại. |
+
+<details>
+<summary>Kiểm tra quyền và lịch sử Flyway bằng câu lệnh chỉ đọc</summary>
+
+Đăng nhập bằng chính tài khoản MySQL mà ứng dụng đang dùng. Đổi tên database trong truy vấn nếu đã chọn tên khác.
+
+```sql
+SELECT CURRENT_USER();
+SHOW GRANTS;
+SELECT installed_rank, version, script, success
+FROM bluemoon_dev.flyway_schema_history
+ORDER BY installed_rank DESC;
+
+SHOW FULL TABLES FROM bluemoon_dev
+WHERE Tables_in_bluemoon_dev IN ('giao_dich_nop_tien', 'tong_thanh_toan_phieu');
+```
+
+V8 tạo bảng `giao_dich_nop_tien` và view `tong_thanh_toan_phieu`. Nếu thiếu quyền, quản trị viên MySQL cấp `CREATE VIEW` và `SHOW VIEW` cho đúng tài khoản và host. Khi migration đã chạy dở, sao lưu dữ liệu và đối chiếu các đối tượng hiện có với tệp SQL trước khi xử lý lịch sử Flyway. Tránh xóa bảng hoặc dòng lịch sử chỉ để bỏ qua lỗi.
+
+</details>
+
+<a id="ma-nguon"></a>
+## 7. Mã nguồn và tài liệu
+
+BlueMoon dựng HTML phía máy chủ bằng Thymeleaf. Ví dụ, khi người dùng chọn kỳ ở trang **Thống kê**, trình duyệt gửi `GET /thong-ke?ky=2026-12`. [WorkspaceController](src/main/java/vn/edu/hust/it3180/bluemoon/web/WorkspaceController.java) lấy dữ liệu từ [PaymentSlips](src/main/java/vn/edu/hust/it3180/bluemoon/payment/PaymentSlips.java), đưa kết quả vào model và trả về [workspace.html](src/main/resources/templates/workspace.html).
+
+| Vị trí | Nội dung |
+| --- | --- |
+| [Mã Java](src/main/java/vn/edu/hust/it3180/bluemoon) | `web` nhận yêu cầu HTTP và kiểm soát truy cập. `account` quản lý tài khoản. `resident`, `household`, `billing`, `payment` và `maintenance` xử lý nghiệp vụ. `db` cấu hình MySQL và Flyway. |
+| [Giao diện](src/main/resources/templates) · [CSS và JavaScript](src/main/resources/static) | Trang Thymeleaf, thành phần dùng chung, bố cục và tương tác trên trình duyệt. |
+| [Cấu hình](src/main/resources/application.properties) · [Biến môi trường](.env.example) | Cổng HTTP, phiên đăng nhập, kết nối MySQL và lịch sinh phiếu. |
+| [Migration](src/main/resources/db/migration) | Khi thay đổi schema, thêm phiên bản Flyway mới và giữ nguyên các tệp đã áp dụng. |
+| [Kiểm thử](src/test/java/vn/edu/hust/it3180/bluemoon) | JUnit, MockMvc và kiểm thử tích hợp MySQL. |
+
+<details>
+<summary>Cấu hình bổ sung và nâng cấp từ bản cũ</summary>
+
+- `BLUEMOON_ADMIN_NAME` đặt tên hiển thị cho quản trị viên lúc khởi tạo. `BLUEMOON_PORT` có giá trị mặc định `8080`. Máy chủ mặc định lắng nghe tại `127.0.0.1`.
+- `BLUEMOON_SCHEDULE_MONTHLY_ENABLED` và `BLUEMOON_SCHEDULE_ANNUAL_ENABLED` đặt trạng thái mặc định cho hai lịch. Đặt giờ chạy qua `BLUEMOON_SCHEDULE_MONTHLY_CRON` và `BLUEMOON_SCHEDULE_ANNUAL_CRON`.
+- Trước khi nâng cấp database có dữ liệu, hãy sao lưu. Với đơn cũ chưa phân loại hoặc thuộc nhóm Nhân viên, quản trị viên chỉ xếp vào Ban quản lý sau khi xác minh vai trò. Với đơn cư dân hoặc kỹ thuật viên thiếu định danh, từ chối kèm hướng dẫn gửi lại.
+
+</details>
+
+**Lịch sinh phiếu** mặc định tắt. Quản trị viên vào **Cấu hình hệ thống** để bật, tắt hoặc dùng mặc định môi trường. Lịch tháng mặc định chạy lúc 00:05 ngày 01, lịch năm lúc 00:10 ngày 01/01 theo giờ Việt Nam. Ứng dụng cần đang chạy tại mốc này. Sinh phiếu năm chỉ áp dụng khi đã cấu hình loại phí năm.
+
+- [Đặc tả yêu cầu](docs/requirements.md) · [ERD và ràng buộc dữ liệu](docs/erd.md)
+- [Căn hộ và hộ khẩu](docs/tv03-can-ho-va-ho-khau.md) · [Đăng ký gửi xe](docs/resident-parking-request.md)
+- [Sinh phiếu](docs/tv05-sinh-phieu.md) · [Thu phí và đối soát](docs/tv06-thu-phi.md)
+- [Thiết bị, bảo trì và phân công kỹ thuật viên](docs/equipment-maintenance.md)
+- [Checklist TV02 Buổi 5](docs/tv02-buoi-5-handoff.md)
