@@ -53,10 +53,10 @@ public class MaintenanceService {
                          String note, DeviceStatus status, long version) { }
     public record DeviceInput(String code, String name, String type, String location, LocalDate commissioned, String note) { }
     public record JobInput(Long deviceId, String description, LocalDateTime start, LocalDateTime end, Long technicianId, String note) { }
-    public record Job(long id, long deviceId, String deviceCode, String deviceName, String location, String description,
+    public record Job(long id, Long deviceId, String deviceCode, String deviceName, String location, String description,
                       LocalDateTime start, LocalDateTime end, Long technicianId, String technicianName, String note,
                       JobStatus status, LocalDateTime actualStart, LocalDateTime actualEnd, String result,
-                      String cancellationReason, long version) {
+                      String cancellationReason, long version, Long feedbackId) {
         public boolean overdue(LocalDateTime time) { return !status.terminal() && end.isBefore(time); }
     }
     public record Technician(long id, String name, String username) { }
@@ -76,10 +76,13 @@ public class MaintenanceService {
 
     private static final String DEVICES = "SELECT id,ma_thiet_bi,ten,loai,vi_tri,ngay_su_dung,ghi_chu,trang_thai,phien_ban FROM thiet_bi";
     private static final String JOBS = """
-            SELECT c.id,c.thiet_bi_id,t.ma_thiet_bi,t.ten,t.vi_tri,c.noi_dung,c.bat_dau_du_kien,c.ket_thuc_du_kien,
+            SELECT c.id,c.thiet_bi_id,COALESCE(t.ma_thiet_bi,CONCAT('PA-',c.phan_anh_id)),
+                   COALESCE(t.ten,'Yêu cầu dịch vụ'),COALESCE(t.vi_tri,CONCAT('Hộ ',h.ma_ho)),c.noi_dung,c.bat_dau_du_kien,c.ket_thuc_du_kien,
                    c.ky_thuat_vien_id,a.ho_ten,c.ghi_chu,c.trang_thai,c.bat_dau_thuc_te,c.ket_thuc_thuc_te,
-                   c.ket_qua,c.ly_do_huy,c.phien_ban
-            FROM cong_viec_bao_tri c JOIN thiet_bi t ON t.id=c.thiet_bi_id
+                   c.ket_qua,c.ly_do_huy,c.phien_ban,c.phan_anh_id
+            FROM cong_viec_bao_tri c LEFT JOIN thiet_bi t ON t.id=c.thiet_bi_id
+            LEFT JOIN phan_anh_cu_dan f ON f.id=c.phan_anh_id
+            LEFT JOIN ho_khau h ON h.id=f.ho_khau_id
             LEFT JOIN tai_khoan a ON a.id=c.ky_thuat_vien_id
             """;
 
@@ -185,27 +188,43 @@ public class MaintenanceService {
     }
 
     public long createJob(AccountIdentity actor, JobInput raw) throws SQLException {
-        var input = validate(raw);
+        return createJob(actor, raw, null);
+    }
+
+    public long createJob(AccountIdentity actor, JobInput raw, Long feedbackId) throws SQLException {
+        var input = validate(raw, feedbackId);
         return BillingSql.transaction(source, db -> {
             requireActor(db, actor, false);
+            if (feedbackId != null) {
+                var state = db.rows("SELECT trang_thai FROM phan_anh_cu_dan WHERE id=? FOR UPDATE",
+                        r -> r.getString(1), feedbackId).stream().findFirst().orElseThrow(NotFound::new);
+                if (state.equals("DA_XU_LY")) throw invalid("Phản ánh đã được xử lý.");
+                if (!db.rows("SELECT id FROM cong_viec_bao_tri WHERE phan_anh_dang_mo=?",
+                        r -> r.getLong(1), feedbackId).isEmpty())
+                    throw invalid("Phản ánh này đã có công việc đang xử lý.");
+                db.execute("""
+                        UPDATE phan_anh_cu_dan SET trang_thai='DANG_XU_LY',xu_ly_boi=?,xu_ly_luc=UTC_TIMESTAMP(3)
+                        WHERE id=?
+                        """, actor.id(), feedbackId);
+            }
             var device = lockDevice(db, input.deviceId);
             lockTechnicians(db, input.technicianId, null);
             validateSchedule(db, device, input, null);
             JobStatus status = input.technicianId == null ? JobStatus.CHO_PHAN_CONG : JobStatus.DA_PHAN_CONG;
             long id = db.insert("""
                     INSERT INTO cong_viec_bao_tri(thiet_bi_id,noi_dung,bat_dau_du_kien,ket_thuc_du_kien,
-                        ky_thuat_vien_id,ghi_chu,trang_thai,tao_boi,tao_luc) VALUES (?,?,?,?,?,?,?,?,?)
-                    """, input.deviceId, input.description, input.start, input.end, input.technicianId, input.note, status, actor.id(), now());
+                        ky_thuat_vien_id,ghi_chu,trang_thai,tao_boi,tao_luc,phan_anh_id) VALUES (?,?,?,?,?,?,?,?,?,?)
+                    """, input.deviceId, input.description, input.start, input.end, input.technicianId, input.note, status, actor.id(), now(), feedbackId);
             event(db, id, 0, "TAO_LICH", null, status, scheduleText(db, input), actor.id());
             return id;
         });
     }
 
     public void updateJob(AccountIdentity actor, long id, long version, JobInput raw) throws SQLException {
-        var input = validate(raw);
         BillingSql.transaction(source, db -> {
             requireActor(db, actor, false);
             var peek = findJob(db, id, false);
+            var input = validate(raw, peek.feedbackId);
             var device = lockDevice(db, peek.deviceId);
             var current = findJob(db, id, true);
             requireVersion(current.version, version);
@@ -254,17 +273,17 @@ public class MaintenanceService {
             JobStatus next;
             if (action.equals("BAT_DAU")) {
                 if (current.status != JobStatus.DA_PHAN_CONG) throw invalid("Chỉ được bắt đầu công việc đã phân công.");
-                if (device.status == DeviceStatus.NGUNG_SU_DUNG || device.commissioned.isAfter(time.toLocalDate()))
+                if (device != null && (device.status == DeviceStatus.NGUNG_SU_DUNG || device.commissioned.isAfter(time.toLocalDate())))
                     throw invalid("Thiết bị đã ngừng hoặc chưa đến ngày đưa vào sử dụng.");
                 requireActiveTechnician(db, current.technicianId);
-                if (device.status == DeviceStatus.DANG_BAO_TRI || !db.rows("""
+                if ((device != null && device.status == DeviceStatus.DANG_BAO_TRI) || !db.rows("""
                         SELECT id FROM cong_viec_bao_tri WHERE id<>? AND trang_thai='DANG_THUC_HIEN'
                         AND (thiet_bi_id=? OR ky_thuat_vien_id=?) LIMIT 1
                         """, r -> r.getLong(1), id, current.deviceId, current.technicianId).isEmpty())
                     throw invalid("Thiết bị hoặc kỹ thuật viên đang thực hiện một công việc khác. Hãy kết thúc công việc đó trước.");
                 next = JobStatus.DANG_THUC_HIEN;
                 db.execute("UPDATE cong_viec_bao_tri SET trang_thai=?,bat_dau_thuc_te=?,phien_ban=phien_ban+1 WHERE id=?", next, time, id);
-                db.execute("UPDATE thiet_bi SET trang_thai='DANG_BAO_TRI',phien_ban=phien_ban+1 WHERE id=?", current.deviceId);
+                if (device != null) db.execute("UPDATE thiet_bi SET trang_thai='DANG_BAO_TRI',phien_ban=phien_ban+1 WHERE id=?", current.deviceId);
             } else if (action.equals("HOAN_THANH")) {
                 if (current.status != JobStatus.DANG_THUC_HIEN) throw invalid("Chỉ được hoàn thành công việc đang thực hiện.");
                 next = JobStatus.HOAN_THANH;
@@ -283,17 +302,18 @@ public class MaintenanceService {
         });
     }
 
-    private static void restoreDevice(BillingSql db, long id) throws SQLException {
+    private static void restoreDevice(BillingSql db, Long id) throws SQLException {
+        if (id == null) return;
         db.execute("UPDATE thiet_bi SET trang_thai='DANG_HOAT_DONG',phien_ban=phien_ban+1 WHERE id=?", id);
     }
     private void validateSchedule(BillingSql db, Device device, JobInput input, Long except) throws SQLException {
-        if (device.status == DeviceStatus.NGUNG_SU_DUNG) throw invalid("Không lập lịch cho thiết bị đã ngừng sử dụng.");
-        if (input.start.toLocalDate().isBefore(device.commissioned)) throw invalid("Lịch bảo trì phải từ ngày đưa thiết bị vào sử dụng.");
+        if (device != null && device.status == DeviceStatus.NGUNG_SU_DUNG) throw invalid("Không lập lịch cho thiết bị đã ngừng sử dụng.");
+        if (device != null && input.start.toLocalDate().isBefore(device.commissioned)) throw invalid("Lịch bảo trì phải từ ngày đưa thiết bị vào sử dụng.");
         if (input.technicianId != null) requireActiveTechnician(db, input.technicianId);
         var overlap = db.rows("SELECT id FROM cong_viec_bao_tri WHERE trang_thai IN " + OPEN
                 + " AND (? IS NULL OR id<>?) AND bat_dau_du_kien<? AND ket_thuc_du_kien>?"
                 + " AND (thiet_bi_id=? OR (? IS NOT NULL AND ky_thuat_vien_id=?)) LIMIT 1",
-                r -> r.getLong(1), except, except, input.end, input.start, device.id, input.technicianId, input.technicianId);
+                r -> r.getLong(1), except, except, input.end, input.start, input.deviceId, input.technicianId, input.technicianId);
         if (!overlap.isEmpty()) throw invalid("Trùng lịch thiết bị hoặc kỹ thuật viên với công việc #" + overlap.get(0) + ".");
     }
     // Lock order for every mutation: equipment, work item (if any), then technician IDs ascending.
@@ -320,7 +340,8 @@ public class MaintenanceService {
     private static void requireAssigned(AccountIdentity actor, Job job) {
         if (!manager(actor) && !Objects.equals(job.technicianId, actor.id())) throw new NotFound();
     }
-    private static Device lockDevice(BillingSql db, long id) throws SQLException {
+    private static Device lockDevice(BillingSql db, Long id) throws SQLException {
+        if (id == null) return null;
         return db.rows(DEVICES + " WHERE id=? FOR UPDATE", MaintenanceService::device, id).stream().findFirst().orElseThrow(NotFound::new);
     }
     private static Job findJob(BillingSql db, long id, boolean lock) throws SQLException {
@@ -345,7 +366,12 @@ public class MaintenanceService {
                 raw.commissioned, text(raw.note, 1000, false));
     }
     static JobInput validate(JobInput raw) {
-        if (raw.deviceId == null || raw.deviceId <= 0) throw invalid("Hãy chọn thiết bị.");
+        return validate(raw, null);
+    }
+    private static JobInput validate(JobInput raw, Long feedbackId) {
+        if (feedbackId != null && raw.technicianId == null)
+            throw invalid("Chọn kỹ thuật viên cho yêu cầu dịch vụ.");
+        if (raw.deviceId == null ? feedbackId == null : raw.deviceId <= 0) throw invalid("Hãy chọn thiết bị.");
         if (raw.start == null || raw.end == null) throw invalid("Hãy nhập đủ thời gian dự kiến.");
         requireDay(raw.start.toLocalDate()); requireDay(raw.end.toLocalDate());
         var start = raw.start.truncatedTo(ChronoUnit.MILLIS);
@@ -374,9 +400,9 @@ public class MaintenanceService {
                 r.getObject(6,LocalDate.class),r.getString(7),DeviceStatus.valueOf(r.getString(8)),r.getLong(9));
     }
     private static Job job(ResultSet r) throws SQLException {
-        return new Job(r.getLong(1),r.getLong(2),r.getString(3),r.getString(4),r.getString(5),r.getString(6),
+        return new Job(r.getLong(1),r.getObject(2,Long.class),r.getString(3),r.getString(4),r.getString(5),r.getString(6),
                 r.getObject(7,LocalDateTime.class),r.getObject(8,LocalDateTime.class),r.getObject(9,Long.class),
                 r.getString(10),r.getString(11),JobStatus.valueOf(r.getString(12)),r.getObject(13,LocalDateTime.class),
-                r.getObject(14,LocalDateTime.class),r.getString(15),r.getString(16),r.getLong(17));
+                r.getObject(14,LocalDateTime.class),r.getString(15),r.getString(16),r.getLong(17),r.getObject(18,Long.class));
     }
 }

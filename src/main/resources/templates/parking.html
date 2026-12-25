@@ -74,6 +74,9 @@
                                   th:classappend="${notStarted ? '' : (ended ? 'parking-status-ended' : 'parking-status-active')}"
                                   th:text="${notStarted ? 'Chưa bắt đầu' : (ended ? 'Đã ngừng' : 'Đang gửi')}"></span></td>
                         <td>
+                            <a class="button outline" th:href="@{/cu-tru/phuong-tien/{id}/the(id=${r.id})}"
+                               th:text="${r.cardId == null ? (ended ? 'Lịch sử thẻ' : 'Cấp thẻ') :
+                                  'TX-' + r.cardId + (ended ? ' · Hết hạn' : (r.locked ? ' · Đã khóa' : ' · Quản lý'))}"></a>
                             <details class="parking-stop" th:if="${r.end == null}">
                                 <summary class="button outline" th:aria-label="|Ngừng gửi xe ${r.plate}|">Ngừng gửi</summary>
                                 <form class="parking-stop-form" method="post"

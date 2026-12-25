@@ -11,6 +11,8 @@
             <tbody><tr th:each="entry : ${paymentEntries}">
                 <td>
                     <span th:text="${entry.reference()}"></span>
+                    <a class="button outline" th:if="${receiptBase != null and entry.status.name() == 'DA_DUYET'}"
+                       th:href="${receiptBase + entry.reference()}" th:aria-label="|Xem biên lai ${entry.reference()}|">Biên lai</a>
                     <small class="transfer-reference" th:if="${entry.transferReference != null}"
                            th:text="${entry.transferReference}"></small>
                     <small class="transfer-reference" th:if="${entry.transferContent != null}"

@@ -64,7 +64,7 @@ GRANT CREATE VIEW, SHOW VIEW ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
 
 ### Chuẩn bị dữ liệu
 
-1. Chạy ứng dụng trên schema thử riêng để Flyway áp dụng V1–V10. Để có sẵn loại xe và giá gửi xe mẫu, chạy với profile `demo` theo phần bên dưới.
+1. Chạy ứng dụng trên schema thử riêng để Flyway áp dụng V1–V12. Để có sẵn loại xe và giá gửi xe mẫu, chạy với profile `demo` theo phần bên dưới.
 2. Tạo hai căn `R-101` (75 m²), `R-102` (50 m²) và hai hộ `RES-A`, `RES-B`. Chọn ngày có hiệu lực từ 20/11/2026 hoặc sớm hơn ngày thử. Có thể chọn hai nhân khẩu mẫu theo số định danh `990000000001` và `990000000002`.
 3. Đặt đơn giá quản lý `QL` là 7.000 đồng/m² từ 01/12/2026 và sinh riêng mã `QL` kỳ 12/2026. Hai hộ mẫu có phiếu **525.000 đồng** và **350.000 đồng**. Nếu dùng tháng khác, bảo đảm hộ, diện tích và giá đã có hiệu lực tại ngày đầu tháng đó.
 4. Gửi đơn `resident-a` và `resident-b` ở màn hình **Yêu cầu cấp tài khoản**. Ở phiên quản trị, vào **Cấp tài khoản → Duyệt làm tài khoản cư dân**, tra nhân khẩu, chọn đúng người đang thuộc từng hộ và chuyển mã kích hoạt cho đúng tài khoản. Nếu cần tài khoản nhân viên để thử, gửi thêm một đơn và chọn **Duyệt** theo quy trình thường để cấp quyền `NGHIEP_VU`.
@@ -74,7 +74,7 @@ GRANT CREATE VIEW, SHOW VIEW ON bluemoon_dev.* TO 'bluemoon_dev'@'127.0.0.1';
 
 1. **Gửi xe.** Cư dân A mở **Gửi xe**, khai biển số `30A-51234`, chọn xe máy và ngày bắt đầu 05/12/2026. Nhân viên vào **Cư trú → Yêu cầu gửi xe** và duyệt với ngày bắt đầu thực tế. A thấy mã `GX-…` đã duyệt, B chỉ thấy yêu cầu hộ B. Trong danh sách gửi xe nội bộ có đúng một đăng ký cho yêu cầu. Sinh phí gửi xe tháng 12 với đơn giá mẫu **70.000 đồng** để đối chiếu. Thử thêm một yêu cầu trùng biển số đang gửi và một yêu cầu bị từ chối có lý do.
 2. **Hồ sơ và phản ánh.** A sửa tên hiển thị, email và điện thoại ở **Hồ sơ cá nhân**, tải lại và kiểm tra tên mới trong thanh trên. Đổi mật khẩu, rồi đăng nhập lại bằng mật khẩu mới. A gửi một phản ánh. Nhân viên vào **Cư trú → Phản ánh**, phản hồi và đổi trạng thái. A mở **Thông báo**, bấm vào phản ánh rồi đánh dấu đã đọc. B không thấy thông báo của A.
-3. **Nộp một phần.** Quản trị mở phiếu quản lý chưa thu của A, chỉnh số tiền hiện hành thành **100.000 đồng** với lý do thử. A mở phiếu, tạo mã QR mô phỏng cho **30.000 đồng** và gửi khai báo. Phiếu còn **100.000 đồng** khi chờ duyệt. Quản trị vào **Thu phí → Duyệt nộp tiền** và bấm **Duyệt mô phỏng**. Lúc này phiếu đã thu **30.000 đồng**, còn **70.000 đồng**. Nhân viên vào chi tiết phiếu và xác nhận thu phần còn thiếu. Phiếu chuyển đã thu đủ, lịch sử giữ hai lần thu. Đối chiếu lại số đã thu và còn phải thu của cùng kỳ.
+3. **Nộp một phần.** Quản trị mở phiếu quản lý chưa thu của A, chỉnh số tiền hiện hành thành **100.000 đồng** với lý do thử. A mở phiếu, tạo mã QR mô phỏng cho **30.000 đồng** và gửi khai báo. Phiếu còn **100.000 đồng** khi chờ duyệt. Quản trị vào **Thu phí → Duyệt nộp tiền** và bấm **Duyệt**. Lúc này phiếu đã thu **30.000 đồng**, còn **70.000 đồng**. Nhân viên vào chi tiết phiếu và xác nhận thu phần còn thiếu. Phiếu chuyển đã thu đủ, lịch sử giữ hai lần thu và mở được biên lai riêng cho mỗi lần. Đối chiếu lại số đã thu và còn phải thu của cùng kỳ.
 4. **Kiểm tra phạm vi sau khi rời hộ.** Sau khi hoàn thành ba mốc, giữ phiên A đang mở và ghi hộ A rời hẳn tại ngày nghiệp vụ thử. Khi tải lại, A mất quyền xem phiếu, yêu cầu gửi xe và phản ánh của hộ cũ. Khi B chuyển vào căn của A, B vẫn tra theo mã hộ `RES-B`.
 
 Cư dân có thể khai nộp tiền mặt hoặc trình diễn chuyển khoản mô phỏng trong BlueMoon. Phiếu phí bắt buộc còn dư giữ trạng thái chưa thu hoặc quá hạn. Dòng chờ duyệt hoặc bị từ chối chưa làm thay đổi số dư. Khi đã nhận một phần, phiếu không thể hủy và số phải thu sau điều chỉnh phải lớn hơn số đã nhận. Phí thu hộ và đóng góp tiếp tục qua quy trình hiện có. Thời gian ghi nhận lần thu từ khai báo là ngày duyệt theo giờ Việt Nam.
@@ -83,7 +83,15 @@ Cư dân có thể khai nộp tiền mặt hoặc trình diễn chuyển khoản
 
 Tại chi tiết phiếu phí bắt buộc, cư dân chọn **Chuyển khoản**, nhập số tiền rồi bấm **Tạo mã QR**. BlueMoon hiển thị tài khoản mô phỏng `BLUE-MOON`. Quét mã bằng máy ảnh để xem mã tham chiếu và số tiền dưới dạng văn bản demo.
 
-Cư dân nhập **Nội dung chuyển khoản** rồi bấm **Gửi**. Quản trị viên vào **Thu phí → Duyệt nộp tiền** để đối chiếu mã tham chiếu và nội dung cư dân đã nhập rồi bấm **Duyệt mô phỏng**. V9 liên kết mỗi mã với tối đa một khai báo. V10 lưu nội dung chuyển khoản. BlueMoon cập nhật số dư khi duyệt.
+Cư dân nhập **Nội dung chuyển khoản** rồi bấm **Gửi**. Quản trị viên vào **Thu phí → Duyệt nộp tiền** để đối chiếu mã tham chiếu và nội dung cư dân đã nhập rồi bấm **Duyệt**. V9 liên kết mỗi mã với tối đa một khai báo. V10 lưu nội dung chuyển khoản. BlueMoon cập nhật số dư khi duyệt.
+
+### Phản ánh dịch vụ, thẻ gửi xe và biên lai
+
+- **Phản ánh.** Cư dân chọn **Kỹ thuật / Dịch vụ** khi báo vòi nước rò ở căn 302. Ban quản lý vào **Cư trú → Phản ánh**, kiểm tra phân loại rồi chọn **Giao việc**. Nhập lịch, chọn kỹ thuật viên đang hoạt động và để trống thiết bị nếu xử lý tại căn. Kỹ thuật viên mở **Công việc của tôi**, bắt đầu và ghi kết quả. Ban quản lý xem kết quả, gửi phản hồi và đánh dấu **Đã xử lý**. Cư dân đọc kết quả trong **Phản ánh** và nhận thông báo về phản hồi hoặc khi yêu cầu được đóng.
+- **Thẻ gửi xe.** Sau khi duyệt yêu cầu, vào **Cư trú → Gửi xe**, tìm biển số và chọn **Cấp thẻ**. Mở thẻ `TX-…`, chọn **Khóa thẻ** với lý do «Mất thẻ», rồi **Cấp lại thẻ**. Lịch sử giữ mã cũ, lý do, người và thời điểm xử lý. Cư dân thấy mã hiện tại trong **Gửi xe**. Tính phí vẫn dựa trên khoảng đăng ký gửi xe.
+- **Biên lai.** Trong chi tiết phiếu của cư dân hoặc ban quản lý, mở **Lịch sử nộp tiền → Biên lai**. Sau khi thu 30.000 đồng rồi thu nốt 70.000 đồng, hai biên lai thể hiện hai số tiền riêng. Chọn **In / Lưu PDF** để lưu qua hộp thoại in của trình duyệt. Khai báo chờ duyệt hoặc bị từ chối chưa có biên lai. Mã QR và tài khoản ngân hàng dùng dữ liệu mô phỏng.
+
+Flyway tự chạy migration V12 khi khởi động để bổ sung liên kết phản ánh–công việc và lịch sử thẻ. Biên lai đọc từ giao dịch đã nhận tiền, kể cả các giao dịch được xác nhận trước V12.
 
 Xem [kịch bản gửi xe, ranh giới giao dịch và kiểm thử MySQL](docs/resident-parking-request.md) để kiểm tra ngày mong muốn khác ngày duyệt thực tế, cư dân rời hộ, duyệt đồng thời và giữ phiếu đã sinh. Tính năng dùng bảng yêu cầu ở V6; không chỉnh sửa các migration đã áp dụng.
 

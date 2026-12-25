@@ -14,7 +14,7 @@ Các thao tác ghi dùng POST có CSRF, ID người thao tác lấy từ princip
 
 ## Chuẩn bị và demo từ đầu
 
-1. Chọn schema **demo/thử riêng**, giữ nguyên `bluemoon_dev`. Chạy ứng dụng bằng JDK 17 theo README để Flyway áp dụng V1–V11; tài khoản DB cần các quyền DDL/DML hiện có. Nếu thử nâng cấp, V11 mở rộng ENUM tài khoản và tạo ba bảng; không sửa migration cũ.
+1. Chọn schema **demo/thử riêng**, giữ nguyên `bluemoon_dev`. Chạy ứng dụng bằng JDK 17 theo README để Flyway áp dụng V1–V12. V11 bổ sung tài khoản kỹ thuật viên và ba bảng bảo trì. V12 bổ sung liên kết đến phản ánh.
 2. Dùng tài khoản quản trị. Người đăng ký gửi hai yêu cầu tại `/dang-ky` với tên đăng nhập `KT01`, `KT02` và thông tin liên hệ giả. Tên đăng nhập được chuẩn hóa thành `kt01`, `kt02` theo quy tắc cũ. Trong **Cấp tài khoản**, chọn **Duyệt làm kỹ thuật viên**, chuyển mã được hiện một lần cho đúng người. Mỗi người mở `/kich-hoat`, nhập tên, mã và mật khẩu của mình; mã có hiệu lực 24 giờ như cũ. Tài khoản chưa kích hoạt hoặc đã khóa không thể nhận lịch mới.
 3. Mở **Thiết bị & bảo trì → Thiết bị → Thêm thiết bị**. Tạo `TB-TM-01`, **Thang máy số 1**, loại **Thang máy**, vị trí **Sảnh A**, ngày sử dụng 01/01/2026. Tạo `TB-BOM-01`, **Máy bơm nước**, loại **Máy bơm**, vị trí **Tầng hầm B1**, cùng ngày. Thử mã ` tb-tm-01 `: bị từ chối vì trùng sau chuẩn hóa. Thử thiếu tên/vị trí hoặc ngày sai: báo lỗi và giữ form.
 4. Từ chi tiết thang máy chọn **Lập lịch bảo trì**, nhập nội dung kiểm tra, 28/12/2026 **08:00–10:00**, giao KT01. Có thể để người phụ trách trống để lưu **Chờ phân công**, rồi mở chi tiết → **Đổi lịch / Phân công** để giao sau.
@@ -42,7 +42,9 @@ Các thao tác ghi dùng POST có CSRF, ID người thao tác lấy từ princip
 
 ## Transaction, khóa và lịch sử
 
-Mọi cập nhật dùng JDBC trên một kết nối, rollback khi lỗi nghiệp vụ hoặc SQL. Thứ tự khóa thống nhất: **thiết bị → công việc (nếu đã có) → các ID kỹ thuật viên tăng dần**. Khóa hàng thiết bị bảo vệ cả lịch đầu tiên; khóa tài khoản tuần tự hóa lịch cùng kỹ thuật viên giữa nhiều thiết bị. Kiểm tra chồng khoảng sau khi có khóa, ở READ COMMITTED. Ghi sự kiện, cập nhật công việc và trạng thái thiết bị cùng commit.
+Mọi cập nhật dùng JDBC trên một kết nối, rollback khi lỗi nghiệp vụ hoặc SQL. Khi giao việc từ phản ánh, khóa phản ánh trước. Thứ tự tiếp theo là **thiết bị (nếu có) → công việc (nếu đã có) → các ID kỹ thuật viên tăng dần**. Khóa hàng thiết bị bảo vệ cả lịch đầu tiên. Khóa tài khoản tuần tự hóa lịch cùng kỹ thuật viên giữa nhiều thiết bị và yêu cầu dịch vụ. Kiểm tra chồng khoảng sau khi có khóa, ở READ COMMITTED. Ghi sự kiện, cập nhật công việc và trạng thái thiết bị cùng commit.
+
+Người quản lý có thể giao việc trực tiếp từ **Cư trú → Phản ánh**. Mỗi phản ánh có tối đa một công việc đang mở. Yêu cầu dịch vụ có thể bỏ trống thiết bị, nhưng cần chọn kỹ thuật viên. Hoàn thành công việc lưu kết quả nội bộ để ban quản lý phản hồi trước khi đóng phản ánh. Các công việc đã hoàn thành hoặc đã hủy vẫn tra được trong **Công việc**.
 
 V11 có FK, mã thiết bị duy nhất, CHECK khoảng thời gian/trạng thái/kết quả/lý do và chỉ mục theo tài nguyên/thời gian. Hai cột sinh duy nhất bảo vệ thiết bị/kỹ thuật viên đang chạy ở database. Nhật ký có khóa duy nhất `(cong_viec_id, phien_ban)` và giữ người thao tác, giờ Việt Nam, trạng thái trước/sau, chi tiết phân công/lịch. Không xóa nhật ký khi hủy hoặc ngừng thiết bị.
 

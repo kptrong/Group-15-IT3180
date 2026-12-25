@@ -29,7 +29,7 @@ class MaintenanceRulesTest {
     void overdueIsStrictlyAfterTheExpectedEndAndExcludesBothTerminalStates() {
         var end = LocalDateTime.of(2026,12,28,10,0);
         for (var status : JobStatus.values()) {
-            var job = new Job(1,1,"TB-1","Thang máy","Sảnh A","Kiểm tra",end.minusHours(2),end,2L,"KT01","",status,null,null,null,null,0);
+            var job = new Job(1,1L,"TB-1","Thang máy","Sảnh A","Kiểm tra",end.minusHours(2),end,2L,"KT01","",status,null,null,null,null,0,null);
             assertThat(job.overdue(end)).isFalse();
             assertThat(job.overdue(end.plusNanos(1))).isEqualTo(!status.terminal());
         }

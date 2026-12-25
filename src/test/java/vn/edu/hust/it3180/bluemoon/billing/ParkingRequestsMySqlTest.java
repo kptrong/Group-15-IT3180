@@ -340,6 +340,54 @@ class ParkingRequestsMySqlTest {
         }
     }
 
+
+    @Test
+    void cardsFollowTheApprovedRegistrationAndKeepLockedAndReplacedCards() throws Exception {
+        long request = submit("CARD");
+        requests.review(request, operator, today, today, null);
+        var registration = parking.search(plate("CARD"), null, null, null).get(0);
+        String path = "/cu-tru/phuong-tien/" + registration.id() + "/the";
+        var staffUser = as(operator, "NGHIEP_VU");
+        mvc.perform(get(path).with(staffUser)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Cấp thẻ")));
+        mvc.perform(get(path).with(as(accountA, "RESIDENT"))).andExpect(status().isForbidden());
+        mvc.perform(post(path).with(staffUser).param("cardId","0").param("action","CAP")).andExpect(status().isForbidden());
+        mvc.perform(post(path).with(staffUser).with(csrf()).param("cardId","0").param("action","CAP"))
+                .andExpect(flash().attributeExists("success"));
+        mvc.perform(post(path).with(staffUser).with(csrf()).param("cardId","0").param("action","CAP"))
+                .andExpect(flash().attributeExists("error"));
+        long first = parking.history(registration.id()).latest().id();
+        mvc.perform(get(path).with(staffUser)).andExpect(content().string(containsString("TX-" + first)));
+        mvc.perform(get(PAGE).with(as(accountA,"RESIDENT"))).andExpect(content().string(containsString("TX-" + first)));
+        mvc.perform(get(PAGE).with(as(accountB,"RESIDENT")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString(plate("CARD")))));
+        mvc.perform(post(path).with(staffUser).with(csrf()).param("cardId",""+first).param("action","CAP_LAI"))
+                .andExpect(flash().attributeExists("error"));
+        mvc.perform(post(path).with(staffUser).with(csrf()).param("cardId",""+first).param("action","KHOA")
+                .param("reason","   ")).andExpect(flash().attributeExists("error"));
+        mvc.perform(post(path).with(staffUser).with(csrf()).param("cardId",""+first).param("action","KHOA")
+                .param("reason","Mất thẻ")).andExpect(flash().attributeExists("success"));
+        mvc.perform(get(path).with(staffUser)).andExpect(content().string(containsString("Cấp lại thẻ")));
+        mvc.perform(get(PAGE).with(as(accountA,"RESIDENT"))).andExpect(content().string(containsString("Đã khóa")));
+        mvc.perform(post(path).with(staffUser).with(csrf()).param("cardId",""+first).param("action","CAP_LAI"))
+                .andExpect(flash().attributeExists("success"));
+        mvc.perform(post(path).with(staffUser).with(csrf()).param("cardId",""+first).param("action","KHOA")
+                .param("reason","Form cũ")).andExpect(flash().attributeExists("error"));
+        var cards = parking.history(registration.id()).cards();
+        assertThat(cards).hasSize(2);
+        assertThat(cards.get(1).replacedAt()).isNotNull();
+        assertThat(cards.get(1).reason()).isEqualTo("Mất thẻ");
+        assertThat(cards.get(0).lockedAt()).isNull();
+        assertThat(parking.search(plate("CARD"),null,null,null)).singleElement().satisfies(r -> {
+            assertThat(r.cardId()).isEqualTo(cards.get(0).id());
+            assertThat(r.end()).isNull();
+        });
+        mvc.perform(get("/cu-tru/phuong-tien").with(staffUser).param("bienSo",plate("CARD")))
+                .andExpect(content().string(containsString(path)));
+        parking.stop(registration.id(),today);
+        assertThat(parking.history(registration.id()).expired(today.plusDays(1))).isTrue();
+    }
+
     private String plate(String label) { return (label + "-" + suffix).toUpperCase(java.util.Locale.ROOT); }
     private long submit(String label) throws SQLException { return requests.submit(accountA, today, plate(label), type, today); }
     private long requestId() throws SQLException {

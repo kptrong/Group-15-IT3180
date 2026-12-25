@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|Biên lai ${payment.reference()} · BlueMoon|"></title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body>
+<main class="receipt">
+    <div class="receipt-actions">
+        <a class="button outline" th:href="${back}">Về chi tiết phiếu</a>
+        <button class="button primary" type="button" onclick="window.print()">In / Lưu PDF</button>
+    </div>
+    <article class="panel">
+        <div class="receipt-heading">
+            <strong>Ban quản lý BlueMoon</strong>
+            <span th:text="${payment.reference()}"></span>
+        </div>
+        <h1>Biên lai thu tiền</h1>
+        <dl class="facts">
+            <dt>Mã hộ</dt><dd th:text="${household}"></dd>
+            <dt>Phiếu thu</dt><dd th:text="|#${payment.slipId}|"></dd>
+            <dt>Khoản thu</dt><dd th:text="${fee}"></dd>
+            <dt>Kỳ thu</dt><dd th:text="${period}"></dd>
+            <dt>Ngày thu</dt><dd th:text="${#temporals.format(payment.paidOn, 'dd/MM/yyyy')}"></dd>
+            <dt>Phương thức</dt><dd th:text="${payment.simulatedTransfer ? 'Chuyển khoản mô phỏng' : payment.methodLabel()}"></dd>
+            <dt th:if="${payment.transferReference != null}">Mã tham chiếu</dt>
+            <dd th:if="${payment.transferReference != null}" th:text="${payment.transferReference}"></dd>
+        </dl>
+        <div class="receipt-total"><span>Số tiền đã nhận lần này</span>
+            <strong th:text="|${#numbers.formatInteger(payment.amount, 1, 'POINT')} đ|"></strong>
+        </div>
+        <p class="form-hint">Mỗi biên lai xác nhận một lần thu. Xem số dư của phiếu trong chi tiết phiếu phí.</p>
+    </article>
+</main>
+</body>
+</html>

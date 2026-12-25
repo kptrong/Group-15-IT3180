@@ -70,6 +70,21 @@
                 </div>
             </th:block>
             <th:block th:if="${section == 'parking' and hasHome}">
+                <section class="panel" th:unless="${#lists.isEmpty(parkingCards)}">
+                    <h2>Thẻ gửi xe của hộ</h2>
+                    <ul class="request-list">
+                        <li th:each="card : ${parkingCards}">
+                            <div class="request-details">
+                                <strong th:text="${card.plate}"></strong>
+                                <span th:if="${card.cardId != null}" th:text="|Thẻ TX-${card.cardId}|"></span>
+                                <span th:text="|Từ ${#temporals.format(card.start,'dd/MM/yyyy')}|"></span>
+                                <span th:if="${card.end != null}" th:text="|Đến hết ${#temporals.format(card.end,'dd/MM/yyyy')}|"></span>
+                            </div>
+                            <span class="status-tag" th:text="${card.cardId == null ? 'Chờ cấp thẻ' :
+                                (card.locked ? 'Đã khóa' : (today.isBefore(card.start) ? 'Chưa có hiệu lực' : 'Đang sử dụng'))}"></span>
+                        </li>
+                    </ul>
+                </section>
                 <div th:replace="~{resident-parking :: registration}"></div>
                 <section class="panel">
                     <h2>Yêu cầu gửi xe</h2>

@@ -15,11 +15,17 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.maintenance.MaintenanceService;
 import vn.edu.hust.it3180.bluemoon.maintenance.MaintenanceService.*;
+import vn.edu.hust.it3180.bluemoon.resident.ResidentFeedback;
 
 @Controller
 public class MaintenanceController {
     private final MaintenanceService maintenance;
-    public MaintenanceController(MaintenanceService maintenance) { this.maintenance = maintenance; }
+    private final ResidentFeedback feedback;
+
+    public MaintenanceController(MaintenanceService maintenance, ResidentFeedback feedback) {
+        this.maintenance = maintenance;
+        this.feedback = feedback;
+    }
 
     @GetMapping("/thiet-bi")
     String devices(@AuthenticationPrincipal AccountIdentity actor, @RequestParam(defaultValue="") String q,
@@ -120,8 +126,14 @@ public class MaintenanceController {
     }
 
     @GetMapping("/thiet-bi/cong-viec/them")
-    String newJob(@RequestParam(required=false) Long deviceId, @AuthenticationPrincipal AccountIdentity actor, Model model) throws SQLException {
-        return jobForm(actor, null, new JobForm(deviceId, "", "", "", null, "", null), model);
+    String newJob(@RequestParam(required=false) Long deviceId, @RequestParam(required=false) Long feedbackId, @AuthenticationPrincipal AccountIdentity actor, Model model) throws SQLException {
+        String description = "";
+        if (feedbackId != null) {
+            var request = feedback.forAssignment(feedbackId);
+            if (!request.canAssign()) return "redirect:/cu-tru/phan-anh";
+            description = "Hộ " + request.household() + " · " + request.kind().label() + " – ";
+        }
+        return jobForm(actor, null, new JobForm(deviceId, description, "", "", null, "", null, feedbackId), model);
     }
     @GetMapping("/thiet-bi/cong-viec/{id}/sua")
     String editJob(@PathVariable long id, @AuthenticationPrincipal AccountIdentity actor, Model model,
@@ -132,14 +144,16 @@ public class MaintenanceController {
             return "redirect:/thiet-bi/cong-viec/" + id;
         }
         return jobForm(actor, id, new JobForm(job.deviceId(), job.description(), job.start().toString(), job.end().toString(),
-                job.technicianId(), job.note(), job.version()), model);
+                job.technicianId(), job.note(), job.version(), job.feedbackId()), model);
     }
     @PostMapping("/thiet-bi/cong-viec")
     String createJob(@ModelAttribute JobForm form, @AuthenticationPrincipal AccountIdentity actor, Model model,
                      RedirectAttributes redirect) throws SQLException {
         try {
-            long id = maintenance.createJob(actor, form.input());
-            redirect.addFlashAttribute("success", "Đã tạo lịch bảo trì.");
+            long id = form.feedbackId() == null ? maintenance.createJob(actor, form.input())
+                    : maintenance.createJob(actor, form.input(), form.feedbackId());
+            redirect.addFlashAttribute("success", form.feedbackId() == null ? "Đã tạo lịch bảo trì."
+                    : "Đã giao việc cho phản ánh PA-" + form.feedbackId() + ".");
             return "redirect:/thiet-bi/cong-viec/" + id;
         } catch (IllegalArgumentException failure) {
             model.addAttribute("error", failure.getMessage());
@@ -161,7 +175,7 @@ public class MaintenanceController {
     }
     @GetMapping({"/thiet-bi/cong-viec/{id}", "/ky-thuat/cong-viec/{id}"})
     String job(@PathVariable long id, @AuthenticationPrincipal AccountIdentity actor, Model model) throws SQLException {
-        base(actor, model, "jobs", "Chi tiết công việc bảo trì");
+        base(actor, model, "jobs", "Chi tiết công việc");
         var detail = maintenance.jobDetail(actor, id);
         model.addAttribute("job", detail.job()); model.addAttribute("events", detail.events());
         return "maintenance-job-detail";
@@ -203,8 +217,11 @@ public class MaintenanceController {
         return "equipment-form";
     }
     private String jobForm(AccountIdentity actor, Long id, JobForm form, Model model) throws SQLException {
-        base(actor, model, "schedule", id == null ? "Tạo lịch bảo trì" : "Đổi lịch và phân công");
+        String title = id != null ? "Đổi lịch và phân công"
+                : (form.feedbackId() == null ? "Tạo lịch bảo trì" : "Giao việc từ phản ánh");
+        base(actor, model, "schedule", title);
         model.addAttribute("id", id); model.addAttribute("form", form);
+        if (form.feedbackId() != null) model.addAttribute("requestSource", feedback.forAssignment(form.feedbackId()));
         model.addAttribute("devices", maintenance.devices(actor, "", "", null));
         model.addAttribute("technicians", maintenance.technicians(actor));
         return "maintenance-job-form";
@@ -236,7 +253,7 @@ public class MaintenanceController {
     public record DeviceForm(String code, String name, String type, String location, String commissioned, String note, Long version) {
         DeviceInput input() { return new DeviceInput(code, name, type, location, day(commissioned, true), note); }
     }
-    public record JobForm(Long deviceId, String description, String start, String end, Long technicianId, String note, Long version) {
+    public record JobForm(Long deviceId, String description, String start, String end, Long technicianId, String note, Long version, Long feedbackId) {
         JobInput input() { return new JobInput(deviceId, description, time(start), time(end), technicianId, note); }
     }
     @ExceptionHandler(NotFound.class)

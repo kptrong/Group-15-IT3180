@@ -5,8 +5,7 @@
             <form class="fields" method="post" th:action="@{/cu-dan/phan-anh}">
                 <label for="feedback-kind">Loại phản ánh</label>
                 <select id="feedback-kind" name="kind" required>
-                    <option value="CU_TRU">Cư trú</option><option value="GUI_XE">Gửi xe</option>
-                    <option value="KHOAN_THU">Khoản thu</option><option value="KHAC">Khác</option>
+                    <option th:each="kind : ${kinds}" th:value="${kind.name()}" th:text="${kind.label()}"></option>
                 </select>
                 <label for="feedback-text">Nội dung</label>
                 <textarea id="feedback-text" name="text" rows="4" maxlength="2000" required></textarea>
@@ -22,6 +21,9 @@
                         <strong th:text="|PA-${item.id} · ${item.state.name() == 'MOI' ? 'Mới' :
                                 (item.state.name() == 'DA_XU_LY' ? 'Đã xử lý' : 'Đang xử lý')}|"></strong>
                         <p class="portal-text" th:text="${item.text}"></p>
+                        <span th:if="${item.jobId != null and item.state.name() != 'DA_XU_LY'}"
+                              th:text="${item.jobStatus.name() == 'HOAN_THANH' ? 'Kỹ thuật viên đã hoàn thành, chờ ban quản lý phản hồi.' :
+                                  (item.jobStatus.name() == 'DA_HUY' ? 'Ban quản lý đang xem lại yêu cầu.' : item.jobStatus.label())}"></span>
                         <div th:if="${item.response != null}">
                             <strong>Phản hồi</strong>
                             <p class="portal-text" th:text="${item.response}"></p>

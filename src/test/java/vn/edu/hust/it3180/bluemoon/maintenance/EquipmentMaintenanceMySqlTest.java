@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
+import vn.edu.hust.it3180.bluemoon.resident.ResidentFeedback;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -266,6 +267,50 @@ class EquipmentMaintenanceMySqlTest {
         assertThat(service.jobs(admin,new Filter(null,null,elevator,null,JobStatus.DA_HUY))).hasSize(1);
     }
 
+    @Test
+    void assignsAServiceRequestWithoutEquipmentAndKeepsTheResidentReplySeparate() throws Exception {
+        var feedback = new ResidentFeedback(source);
+        long request = sql(db -> {
+            long home = db.insert("INSERT INTO ho_khau(ma_ho,tao_luc) VALUES (?,UTC_TIMESTAMP(3))", "YC-" + suffix);
+            return db.insert("""
+                    INSERT INTO phan_anh_cu_dan(tai_khoan_id,ho_khau_id,loai,noi_dung)
+                    VALUES (?,?,'KHAC','Vòi nước bị rò tại căn 302')
+                    """, resident.id(), home);
+        });
+        String base = "/thiet-bi/cong-viec";
+        mvc.perform(get(base+"/them").with(as(operator)).param("feedbackId",""+request))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("PA-"+request)));
+        var task = new JobInput(null,"Sửa vòi nước căn 302",eight,eight.plusHours(1),tech1.id(),"");
+        assertThatThrownBy(() -> service.createJob(operator,task)).isInstanceOf(IllegalArgumentException.class);
+        mvc.perform(post(base).with(as(operator)).with(csrf()).param("description",task.description())
+                        .param("feedbackId",""+request).param("start",eight.toString()).param("end",eight.plusHours(1).toString())
+                        .param("technicianId",""+tech1.id()))
+                .andExpect(flash().attributeExists("success"));
+        var item = feedback.forAssignment(request);
+        assertThat(item.openJob()).isTrue();
+        long id = item.jobId();
+        mvc.perform(get(base+"/"+id).with(as(operator))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("PA-"+request)));
+        mvc.perform(get(base+"/"+id+"/sua").with(as(operator))).andExpect(status().isOk());
+        mvc.perform(get("/ky-thuat/cong-viec/"+id).with(as(tech1))).andExpect(status().isOk());
+        assertThatThrownBy(() -> service.createJob(admin,new JobInput(null,"Xử lý",eight.plusHours(2),
+                eight.plusHours(3),tech2.id(),""),request)).isInstanceOf(IllegalArgumentException.class);
+        var closed = ResidentFeedback.State.DA_XU_LY;
+        assertThatThrownBy(() -> feedback.respond(request,admin.id(),closed,"Đã xong",null))
+                .isInstanceOf(IllegalStateException.class);
+        service.start(tech1,id,0);
+        service.complete(tech1,id,1,"Đã thay gioăng");
+        assertThat(feedback.forAssignment(request).result()).isEqualTo("Đã thay gioăng");
+        assertThat(feedback.forAssignment(request).response()).isNull();
+        assertThatThrownBy(() -> feedback.respond(request,admin.id(),closed," ",null)).isInstanceOf(IllegalArgumentException.class);
+        feedback.respond(request,admin.id(),closed,"Đã sửa vòi nước.",ResidentFeedback.Kind.KY_THUAT);
+        assertThat(feedback.forAssignment(request).kind()).isEqualTo(ResidentFeedback.Kind.KY_THUAT);
+        assertThat(feedback.forAssignment(request).canAssign()).isFalse();
+        assertThatThrownBy(() -> service.createJob(operator,task,request)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(this.<List<Long>>sql(db -> db.rows("SELECT id FROM thong_bao_cu_dan WHERE loai='PHAN_ANH' AND nguon_id=?",
+                r -> r.getLong(1),request))).hasSize(1);
+    }
+
     private AccountIdentity issueAndActivate(String name) throws Exception {
         mvc.perform(post("/dang-ky").with(csrf()).param("username",name).param("displayName",name).param("email",name+"@example.test"))
                 .andExpect(redirectedUrl("/dang-ky?daGui"));
@@ -310,7 +355,8 @@ class EquipmentMaintenanceMySqlTest {
         }finally{start.countDown();pool.shutdownNow();}
     }
     @Configuration(proxyBeanMethods=false) @Profile("equipment-test") @EnableAutoConfiguration
-    @Import({SecurityConfiguration.class,MaintenanceController.class,PublicAccountController.class,WorkspaceController.class,
+    @Import({SecurityConfiguration.class,MaintenanceController.class,
+            ResidentFeedback.class,PublicAccountController.class,WorkspaceController.class,
             PersonalAccountController.class,PaymentSlips.class})
     static class TrialConfig {
         @Bean DataSource dataSource(){

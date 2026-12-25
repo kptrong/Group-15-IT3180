@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class MaintenanceControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean MaintenanceService maintenance;
+    @MockitoBean vn.edu.hust.it3180.bluemoon.resident.ResidentFeedback feedback;
     @MockitoBean AccountService accounts;
     @MockitoBean PaymentSlips slips;
     private static final AccountIdentity ADMIN = identity(1, AccountIdentity.Role.CAP_TAI_KHOAN);
@@ -39,7 +40,7 @@ class MaintenanceControllerTest {
     private static final AccountIdentity RESIDENT = identity(4, AccountIdentity.Role.RESIDENT);
     private final LocalDateTime time = LocalDateTime.of(2026,12,28,8,0);
     private final Device device = new Device(1,"TB-TM-01","Thang máy số 1","Thang máy","Sảnh A",LocalDate.of(2026,1,1),"",DeviceStatus.DANG_HOAT_DONG,0);
-    private final Job job = new Job(8,1,"TB-TM-01","Thang máy số 1","Sảnh A","Kiểm tra cảm biến",time,time.plusHours(2),3L,"KT01","",JobStatus.DA_PHAN_CONG,null,null,null,null,0);
+    private final Job job = new Job(8,1L,"TB-TM-01","Thang máy số 1","Sảnh A","Kiểm tra cảm biến",time,time.plusHours(2),3L,"KT01","",JobStatus.DA_PHAN_CONG,null,null,null,null,0,null);
 
     @BeforeEach
     void defaults() throws Exception {

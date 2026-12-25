@@ -70,15 +70,17 @@ public class ResidentSupportController {
     String queue(@AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
         model.addAttribute("account", account);
         model.addAttribute("feedback", feedback.queue());
+        model.addAttribute("kinds", ResidentFeedback.Kind.values());
         return "feedback-queue";
     }
 
     @PostMapping(QUEUE + "/{id}/xu-ly")
     String respond(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                   @RequestParam(required = false) ResidentFeedback.Kind kind,
                    @RequestParam ResidentFeedback.State state, @RequestParam(defaultValue = "") String response,
                    RedirectAttributes redirect) throws SQLException {
         try {
-            feedback.respond(id, account.id(), state, response);
+            feedback.respond(id, account.id(), state, response, kind);
             redirect.addFlashAttribute("success", "Đã cập nhật phản ánh PA-" + id + ".");
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             redirect.addFlashAttribute("error", invalid.getMessage());

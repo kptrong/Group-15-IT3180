@@ -6,6 +6,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.billing.ParkingRegistrations;
@@ -69,6 +71,37 @@ public class ParkingController {
             redirect.addFlashAttribute("form", form);
         }
         return REDIRECT;
+    }
+
+    @GetMapping("/{id}/the")
+    String cards(@PathVariable long id, @AuthenticationPrincipal AccountIdentity actor, Model model) throws SQLException {
+        try {
+            model.addAttribute("history", parking.history(id));
+        } catch (IllegalArgumentException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage());
+        }
+        model.addAttribute("id", id);
+        model.addAttribute("account", actor);
+        model.addAttribute("today", HouseholdService.today());
+        return "parking-cards";
+    }
+
+    @PostMapping("/{id}/the")
+    String changeCard(@PathVariable long id, @RequestParam long cardId,
+                      @RequestParam ParkingRegistrations.CardAction action,
+                      @RequestParam(defaultValue = "") String reason, @AuthenticationPrincipal AccountIdentity actor,
+                      RedirectAttributes redirect) throws SQLException {
+        try {
+            parking.changeCard(id, cardId, action, reason, actor);
+            redirect.addFlashAttribute("success", switch (action) {
+                case CAP -> "Đã cấp thẻ gửi xe.";
+                case KHOA -> "Đã khóa thẻ gửi xe.";
+                case CAP_LAI -> "Đã cấp thẻ mới và vô hiệu hóa thẻ cũ.";
+            });
+        } catch (IllegalArgumentException invalid) {
+            redirect.addFlashAttribute("error", invalid.getMessage());
+        }
+        return REDIRECT + "/" + id + "/the";
     }
 
     @PostMapping("/{id}/ngung-gui")

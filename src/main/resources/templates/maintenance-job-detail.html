@@ -4,7 +4,10 @@
 <body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
 <main class="workspace-content maintenance-content"><h1 th:text="|BT-${job.id} · ${job.deviceName}|"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
 <section class="panel"><p th:if="${job.overdue(now)}" class="notice maintenance-overdue" role="status">Công việc quá hạn, cần xử lý.</p>
-<dl class="facts"><dt>Thiết bị</dt><dd><a th:href="${deviceBase + '/' + job.deviceId}" th:text="${job.deviceCode}"></a></dd><dt>Vị trí</dt><dd th:text="${job.location}"></dd>
+<dl class="facts"><dt th:if="${job.feedbackId != null}">Phản ánh</dt>
+    <dd th:if="${job.feedbackId != null}"><a th:if="${manager}" th:href="@{/cu-tru/phan-anh} + '#pa-' + ${job.feedbackId}" th:text="|PA-${job.feedbackId} · Phản hồi cư dân|"></a>
+        <span th:unless="${manager}" th:text="|PA-${job.feedbackId}|"></span></dd>
+    <dt th:if="${job.deviceId != null}">Thiết bị</dt><dd th:if="${job.deviceId != null}"><a th:href="${deviceBase + '/' + job.deviceId}" th:text="${job.deviceCode}"></a></dd><dt>Vị trí</dt><dd th:text="${job.location}"></dd>
     <dt>Nội dung</dt><dd class="maintenance-text" th:text="${job.description}"></dd><dt>Người phụ trách</dt><dd th:text="${job.technicianName ?: 'Chưa phân công'}"></dd>
     <dt>Trạng thái</dt><dd th:text="${job.status.label()}"></dd><dt>Bắt đầu dự kiến</dt><dd th:text="${#temporals.format(job.start,'dd/MM/yyyy HH:mm')}"></dd><dt>Kết thúc dự kiến</dt><dd th:text="${#temporals.format(job.end,'dd/MM/yyyy HH:mm')}"></dd>
     <dt>Bắt đầu thực tế</dt><dd th:text="${job.actualStart == null ? '—' : #temporals.format(job.actualStart,'dd/MM/yyyy HH:mm:ss')}"></dd><dt>Kết thúc thực tế</dt><dd th:text="${job.actualEnd == null ? '—' : #temporals.format(job.actualEnd,'dd/MM/yyyy HH:mm:ss')}"></dd>

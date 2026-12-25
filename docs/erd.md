@@ -345,3 +345,9 @@ Khóa ngoại giữ lịch sử; không có luồng xóa. CHECK bảo đảm k�
 
 Trong ba bảng V11, mọi `DATETIME(3)` dùng giờ dân sự `Asia/Ho_Chi_Minh` (UTC+7), cả lịch nhập, mốc thực tế và nhật ký; Java lấy thời gian qua `Clock` cùng múi giờ. Các bảng tài khoản, thu phí và cư trú hiện có giữ quy ước thời gian cũ. Chi tiết trạng thái và giả định: [module bảo trì](equipment-maintenance.md).
 
+## 9. Phản ánh, thẻ gửi xe và biên lai
+
+- **Công việc dịch vụ (V12).** `cong_viec_bao_tri.phan_anh_id` là FK tùy chọn về `phan_anh_cu_dan.id`. Công việc phải có thiết bị, phản ánh hoặc cả hai. Quan hệ phản ánh–công việc là 1–N theo lịch sử. Cột sinh `phan_anh_dang_mo` có khóa duy nhất để mỗi phản ánh chỉ có một việc mở. Loại phản ánh thêm `KY_THUAT`.
+- **Thẻ gửi xe (V12).** `the_gui_xe.id` là PK và tạo mã hiển thị `TX-<id>`. `dang_ky_id` là FK về `dang_ky_gui_xe`, quan hệ 1–N qua các lần cấp. Cột sinh `dang_ky_hien_tai` có khóa duy nhất. Thẻ lưu thời điểm cấp, khóa, thay thế theo UTC, lý do khóa và FK đến tài khoản cấp hoặc khóa. Cấp lại đánh dấu thẻ đã khóa là đã thay thế rồi ghi thẻ mới trong cùng giao dịch.
+- **Biên lai.** Dùng `NT-<giao_dich_nop_tien.id>` cho từng giao dịch đã duyệt và `PT-<phieu_thu.id>` cho lần thu trực tiếp lưu ở `thanh_toan_phieu`. Số tiền trên biên lai lấy từ lần thu tương ứng, còn số dư và trạng thái tổng vẫn lấy theo phiếu.
+

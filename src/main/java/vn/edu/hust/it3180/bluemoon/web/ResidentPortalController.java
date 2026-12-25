@@ -67,6 +67,8 @@ public class ResidentPortalController {
         boolean hasHome = portal.household(account.id(), day).isPresent();
         model.addAttribute("hasHome", hasHome);
         model.addAttribute("types", parking.types());
+        model.addAttribute("parkingCards", portal.parkingCards(account.id(), day));
+        model.addAttribute("today", day);
         var items = parkingRequests.forResident(account.id(), day, 100, id);
         if (id != null && items.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         model.addAttribute("parkingRequests", items);
@@ -127,6 +129,15 @@ public class ResidentPortalController {
         return view(model, "slips", "Phiếu phí của tôi");
     }
 
+    @GetMapping("/phieu-phi/{id}/bien-lai/{reference}")
+    String receipt(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                   @PathVariable String reference, Model model) throws SQLException {
+        var detail = portal.slip(account.id(), HouseholdService.today(), id)
+                .orElseThrow(PaymentReceipt::missing);
+        return PaymentReceipt.render(model, detail.entries(), reference, detail.householdCode(),
+                detail.slip().typeName(), detail.slip().period(), HOME + "/phieu-phi/" + id);
+    }
+
     @GetMapping("/phieu-phi/{id}")
     String slip(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
                 @RequestParam(required = false) String qrDemo, Model model)
@@ -136,6 +147,7 @@ public class ResidentPortalController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu."));
         model.addAttribute("slip", detail.slip());
         model.addAttribute("paymentEntries", detail.entries());
+        model.addAttribute("receiptBase", HOME + "/phieu-phi/" + id + "/bien-lai/");
         if (qrDemo != null) {
             try {
                 model.addAttribute("transfer", declarations.transferDraft(account.id(), day, id, qrDemo));

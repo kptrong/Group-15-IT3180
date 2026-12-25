@@ -3,6 +3,7 @@ package vn.edu.hust.it3180.bluemoon.billing;
 import java.io.ByteArrayInputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -34,11 +35,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
 import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
 import vn.edu.hust.it3180.bluemoon.household.ResidentPortal;
+import vn.edu.hust.it3180.bluemoon.maintenance.MaintenanceService;
 import vn.edu.hust.it3180.bluemoon.payment.Contributions;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentActions;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentDeclarations;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 import vn.edu.hust.it3180.bluemoon.web.PaymentController;
+import vn.edu.hust.it3180.bluemoon.web.MaintenanceController;
 import vn.edu.hust.it3180.bluemoon.web.PaymentDeclarationReviewController;
 import vn.edu.hust.it3180.bluemoon.web.PublicAccountController;
 import vn.edu.hust.it3180.bluemoon.web.ParkingRequestReviewController;
@@ -217,6 +220,8 @@ class ResidentPortalMySqlTest {
             mvc.perform(get(BILLS + "/" + aPaid).session(sessionA))
                     .andExpect(content().string(containsString("750.000")))
                     .andExpect(content().string(not(containsString("Nội bộ không hiển thị"))));
+            mvc.perform(get(BILLS + "/" + aPaid + "/bien-lai/PT-" + aPaid).session(sessionA))
+                    .andExpect(status().isOk()).andExpect(content().string(containsString("750.000")));
             mvc.perform(get(BILLS + "/" + aCancelled).session(sessionA))
                     .andExpect(content().string(containsString("Đã hủy")))
                     .andExpect(content().string(not(containsString("654.321"))));
@@ -308,18 +313,27 @@ class ResidentPortalMySqlTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post(queue + "/" + id).session(admin).param("decision", "approve"))
                 .andExpect(status().isForbidden());
+        String receipt = detail + "/bien-lai/NT-" + id;
+        mvc.perform(get(receipt).session(a)).andExpect(status().isNotFound());
         var slips = new PaymentSlips(dataSource);
         assertPaymentTotals(slips, month, today, "0", "100000", "100000");
         for (int i = 0; i < 2; i++) {
             mvc.perform(post(queue + "/" + id).session(admin).with(csrf()).param("decision", "approve"))
                     .andExpect(redirectedUrl(queue));
         }
+        mvc.perform(get(receipt).session(a)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("30.000")))
+                .andExpect(content().string(containsString("NT-" + id)));
+        mvc.perform(get(receipt).session(b)).andExpect(status().isNotFound());
+        mvc.perform(get(detail + "/bien-lai/PT-" + bill).session(a)).andExpect(status().isNotFound());
+        mvc.perform(get("/thu-phi/" + bill + "/bien-lai/NT-" + id).session(operator)).andExpect(status().isOk());
         assertPaymentTotals(slips, month, today, "30000", "70000", "70000");
         assertThat(slips.find(bill, today)).hasValueSatisfying(item -> {
             assertThat(item.status()).isEqualTo(PaymentSlips.Status.QUA_HAN);
             assertThat(item.paidAmount()).isEqualByComparingTo("30000");
             assertThat(item.remainingAmount()).isEqualByComparingTo("70000");
         });
+        mvc.perform(get(detail).session(a)).andExpect(content().string(containsString(receipt)));
         mvc.perform(get(detail).session(a)).andExpect(content().string(containsString("70.000")))
                 .andExpect(content().string(containsString("Đã thu")));
         mvc.perform(get("/thu-phi").session(operator).param("ky", month.toString()).param("trangThai", "CO_TIEN_THU"))
@@ -337,6 +351,11 @@ class ResidentPortalMySqlTest {
         mvc.perform(post(collect).session(operator).with(csrf()).param("ngayThu", today.toString()))
                 .andExpect(redirectedUrl("/thu-phi/" + bill + "?daThuTruoc"));
         assertPaymentTotals(slips, month, today, "100000", "0", "0");
+        String balanceReference = slips.paymentHistory(bill).get(0).reference();
+        assertThat(balanceReference).startsWith("NT-").isNotEqualTo("NT-" + id);
+        mvc.perform(get(detail + "/bien-lai/" + balanceReference).session(a)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("70.000")));
+        mvc.perform(get(receipt).session(a)).andExpect(content().string(containsString("30.000")));
         assertThat(slips.paymentHistory(bill)).extracting(PaymentDeclarations.Entry::amount)
                 .containsExactly(BigDecimal.valueOf(70000), BigDecimal.valueOf(30000));
         mvc.perform(get("/thu-phi/" + bill).session(operator))
@@ -515,13 +534,40 @@ class ResidentPortalMySqlTest {
             throws Exception {
         String form = "/cu-dan/phan-anh";
         String inbox = "/cu-dan/thong-bao";
-        mvc.perform(post(form).session(a).with(csrf()).param("kind", "GUI_XE").param("text", "Cửa <b>hỏng</b>"))
+        long technician = staff(db, "test-technician", "KY_THUAT_VIEN");
+        var techSession = login("test-technician", "/ky-thuat/cong-viec");
+        mvc.perform(post(form).session(a).with(csrf()).param("kind", "KHAC").param("text", "Cửa <b>hỏng</b>"))
                 .andExpect(redirectedUrl(form));
         long id = db.rows("SELECT id FROM phan_anh_cu_dan", r -> r.getLong(1)).get(0);
+        mvc.perform(get("/cu-tru/phan-anh").session(operator)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("feedbackId=" + id)));
         mvc.perform(get(form).session(a)).andExpect(content().string(containsString("&lt;b&gt;")));
         mvc.perform(get(form).session(b).param("id", Long.toString(id))).andExpect(status().isNotFound());
+        String review = "/cu-tru/phan-anh/" + id + "/xu-ly";
+        mvc.perform(post(review).session(operator).with(csrf()).param("kind", "KY_THUAT").param("state", "DANG_XU_LY"))
+                .andExpect(flash().attributeExists("success"));
+        String jobs = "/thiet-bi/cong-viec";
+        mvc.perform(get(jobs + "/them").session(operator).param("feedbackId", Long.toString(id)))
+                .andExpect(content().string(containsString("Kỹ thuật / Dịch vụ")));
+        var start = LocalDateTime.of(HouseholdService.today(), java.time.LocalTime.of(8, 0));
+        mvc.perform(post(jobs).session(operator).with(csrf()).param("feedbackId", Long.toString(id))
+                        .param("technicianId", Long.toString(technician)).param("description", "Kiểm tra cửa")
+                        .param("start", start.toString()).param("end", start.plusHours(1).toString()))
+                .andExpect(redirectedUrlPattern(jobs + "/*"));
+        long jobId = db.rows("SELECT id FROM cong_viec_bao_tri WHERE phan_anh_id=?", row -> row.getLong(1), id).get(0);
+        String task = "/ky-thuat/cong-viec/" + jobId;
+        mvc.perform(get(task).session(a)).andExpect(status().isForbidden());
+        mvc.perform(get(task).session(techSession)).andExpect(content().string(containsString("Kiểm tra cửa")));
+        mvc.perform(post(task + "/bat-dau").session(techSession).with(csrf()).param("version", "0"))
+                .andExpect(flash().attributeExists("success"));
+        mvc.perform(post(task + "/hoan-thanh").session(techSession).with(csrf()).param("version", "1")
+                        .param("result", "Đã thay bản lề"))
+                .andExpect(flash().attributeExists("success"));
+        mvc.perform(get(form).session(a).param("id", Long.toString(id)))
+                .andExpect(content().string(containsString("chờ ban quản lý phản hồi")))
+                .andExpect(content().string(not(containsString("Đã thay bản lề"))));
         for (int i = 0; i < 2; i++) {
-            mvc.perform(post("/cu-tru/phan-anh/" + id + "/xu-ly").session(operator).with(csrf())
+            mvc.perform(post(review).session(operator).with(csrf())
                             .param("state", "DA_XU_LY").param("response", "Đã sửa cửa"))
                     .andExpect(redirectedUrl("/cu-tru/phan-anh"));
         }
@@ -683,6 +729,7 @@ class ResidentPortalMySqlTest {
     @Profile("resident-portal-test")
     @EnableAutoConfiguration
     @Import({SecurityConfiguration.class, PublicAccountController.class, WorkspaceController.class,
+            MaintenanceController.class, MaintenanceService.class,
             ResidentPortalController.class, ResidentPortal.class, HouseholdService.class, PaymentSlips.class,
             ParkingRegistrations.class, ParkingRequests.class, ParkingRequestReviewController.class,
             ResidentFeedback.class, ResidentNotifications.class, ResidentSupportController.class,

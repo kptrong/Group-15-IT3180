@@ -9,6 +9,7 @@ import java.util.Optional;
 import javax.sql.DataSource;
 
 import org.springframework.stereotype.Service;
+import vn.edu.hust.it3180.bluemoon.billing.BillingSql;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentDeclarations;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips.ResidentFilter;
@@ -34,11 +35,25 @@ public class ResidentPortal {
                 household.code(), slips.searchForHousehold(db, household.id(), filter, asOf))));
     }
 
+    public record ParkingCard(String plate, Long cardId, boolean locked, LocalDate start, LocalDate end) {}
+
+    public List<ParkingCard> parkingCards(long accountId, LocalDate day) throws SQLException {
+        return read(accountId, day, (db, household) -> Optional.of(new BillingSql(db).rows("""
+                SELECT p.bien_so,c.id,c.khoa_luc IS NOT NULL,d.tu_ngay,d.den_ngay
+                FROM dang_ky_gui_xe d JOIN phuong_tien p ON p.id=d.phuong_tien_id
+                LEFT JOIN the_gui_xe c ON c.dang_ky_hien_tai=d.id
+                WHERE d.ho_khau_id=? AND (d.den_ngay IS NULL OR d.den_ngay>=?)
+                ORDER BY d.tu_ngay DESC,d.id DESC
+                """, r -> new ParkingCard(r.getString(1), r.getObject(2, Long.class), r.getBoolean(3),
+                        r.getObject(4, LocalDate.class), r.getObject(5, LocalDate.class)), household.id(), day)))
+                .orElseGet(List::of);
+    }
+
     public Optional<SlipDetail> slip(long accountId, LocalDate asOf, long slipId) throws SQLException {
         return read(accountId, asOf, (db, household) -> {
             var slip = slips.findForHousehold(db, household.id(), slipId, asOf);
             return slip.isEmpty() ? Optional.empty()
-                    : Optional.of(new SlipDetail(slip.get(), PaymentDeclarations.history(db, slipId)));
+                    : Optional.of(new SlipDetail(slip.get(), PaymentDeclarations.history(db, slipId), household.code()));
         });
     }
 
@@ -137,5 +152,5 @@ public class ResidentPortal {
 
     public record SlipList(String householdCode, List<ResidentSlip> slips) {}
 
-    public record SlipDetail(ResidentSlip slip, List<PaymentDeclarations.Entry> entries) {}
+    public record SlipDetail(ResidentSlip slip, List<PaymentDeclarations.Entry> entries, String householdCode) {}
 }

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Thẻ gửi xe · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content" th:with="card=${history.latest()},expired=${history.expired(today)}">
+        <h1>Thẻ gửi xe</h1>
+        <nav th:replace="~{residence-fragments :: tabs('parking')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <section class="panel maintenance-form">
+            <h2 th:text="|${history.plate} · Hộ ${history.household}|"></h2>
+            <p th:text="|Đăng ký #${id} từ ${#temporals.format(history.start,'dd/MM/yyyy')}${history.end == null ? '' : ' đến hết ' + #temporals.format(history.end,'dd/MM/yyyy')}|"></p>
+            <p th:if="${card != null}"><strong th:text="|TX-${card.id}|"></strong> ·
+                <span th:text="${expired ? 'Hết hạn' : (card.lockedAt != null ? 'Đã khóa' :
+                        (today.isBefore(history.start) ? 'Chưa có hiệu lực' : 'Đang sử dụng'))}"></span></p>
+            <p th:if="${card == null}" th:text="${expired ? 'Đăng ký đã hết hạn.' : 'Chưa cấp thẻ cho xe này.'}"></p>
+            <form class="fields" th:unless="${expired}" method="post" th:action="@{/cu-tru/phuong-tien/{id}/the(id=${id})}">
+                <input type="hidden" name="cardId" th:value="${card == null ? 0 : card.id}">
+                <button class="button primary" th:if="${card == null}" name="action" value="CAP">Cấp thẻ</button>
+                <th:block th:if="${card != null and card.lockedAt == null}">
+                    <label for="reason">Lý do khóa</label>
+                    <input id="reason" name="reason" required maxlength="255" placeholder="Ví dụ: Cư dân báo mất thẻ">
+                    <button class="button outline danger" name="action" value="KHOA">Khóa thẻ</button>
+                </th:block>
+                <th:block th:if="${card != null and card.lockedAt != null}">
+                    <p class="form-hint" th:text="|Đã khóa: ${card.reason}. Thẻ cũ sẽ hết hiệu lực vĩnh viễn khi cấp lại.|"></p>
+                    <button class="button primary" name="action" value="CAP_LAI">Cấp lại thẻ</button>
+                </th:block>
+            </form>
+            <p class="form-hint">Khóa thẻ vẫn giữ đăng ký và phí gửi xe. Chọn Ngừng gửi nếu hộ kết thúc dịch vụ.</p>
+            <a class="button outline" th:href="@{/cu-tru/phuong-tien(bienSo=${history.plate})}">Về danh sách xe</a>
+        </section>
+        <section class="panel" th:unless="${#lists.isEmpty(history.cards)}">
+            <h2>Lịch sử thẻ</h2>
+            <div class="table-wrap"><table>
+                <thead><tr><th>Mã thẻ</th><th>Cấp bởi</th><th>Thời điểm cấp (UTC)</th><th>Khóa bởi</th><th>Thời điểm khóa (UTC)</th><th>Lý do</th><th>Thay thế (UTC)</th></tr></thead>
+                <tbody><tr th:each="item : ${history.cards}">
+                    <td th:text="|TX-${item.id}|"></td><td th:text="${item.issuedBy}"></td>
+                    <td th:text="${#temporals.format(item.issuedAt,'dd/MM/yyyy HH:mm')}"></td>
+                    <td th:text="${item.lockedBy ?: '—'}"></td>
+                    <td th:text="${item.lockedAt == null ? '—' : #temporals.format(item.lockedAt,'dd/MM/yyyy HH:mm')}"></td>
+                    <td class="maintenance-text" th:text="${item.reason ?: '—'}"></td>
+                    <td th:text="${item.replacedAt == null ? '—' : #temporals.format(item.replacedAt,'dd/MM/yyyy HH:mm')}"></td>
+                </tr></tbody>
+            </table></div>
+        </section>
+    </main>
+</div>
+</body>
+</html>
