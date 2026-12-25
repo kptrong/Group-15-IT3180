@@ -56,4 +56,57 @@ class ResidentServiceTest {
                     assertThat(validation.fieldErrors()).containsKeys("identityNumber", "birthDate");
                 });
     }
+
+    @Test
+    void validateRejectsOversizedFields() {
+        assertThatThrownBy(() -> ResidentService.validate(
+                null,
+                "A".repeat(121),
+                null,
+                null,
+                "0".repeat(21),
+                "N".repeat(256)))
+                .isInstanceOf(ResidentService.FieldValidationException.class)
+                .satisfies(ex -> {
+                    var validation = (ResidentService.FieldValidationException) ex;
+                    assertThat(validation.fieldErrors()).containsKeys("name", "phone", "note");
+                });
+    }
+
+    @Test
+    void validateStayAcceptsHalfOpenDatesAndRejectsInvalidRanges() {
+        assertThat(ResidentService.validateStay(
+                "TAM_VANG", LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 5), "  Đi công tác  "))
+                .isEqualTo("Đi công tác");
+
+        assertThatThrownBy(() -> ResidentService.validateStay(
+                "TAM_VANG", LocalDate.of(2026, 12, 5), LocalDate.of(2026, 12, 5), "Trùng ngày"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Ngày kết thúc phải sau ngày bắt đầu");
+
+        assertThatThrownBy(() -> ResidentService.validateStay(
+                "KHAC", LocalDate.of(2026, 12, 2), null, "Lý do"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Loại hồ sơ không hợp lệ");
+
+        assertThatThrownBy(() -> ResidentService.validateStay(
+                "TAM_TRU", LocalDate.of(2026, 12, 2), null, "   "))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Lý do là bắt buộc");
+    }
+
+    @Test
+    void validateChangeRejectsNullTypeAndOversizedReason() {
+        assertThat(ResidentService.validateChange("CHUYEN_DEN", LocalDate.of(2026, 12, 2), "   "))
+                .isNull();
+
+        assertThatThrownBy(() -> ResidentService.validateChange(null, LocalDate.of(2026, 12, 2), "Lý do"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Loại biến động không hợp lệ");
+
+        assertThatThrownBy(() -> ResidentService.validateChange(
+                "DOI_CHU_HO", LocalDate.of(2026, 12, 2), "X".repeat(256)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("255");
+    }
 }

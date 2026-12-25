@@ -28,6 +28,7 @@
             <a th:href="@{/cu-tru/nhan-khau/{id}/bien-dong(id=${resident.id})}"
                th:aria-current="${detailPage == 'CHANGES' ? 'page' : null}">Biến động</a>
         </nav>
+        <p class="notice success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 
         <div class="resident-detail-content">
@@ -118,7 +119,8 @@
                                 <strong th:text="${stay.type == 'TAM_TRU' ? 'Tạm trú' : 'Tạm vắng'}"></strong>
                                 <span class="resident-detail-meta"
                                       th:text="|${#temporals.format(stay.start, 'dd/MM/yyyy')} – ${stay.end == null ? 'Chưa kết thúc' : #temporals.format(stay.end, 'dd/MM/yyyy')}|"></span>
-                                <span class="resident-detail-meta" th:if="${stay.householdId > 0}" th:text="|Hộ ID ${stay.householdId}|"></span>
+                                <span class="resident-detail-meta" th:if="${stay.householdId > 0}"
+                                      th:text="${stay.householdCode != null ? 'Hộ ' + stay.householdCode : 'Hộ ID ' + stay.householdId}"></span>
                                 <p class="portal-text" th:text="${stay.reason}"></p>
                                 <form class="end-record" th:if="${stay.end == null}" method="post"
                                       th:action="@{/cu-tru/nhan-khau/{id}/ho-so-cu-tru/{stayId}/ket-thuc(id=${resident.id},stayId=${stay.id})}">
@@ -171,6 +173,10 @@
                                 <p class="form-hint" th:if="${#lists.isEmpty(history.stays)}">Không có hồ sơ hiệu lực.</p>
                                 <div class="timeline" th:each="stay : ${history.stays}">
                                     <strong th:text="${stay.type == 'TAM_TRU' ? 'Tạm trú' : 'Tạm vắng'}"></strong>
+                                    <span class="resident-detail-meta"
+                                          th:text="|${#temporals.format(stay.start, 'dd/MM/yyyy')} – ${stay.end == null ? 'Chưa kết thúc' : #temporals.format(stay.end, 'dd/MM/yyyy')}|"></span>
+                                    <span class="resident-detail-meta" th:if="${stay.householdId > 0}"
+                                          th:text="${stay.householdCode != null ? 'Hộ ' + stay.householdCode : 'Hộ ID ' + stay.householdId}"></span>
                                     <p class="portal-text" th:text="${stay.reason}"></p>
                                 </div>
                             </div>

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 
@@ -59,11 +60,19 @@ public class ResidentController {
     }
 
     @GetMapping(DETAIL)
-    String detail(@PathVariable long id, @RequestParam(required = false) LocalDate asOf,
+    String detail(@PathVariable long id, @RequestParam(defaultValue = "") String asOf,
                   @AuthenticationPrincipal AccountIdentity account, Model model)
             throws SQLException {
-        if (asOf != null) return "redirect:" + HISTORY + "?asOf=" + asOf;
-        return populateDetail(id, account, model, DetailPage.PROFILE, null, Map.of(), null);
+        try {
+            LocalDate parsedAsOf = parseOptionalDate(asOf);
+            if (parsedAsOf != null) {
+                return "redirect:" + HISTORY + "?asOf=" + parsedAsOf;
+            }
+            return populateDetail(id, account, model, DetailPage.PROFILE, null, Map.of(), null);
+        } catch (DateTimeParseException invalidDate) {
+            return populateDetail(id, account, model, DetailPage.HISTORY,
+                    "Ngày tra cứu không đúng định dạng YYYY-MM-DD.", Map.of(), null);
+        }
     }
 
     @GetMapping(STAYS)
@@ -73,9 +82,14 @@ public class ResidentController {
     }
 
     @GetMapping(HISTORY)
-    String householdHistory(@PathVariable long id, @RequestParam(required = false) LocalDate asOf,
+    String householdHistory(@PathVariable long id, @RequestParam(defaultValue = "") String asOf,
                             @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
-        return populateDetail(id, account, model, DetailPage.HISTORY, null, Map.of(), asOf);
+        try {
+            return populateDetail(id, account, model, DetailPage.HISTORY, null, Map.of(), parseOptionalDate(asOf));
+        } catch (DateTimeParseException invalidDate) {
+            return populateDetail(id, account, model, DetailPage.HISTORY,
+                    "Ngày tra cứu không đúng định dạng YYYY-MM-DD.", Map.of(), null);
+        }
     }
 
     @GetMapping(CHANGES)
@@ -154,6 +168,7 @@ public class ResidentController {
                   @RequestParam(defaultValue = "") String phone,
                   @RequestParam(defaultValue = "") String note,
                   @AuthenticationPrincipal AccountIdentity account,
+                  RedirectAttributes redirectAttributes,
                   Model model) throws SQLException {
         LocalDate parsedBirthDate;
         try {
@@ -166,6 +181,7 @@ public class ResidentController {
 
         try {
             residents.save(id, name, identityNumber, parsedBirthDate, phone, note);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật thông tin nhân khẩu.");
             return "redirect:" + DETAIL;
         } catch (ResidentService.FieldValidationException validation) {
             return populateDetail(id, account, model, DetailPage.PROFILE, validation.getMessage(), validation.fieldErrors(), null);
@@ -177,10 +193,12 @@ public class ResidentController {
     @PostMapping(STAYS)
     String addStay(@PathVariable long id, @RequestParam String type, @RequestParam LocalDate start,
                    @RequestParam(required = false) LocalDate end, @RequestParam(required = false) Long householdId,
-                   @RequestParam String reason, @AuthenticationPrincipal AccountIdentity account, Model model)
+                   @RequestParam String reason, @AuthenticationPrincipal AccountIdentity account,
+                   RedirectAttributes redirectAttributes, Model model)
             throws SQLException {
         try {
             residents.addStay(id, householdId, type, start, end, reason, account.id());
+            redirectAttributes.addFlashAttribute("successMessage", "Đã ghi hồ sơ tạm trú / tạm vắng.");
             return "redirect:" + STAYS;
         } catch (IllegalArgumentException error) {
             return populateDetail(id, account, model, DetailPage.STAYS, error.getMessage(), Map.of(), null);
@@ -189,9 +207,11 @@ public class ResidentController {
 
     @PostMapping(STAYS + "/{stayId}/ket-thuc")
     String closeStay(@PathVariable long id, @PathVariable long stayId, @RequestParam LocalDate end,
-                     @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+                     @AuthenticationPrincipal AccountIdentity account,
+                     RedirectAttributes redirectAttributes, Model model) throws SQLException {
         try {
             residents.closeStay(id, stayId, end);
+            redirectAttributes.addFlashAttribute("successMessage", "Đã cập nhật ngày kết thúc hồ sơ cư trú.");
             return "redirect:" + STAYS;
         } catch (IllegalArgumentException error) {
             return populateDetail(id, account, model, DetailPage.STAYS, error.getMessage(), Map.of(), null);
@@ -201,9 +221,11 @@ public class ResidentController {
     @PostMapping(CHANGES)
     String addChange(@PathVariable long id, @RequestParam String type, @RequestParam LocalDate effective,
                      @RequestParam(required = false) Long householdId, @RequestParam(required = false) String reason,
-                     @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+                     @AuthenticationPrincipal AccountIdentity account,
+                     RedirectAttributes redirectAttributes, Model model) throws SQLException {
         try {
             residents.addChange(id, householdId, type, effective, reason, account.id());
+            redirectAttributes.addFlashAttribute("successMessage", "Đã ghi nhận biến động nhân khẩu.");
             return "redirect:" + CHANGES;
         } catch (IllegalArgumentException error) {
             return populateDetail(id, account, model, DetailPage.CHANGES, error.getMessage(), Map.of(), null);

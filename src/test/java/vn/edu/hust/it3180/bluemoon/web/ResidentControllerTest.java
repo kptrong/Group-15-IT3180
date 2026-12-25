@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.hamcrest.Matcher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -21,15 +21,18 @@ import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
@@ -137,8 +140,10 @@ class ResidentControllerTest {
         String path = "/cu-tru/nhan-khau/10";
         var resident = new ResidentService.Resident(10L, "Nguyễn Minh An", "990000000001",
                 LocalDate.of(1990, 4, 12), "0900000001", null);
-        var openStay = new ResidentService.StayRecord(3L, 1L, "TAM_TRU", date.minusDays(1), null, "Ở với người thân");
-        var closedStay = new ResidentService.StayRecord(4L, 0L, "TAM_VANG", date.minusDays(5), date, "Đi du lịch");
+        var openStay = new ResidentService.StayRecord(
+                3L, 1L, "BM-H01", "TAM_TRU", date.minusDays(1), null, "Ở với người thân");
+        var closedStay = new ResidentService.StayRecord(
+                4L, 0L, null, "TAM_VANG", date.minusDays(5), date, "Đi du lịch");
         var membership = new ResidentService.Membership(1L, "BM-H01", "CHU_HO", null, date.minusMonths(1), null);
         when(residents.find(10L)).thenReturn(resident);
         when(residents.stays(10L)).thenReturn(List.of(openStay, closedStay));
@@ -159,6 +164,7 @@ class ResidentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(activeDetailLink(path + "/ho-so-cu-tru")))
                 .andExpect(content().string(containsString("action=\"" + path + "/ho-so-cu-tru\"")))
+                .andExpect(content().string(containsString("Hộ BM-H01")))
                 .andExpect(content().string(containsString("/ho-so-cu-tru/3/ket-thuc")))
                 .andExpect(content().string(not(containsString("/ho-so-cu-tru/4/ket-thuc"))))
                 .andExpect(content().string(not(containsString("id=\"resident-household-title\""))));
@@ -168,6 +174,7 @@ class ResidentControllerTest {
                 .andExpect(content().string(containsString("action=\"" + path + "/lich-su-ho\"")))
                 .andExpect(content().string(containsString("Tình trạng ngày 20/12/2026")))
                 .andExpect(content().string(containsString("Hộ BM-H01 · Căn 302")))
+                .andExpect(content().string(containsString("Hộ BM-H01")))
                 .andExpect(content().string(not(containsString("id=\"resident-changes-title\""))));
         mvc.perform(get(path + "/bien-dong").session(session))
                 .andExpect(status().isOk())
@@ -190,21 +197,65 @@ class ResidentControllerTest {
         when(residents.stays(10L)).thenReturn(List.of());
 
         mvc.perform(post(path).session(session).with(csrf()).param("name", "Nguyễn Minh An"))
-                .andExpect(redirectedUrl(path));
+                .andExpect(redirectedUrl(path))
+                .andExpect(flash().attributeExists("successMessage"));
         mvc.perform(post(stays).session(session).with(csrf())
                         .param("type", "TAM_TRU").param("start", date.toString()).param("reason", "Ở cùng hộ"))
-                .andExpect(redirectedUrl(stays));
+                .andExpect(redirectedUrl(stays))
+                .andExpect(flash().attributeExists("successMessage"));
+        verify(residents).addStay(10L, null, "TAM_TRU", date, null, "Ở cùng hộ", 1L);
+
         mvc.perform(post(stays + "/3/ket-thuc").session(session).with(csrf()).param("end", date.toString()))
-                .andExpect(redirectedUrl(stays));
+                .andExpect(redirectedUrl(stays))
+                .andExpect(flash().attributeExists("successMessage"));
+        verify(residents).closeStay(10L, 3L, date);
+
         mvc.perform(post(movements).session(session).with(csrf())
                         .param("type", "CHUYEN_CAN").param("effective", date.toString()))
-                .andExpect(redirectedUrl(movements));
+                .andExpect(redirectedUrl(movements))
+                .andExpect(flash().attributeExists("successMessage"));
+
         doThrow(new IllegalArgumentException("Hồ sơ đã kết thúc.")).when(residents).closeStay(10L, 4L, date);
         mvc.perform(post(stays + "/4/ket-thuc").session(session).with(csrf()).param("end", date.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"resident-stays-title\"")))
                 .andExpect(content().string(containsString("Hồ sơ đã kết thúc.")))
                 .andExpect(content().string(not(containsString("id=\"resident-info-title\""))));
+    }
+
+    @Test
+    void historyPageHandlesInvalidAsOfDateAndMissingResident() throws Exception {
+        var session = loginAsOperator();
+        var resident = new ResidentService.Resident(4L, "Nguyen An B4", "990000009004", null, null, null);
+        when(residents.find(4L)).thenReturn(resident);
+        when(residents.memberships(4L)).thenReturn(List.of());
+        when(residents.historyAt(eq(4L), any(LocalDate.class))).thenAnswer(inv -> {
+            LocalDate d = inv.getArgument(1);
+            return new ResidentService.HistorySnapshot(d, List.of(), List.of(), List.of());
+        });
+
+        mvc.perform(get("/cu-tru/nhan-khau/4/lich-su-ho").param("asOf", "bad-date").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"resident-household-title\"")))
+                .andExpect(content().string(containsString("Ngày tra cứu không đúng định dạng YYYY-MM-DD.")));
+
+        when(residents.find(999L)).thenThrow(new IllegalArgumentException("Không tìm thấy nhân khẩu."));
+        mvc.perform(get("/cu-tru/nhan-khau/999").session(session))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void dashboardSummaryApiReturnsCountsForDate() throws Exception {
+        var session = loginAsOperator();
+        var asOf = LocalDate.of(2026, 12, 4);
+        when(residents.dashboardSummary(asOf)).thenReturn(
+                new ResidentService.ResidentDashboardSummary(asOf, 4, 3, 1, 3, 0, 1, 1));
+
+        mvc.perform(get("/api/cu-tru/tong-quan").param("asOf", "2026-12-04").session(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalResidentProfiles").value(4))
+                .andExpect(jsonPath("$.activeHeads").value(1))
+                .andExpect(jsonPath("$.activeTemporaryAbsenceRecords").value(1));
     }
 
     @Test

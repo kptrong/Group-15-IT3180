@@ -37,8 +37,9 @@ ID nhân khẩu do database tự cấp, không cố định giữa các database
 
 ## Đối chiếu repo hiện tại
 
-- `GET /api/cu-tru/nhan-khau?q=990000000001` hỗ trợ tra theo số định danh và trả `id`, `name`, `label`, `identityNumber`, `eligibleForHousehold`.
+- `GET /api/cu-tru/nhan-khau?q=990000000001` hỗ trợ tra theo ID, họ tên, số định danh hoặc điện thoại và trả `id`, `displayName`, `label`, `identityNumber`, `eligibleForHousehold`.
 - `GET /api/cu-tru/nhan-khau/{id}` cho phép TV03 kiểm tra hồ sơ theo ID.
 - Giao diện chi tiết cư dân có phần ghi hồ sơ tạm trú/tạm vắng và tra lịch sử tại ngày.
 - `historyAt` áp dụng điều kiện ngày nửa mở cho cả hồ sơ cư trú lẫn thành viên hộ. Trạng thái tạm vắng được truy vấn riêng, không loại thành viên khỏi hộ.
-- Ở commit đang kiểm tra chưa có controller hoặc giao diện tạo hộ. Vì vậy bước tạo BM-B4-A, xác nhận chọn chủ hộ và kiểm tra điểm nối với dữ liệu V2.0 cần chạy cùng TV03 trên nhánh tích hợp.
+- Giao diện tạo hộ và chọn chủ hộ của TV03 hiện đã có trên `main`. Có thể chạy các bước đầu-cuối trên cùng database thử; ID hộ và ID cư dân phải lấy từ lần chạy thực tế, không lấy ví dụ cố định trong tài liệu.
+- Biên bản [nghiệm thu Buổi 4](nghiem-thu-buoi-4.md) ghi lại một lần chạy MySQL cụ thể, bao gồm cư dân được TV03 chọn và ca tạm vắng. Hướng dẫn [TV02 Buổi 5](tv02-buoi-5-handoff.md) tiếp tục ca tìm lại sau tải trang và yêu cầu bàn giao ảnh/log.

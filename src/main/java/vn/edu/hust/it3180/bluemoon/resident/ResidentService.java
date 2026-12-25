@@ -188,18 +188,17 @@ public class ResidentService {
 
     public List<StayRecord> stays(long residentId) throws SQLException {
         String sql = """
-                SELECT id, ho_khau_id, loai, tu_ngay, den_ngay, ly_do FROM tam_tru_tam_vang
-                WHERE nhan_khau_id = ? ORDER BY tu_ngay DESC, id DESC
+                SELECT t.id, t.ho_khau_id, h.ma_ho, t.loai, t.tu_ngay, t.den_ngay, t.ly_do
+                FROM tam_tru_tam_vang t
+                LEFT JOIN ho_khau h ON h.id = t.ho_khau_id
+                WHERE t.nhan_khau_id = ? ORDER BY t.tu_ngay DESC, t.id DESC
                 """;
         try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, residentId);
             try (var rows = statement.executeQuery()) {
                 var result = new ArrayList<StayRecord>();
                 while (rows.next()) {
-                    result.add(new StayRecord(rows.getLong("id"), rows.getLong("ho_khau_id"),
-                            rows.getString("loai"), rows.getDate("tu_ngay").toLocalDate(),
-                            rows.getDate("den_ngay") == null ? null : rows.getDate("den_ngay").toLocalDate(),
-                            rows.getString("ly_do")));
+                    result.add(readStayRecord(rows));
                 }
                 return result;
             }
@@ -301,9 +300,11 @@ public class ResidentService {
             }
         }
         String staySql = """
-                SELECT id, ho_khau_id, loai, tu_ngay, den_ngay, ly_do FROM tam_tru_tam_vang
-                WHERE nhan_khau_id = ? AND tu_ngay <= ? AND (den_ngay IS NULL OR den_ngay > ?)
-                ORDER BY tu_ngay DESC
+                SELECT t.id, t.ho_khau_id, h.ma_ho, t.loai, t.tu_ngay, t.den_ngay, t.ly_do
+                FROM tam_tru_tam_vang t
+                LEFT JOIN ho_khau h ON h.id = t.ho_khau_id
+                WHERE t.nhan_khau_id = ? AND t.tu_ngay <= ? AND (t.den_ngay IS NULL OR t.den_ngay > ?)
+                ORDER BY t.tu_ngay DESC
                 """;
         var stayRows = new ArrayList<StayRecord>();
         try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(staySql)) {
@@ -312,10 +313,7 @@ public class ResidentService {
             statement.setDate(3, Date.valueOf(date));
             try (var rows = statement.executeQuery()) {
                 while (rows.next()) {
-                    stayRows.add(new StayRecord(rows.getLong("id"), rows.getLong("ho_khau_id"),
-                            rows.getString("loai"), rows.getDate("tu_ngay").toLocalDate(),
-                            rows.getDate("den_ngay") == null ? null : rows.getDate("den_ngay").toLocalDate(),
-                            rows.getString("ly_do")));
+                    stayRows.add(readStayRecord(rows));
                 }
             }
         }
@@ -400,16 +398,7 @@ public class ResidentService {
 
     public void addStay(long residentId, Long householdId, String type, LocalDate start, LocalDate end,
                         String reason, long actorId) throws SQLException {
-        if (start == null || (end != null && !end.isAfter(start))) {
-            throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
-        }
-        if (!"TAM_TRU".equals(type) && !"TAM_VANG".equals(type)) {
-            throw new IllegalArgumentException("Loại hồ sơ không hợp lệ.");
-        }
-        String cleanReason = required(reason, "Lý do");
-        if (cleanReason.length() > 255) {
-            throw new IllegalArgumentException("Lý do tối đa 255 ký tự.");
-        }
+        String cleanReason = validateStay(type, start, end, reason);
         String sql = """
                 INSERT INTO tam_tru_tam_vang (nhan_khau_id, ho_khau_id, loai, tu_ngay, den_ngay, ly_do, ghi_boi_id, ghi_luc)
                 VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))
@@ -439,12 +428,7 @@ public class ResidentService {
 
     private static void insertChange(Connection connection, long residentId, Long householdId, String type,
                                      LocalDate effective, String reason, long actorId) throws SQLException {
-        if (effective == null) {
-            throw new IllegalArgumentException("Ngày hiệu lực là bắt buộc.");
-        }
-        if (!List.of("CHUYEN_DEN", "CHUYEN_DI", "CHUYEN_CAN", "THEM_THANH_VIEN", "ROI_HO", "DOI_CHU_HO").contains(type)) {
-            throw new IllegalArgumentException("Loại biến động không hợp lệ.");
-        }
+        String cleanReason = validateChange(type, effective, reason);
         String sql = """
                 INSERT INTO bien_dong_nhan_khau (ho_khau_id, nhan_khau_id, loai, ngay_hieu_luc, ly_do, ghi_boi_id, ghi_luc)
                 VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(3))
@@ -454,10 +438,39 @@ public class ResidentService {
             statement.setLong(2, residentId);
             statement.setString(3, type);
             statement.setDate(4, Date.valueOf(effective));
-            statement.setString(5, blankToNull(reason));
+            statement.setString(5, cleanReason);
             statement.setLong(6, actorId);
             statement.executeUpdate();
         }
+    }
+
+    static String validateStay(String type, LocalDate start, LocalDate end, String reason) {
+        if (start == null || (end != null && !end.isAfter(start))) {
+            throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
+        }
+        if (!"TAM_TRU".equals(type) && !"TAM_VANG".equals(type)) {
+            throw new IllegalArgumentException("Loại hồ sơ không hợp lệ.");
+        }
+        String cleanReason = required(reason, "Lý do");
+        if (cleanReason.length() > 255) {
+            throw new IllegalArgumentException("Lý do tối đa 255 ký tự.");
+        }
+        return cleanReason;
+    }
+
+    static String validateChange(String type, LocalDate effective, String reason) {
+        if (effective == null) {
+            throw new IllegalArgumentException("Ngày hiệu lực là bắt buộc.");
+        }
+        if (type == null || !List.of(
+                "CHUYEN_DEN", "CHUYEN_DI", "CHUYEN_CAN", "THEM_THANH_VIEN", "ROI_HO", "DOI_CHU_HO").contains(type)) {
+            throw new IllegalArgumentException("Loại biến động không hợp lệ.");
+        }
+        String cleanReason = blankToNull(reason);
+        if (cleanReason != null && cleanReason.length() > 255) {
+            throw new IllegalArgumentException("Lý do biến động tối đa 255 ký tự.");
+        }
+        return cleanReason;
     }
 
     private static long insertResident(Connection connection, ValidatedResident validated) throws SQLException {
@@ -538,6 +551,17 @@ public class ResidentService {
                 birthDate,
                 normalizedPhone,
                 normalizedNote);
+    }
+
+    private static StayRecord readStayRecord(java.sql.ResultSet rows) throws SQLException {
+        return new StayRecord(
+                rows.getLong("id"),
+                rows.getLong("ho_khau_id"),
+                rows.getString("ma_ho"),
+                rows.getString("loai"),
+                rows.getDate("tu_ngay").toLocalDate(),
+                rows.getDate("den_ngay") == null ? null : rows.getDate("den_ngay").toLocalDate(),
+                rows.getString("ly_do"));
     }
 
     private static Resident readResident(java.sql.ResultSet rows) throws SQLException {
@@ -629,7 +653,12 @@ public class ResidentService {
                                           long activeHeads, long residentsInOccupiedHouseholds,
                                           long activeTemporaryResidenceRecords, long activeTemporaryAbsenceRecords,
                                           long residentsWithActiveResidenceRecord) { }
-    public record StayRecord(long id, long householdId, String type, LocalDate start, LocalDate end, String reason) { }
+    public record StayRecord(long id, long householdId, String householdCode, String type,
+                             LocalDate start, LocalDate end, String reason) {
+        public StayRecord(long id, long householdId, String type, LocalDate start, LocalDate end, String reason) {
+            this(id, householdId, null, type, start, end, reason);
+        }
+    }
     public record ChangeRecord(long id, long householdId, String type, LocalDate effectiveDate, String reason, String actor) { }
     public record Household(long id, String code) { }
     public record Membership(long householdId, String householdCode, String role, String relationship,

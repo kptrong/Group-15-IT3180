@@ -29,7 +29,8 @@ Mở ứng dụng với profile `demo` để nạp danh mục TV04 và biểu ph
 
 ### Các ca biên
 
-- **TV02.** Hồ sơ tạm vắng của nhân khẩu ID 4 hiệu lực từ 02/12 đến trước 05/12. Ngày 04/12 hiện hồ sơ hiệu lực, ngày 05/12 hết hiệu lực. Cả hai ngày vẫn hiện liên kết chủ hộ và bản ghi còn trong lịch sử.
+- **TV02.** Hồ sơ được tạo qua giao diện với số định danh thử `990000009004`; tra cứu trả ID **4**, tên **Nguyen An B4**. TV03 dùng cư dân này làm chủ hộ của `BM-B4-A` (ID **1**). Hồ sơ tạm vắng từ 02/12 đến trước 05/12/2026: ngày 04/12 hiện hồ sơ hiệu lực, ngày 05/12 hết hiệu lực; cả hai ngày vẫn hiện liên kết chủ hộ và bản ghi còn trong lịch sử.
+  - Biên bản hiện ghi nhận việc tạo và tra cứu cư dân, kết quả chọn chủ hộ và hai mốc tạm vắng. Lần tải lại màn hình sau khi lưu chưa được ghi riêng; ảnh chi tiết theo yêu cầu Buổi 5 cũng chưa được lưu trong repo. Cần bổ sung các bằng chứng này trên commit nghiệm thu trước khi đánh dấu đủ điều kiện bàn giao TV01.
 - **TV03.** `HouseholdDayFourDatabaseTest` xác nhận hộ `BM-B4-B` rời căn `B4-403` ngày 01/01/2027. Tra trước ngày đó trả căn cũ. Sau khi `BM-B4-C` vào cùng căn, phiếu và thông báo đã phát hành vẫn thuộc `BM-B4-B`. [Dữ liệu bàn giao TV03](tv03-buoi-4.md)
 - **TV04.** Nhập lại `B4-DIEN-1226` bị từ chối và chỉ còn một dòng nguồn của thông báo. Dòng ID 5 `B4-DIEN-TRUNG` vẫn chờ đối chiếu khi thử chọn cùng hộ, dịch vụ và kỳ. Dòng nước ID 4 `B4-NUOC-ZERO-0127` được lưu 0 đồng và được ghi kết quả `MIEN` khi sinh kỳ 01/2027.
 - **TV07.** Hai xe máy `29B1-000.01`, `29B1-000.02` và ô tô `29A-000.03` bắt đầu gửi lần lượt 20/11, 05/12 và 10/12/2026. Xe `29B1-000.04` ngừng ngày 30/11 nên được loại. Khoảng chồng lấn và ngày ngừng trước ngày bắt đầu bị từ chối. Ngừng xe `29B1-000.02` ngay ngày bắt đầu vẫn tra được lịch sử và phiếu giữ nguyên căn cứ. `ParkingDatabaseTest` kiểm tra thêm mốc giá ngày 01, đăng ký đồng thời và ca đổi hộ hoặc loại xe trong tháng.
