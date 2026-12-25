@@ -21,7 +21,7 @@ public class PublicAccountController {
 
     @GetMapping("/dang-nhap")
     String signIn(@AuthenticationPrincipal AccountIdentity identity) {
-        return identity == null ? "login" : "redirect:/";
+        return identity == null ? "login" : "redirect:" + SecurityConfiguration.homeFor(identity);
     }
 
     @GetMapping("/dang-ky")

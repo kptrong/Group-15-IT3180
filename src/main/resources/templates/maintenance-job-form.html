@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
+<main class="workspace-content maintenance-content"><h1 th:text="${pageTitle}"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
+<section class="panel maintenance-form"><form class="fields" method="post" th:action="${id == null} ? @{/thiet-bi/cong-viec} : @{/thiet-bi/cong-viec/{id}/sua(id=${id})}">
+    <input th:if="${id != null}" type="hidden" name="version" th:value="${form.version}">
+    <div th:if="${requestSource != null}">
+        <input type="hidden" name="feedbackId" th:value="${requestSource.id}">
+        <strong th:text="|PA-${requestSource.id} · Hộ ${requestSource.household} · ${requestSource.kind.label()}|"></strong>
+        <p class="portal-text" th:text="${requestSource.text}"></p>
+        <p class="form-hint">Ghi rõ vị trí và hướng dẫn cần thiết cho kỹ thuật viên trong nội dung công việc.</p>
+    </div>
+    <label for="schedule-device">Thiết bị</label><select id="schedule-device" name="deviceId" th:required="${requestSource == null}">
+        <option value="" th:disabled="${id != null and form.deviceId != null}"
+                th:text="${requestSource == null ? 'Chọn thiết bị' : 'Dịch vụ không gắn thiết bị'}"></option>
+        <option th:each="item : ${devices}" th:value="${item.id}" th:text="|${item.code} · ${item.name} · ${item.location}|"
+                th:selected="${item.id == form.deviceId}"
+                th:disabled="${item.status.name() == 'NGUNG_SU_DUNG' or (id != null and item.id != form.deviceId)}"></option>
+    </select>
+    <label for="schedule-description">Nội dung công việc</label><textarea id="schedule-description" name="description" maxlength="1000" rows="3" th:text="${form.description}" required></textarea>
+    <label for="schedule-start">Bắt đầu dự kiến (giờ Việt Nam)</label><input id="schedule-start" type="datetime-local" name="start" th:value="${form.start}" required>
+    <label for="schedule-end">Kết thúc dự kiến (giờ Việt Nam)</label><input id="schedule-end" type="datetime-local" name="end" th:value="${form.end}" required>
+    <label for="schedule-tech">Người phụ trách</label><select id="schedule-tech" name="technicianId" th:required="${requestSource != null}"><option value="">Chưa phân công</option><option th:each="item : ${technicians}" th:value="${item.id}" th:selected="${item.id == form.technicianId}" th:text="|${item.name} (${item.username})|"></option></select>
+    <p class="form-hint">Chỉ hiển thị kỹ thuật viên đang hoạt động. Hãy chọn lại người phụ trách nếu người cũ đã ngừng hoạt động.</p>
+    <label for="schedule-note">Ghi chú</label><textarea id="schedule-note" name="note" maxlength="1000" rows="3" th:text="${form.note}"></textarea>
+    <div class="maintenance-actions">
+        <button class="button primary" type="submit">Lưu công việc</button>
+        <a class="button outline" th:if="${id != null}" th:href="@{/thiet-bi/cong-viec/{id}(id=${id})}">Về công việc</a>
+        <a class="button outline" th:if="${id == null and requestSource != null}"
+           th:href="@{/cu-tru/phan-anh} + '#pa-' + ${requestSource.id}">Về phản ánh</a>
+        <a class="button outline" th:if="${id == null and requestSource == null}" th:href="@{/thiet-bi/lich-bao-tri}">Về lịch bảo trì</a>
+    </div>
+</form></section></main></div></body></html>

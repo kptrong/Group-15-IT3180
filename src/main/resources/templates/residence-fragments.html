@@ -4,13 +4,14 @@
     <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
     <nav class="sidebar-nav" aria-label="Điều hướng chính">
         <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru}" aria-current="page">Cư trú</a>
+        <a th:href="@{/thiet-bi}">Thiết bị &amp; bảo trì</a>
         <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a><a th:href="@{/thong-ke}">Thống kê</a>
         <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
     </nav>
 </aside>
 <header class="topbar" th:fragment="topbar">
     <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
-    <a th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
+    <a class="button outline" th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
     <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form>
 </header>
 <nav class="sub-nav" aria-label="Điều hướng cư trú" th:fragment="tabs(current)">
@@ -18,11 +19,28 @@
     <a th:href="@{/cu-tru/can-ho}" th:attr="aria-current=${current == 'apartments' ? 'page' : null}">Căn hộ</a>
     <a th:href="@{/cu-tru/ho-khau}" th:attr="aria-current=${current == 'households' ? 'page' : null}">Hộ khẩu</a>
     <a th:href="@{/cu-tru/phuong-tien}" th:attr="aria-current=${current == 'parking' ? 'page' : null}">Gửi xe</a>
+    <a th:href="@{/cu-tru/yeu-cau-gui-xe}" th:attr="aria-current=${current == 'parking-requests' ? 'page' : null}">Yêu cầu gửi xe</a>
+    <a th:href="@{/cu-tru/phan-anh}" th:attr="aria-current=${current == 'feedback' ? 'page' : null}">Phản ánh</a>
 </nav>
 <div th:fragment="messages">
     <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
     <p class="notice success" role="status" th:if="${success != null}" th:text="${success}"></p>
 </div>
+<details class="residence-code-editor" th:fragment="renameCode(title, label, currentCode, action)"
+         th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:open="${renameError != null}">
+    <summary class="button outline" th:text="${title}"></summary>
+    <form class="search-form" method="post" th:action="${action}">
+        <input type="hidden" name="asOf" th:value="${asOf}">
+        <label for="new-residence-code" th:text="${label}"></label>
+        <p id="rename-error" class="field-error" role="alert" th:if="${renameError != null}" th:text="${renameError}"></p>
+        <div class="search-row">
+            <input id="new-residence-code" name="code" maxlength="32" required
+                   th:value="${submittedCode != null ? submittedCode : currentCode}"
+                   th:attr="aria-invalid=${renameError == null ? null : 'true'},aria-describedby=${renameError == null ? null : 'rename-error'}">
+            <button class="button primary" type="submit">Lưu thay đổi</button>
+        </div>
+    </form>
+</details>
 <div th:fragment="residentPicker(field, household, caption)" data-resident-picker
      th:attr="data-url=@{/api/cu-tru/nhan-khau},data-household-id=${household}">
     <div class="fields">

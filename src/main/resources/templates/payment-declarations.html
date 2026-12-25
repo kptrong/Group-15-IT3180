@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<section class="panel" th:fragment="history">
+    <h2>Lịch sử nộp tiền</h2>
+    <p th:if="${#lists.isEmpty(paymentEntries)}">Chưa có giao dịch.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(paymentEntries)}">
+        <table>
+            <thead><tr><th>Mã tham chiếu</th><th>Số tiền</th><th>Phương thức</th><th>Trạng thái</th>
+                <th>Ngày ghi nhận thu</th><th>Ghi chú</th><th>Lý do từ chối</th></tr></thead>
+            <tbody><tr th:each="entry : ${paymentEntries}">
+                <td>
+                    <span th:text="${entry.reference()}"></span>
+                    <a class="button outline" th:if="${receiptBase != null and entry.status.name() == 'DA_DUYET'}"
+                       th:href="${receiptBase + entry.reference()}" th:aria-label="|Xem biên lai ${entry.reference()}|">Biên lai</a>
+                    <small class="transfer-reference" th:if="${entry.transferReference != null}"
+                           th:text="${entry.transferReference}"></small>
+                    <small class="transfer-reference" th:if="${entry.transferContent != null}"
+                           th:text="|Nội dung: ${entry.transferContent}|"></small>
+                </td>
+                <td th:text="|${#numbers.formatInteger(entry.amount, 1, 'POINT')} đ|"></td>
+                <td th:text="${entry.methodLabel()}"></td>
+                <td><span class="status-tag" th:text="${entry.status.label()}"></span></td>
+                <td th:text="${entry.paidOn == null ? '—' : #temporals.format(entry.paidOn, 'dd/MM/yyyy')}"></td>
+                <td class="wrap" th:text="${entry.note ?: '—'}"></td>
+                <td class="wrap" th:text="${entry.reason ?: '—'}"></td>
+            </tr></tbody>
+        </table>
+    </div>
+</section>
+</body>
+</html>

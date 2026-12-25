@@ -3,6 +3,7 @@ package vn.edu.hust.it3180.bluemoon.account;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -115,10 +116,29 @@ public final class AccountService {
     }
 
     public String approve(AccountIdentity reviewer, long requestId) throws SQLException {
+        return approve(reviewer, requestId, null, null, AccountIdentity.Role.NGHIEP_VU);
+    }
+
+    public String approveTechnician(AccountIdentity reviewer, long requestId) throws SQLException {
+        return approve(reviewer, requestId, null, null, AccountIdentity.Role.KY_THUAT_VIEN);
+    }
+
+    public String approveResident(AccountIdentity reviewer, long requestId, long membershipId, LocalDate asOf)
+            throws SQLException {
+        return approve(reviewer, requestId, membershipId, Objects.requireNonNull(asOf), AccountIdentity.Role.RESIDENT);
+    }
+
+    public List<ResidentCandidate> residentCandidates(AccountIdentity reviewer, String query, LocalDate asOf)
+            throws SQLException {
+        return accounts.residentCandidates(reviewer.id(), clean(query, 120), asOf);
+    }
+
+    private String approve(AccountIdentity reviewer, long requestId, Long membershipId, LocalDate asOf, AccountIdentity.Role role)
+            throws SQLException {
         byte[] randomBytes = new byte[24];
         RANDOM.nextBytes(randomBytes);
         String code = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
-        accounts.approve(reviewer.id(), requestId, passwords.encode(code));
+        accounts.approve(reviewer.id(), requestId, passwords.encode(code), membershipId, asOf, role.name());
         return code;
     }
 
@@ -149,6 +169,9 @@ public final class AccountService {
     }
 
     public record PendingRequest(long id, String username, String displayName, String email, String phone) {
+    }
+
+    public record ResidentCandidate(long id, String name, String householdCode, long membershipId) {
     }
 
     public record Profile(String username, String displayName, String email, String phone) {

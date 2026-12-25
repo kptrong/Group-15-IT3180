@@ -198,6 +198,18 @@ public class MonthlyCharges {
         return generateMonthly(month, normalizeFeeCode(feeCode), operator, SOURCE_MANUAL);
     }
 
+    public List<FeeChoice> generationFeeChoices(boolean annual) throws SQLException {
+        try (var connection = source.getConnection()) {
+            return new BillingSql(connection).rows("""
+                    SELECT ma_loai, ten FROM loai_khoan_thu
+                    WHERE chu_ky = ? AND cach_tinh <> 'NHAP_TAY'
+                    ORDER BY ten, ma_loai
+                    """, row -> new FeeChoice(row.getString(1), row.getString(2)), annual ? "NAM" : "THANG");
+        }
+    }
+
+    public record FeeChoice(String code, String name) {}
+
     public List<Item> previewMonthly(YearMonth month, String feeCode) throws SQLException {
         MonthlyPeriods.validate(month);
         LocalDate day = month.atDay(1);

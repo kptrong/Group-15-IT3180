@@ -18,7 +18,11 @@ import vn.edu.hust.it3180.bluemoon.account.AccountService;
 import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -67,12 +71,55 @@ class HouseholdControllerTest {
         mvc.perform(get(APARTMENTS + "/2").with(operator()).param("asOf", DATE.toString()))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("75.00 m²")))
                 .andExpect(content().string(containsString("value=\"2026-12-01\"")))
-                .andExpect(content().string(containsString("BM-H01")));
+                .andExpect(content().string(containsString("BM-H01")))
+                .andExpect(content().string(not(containsString("action=\"/cu-tru/can-ho/2/doi-ma\""))));
         mvc.perform(get(HOUSEHOLDS + "/1").with(operator()).param("asOf", DATE.toString()))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Nguyễn Minh An")))
                 .andExpect(content().string(containsString("75.00 m²")))
                 .andExpect(content().string(containsString("data-household-id=\"1\"")))
-                .andExpect(content().string(containsString("href=\"/thu-phi?ho=BM-H01\"")));
+                .andExpect(content().string(containsString("href=\"/thu-phi?ho=BM-H01\"")))
+                .andExpect(content().string(not(containsString("action=\"/cu-tru/ho-khau/1/doi-ma\""))));
+        mvc.perform(get(APARTMENTS + "/2").with(admin()).param("asOf", DATE.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/cu-tru/can-ho/2/doi-ma\"")));
+        mvc.perform(get(HOUSEHOLDS + "/1").with(admin()).param("asOf", DATE.toString())
+                        .flashAttr("renameError", "Mã hộ đã tồn tại.").flashAttr("submittedCode", "BM-TRUNG"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/cu-tru/ho-khau/1/doi-ma\"")))
+                .andExpect(content().string(containsString("aria-invalid=\"true\"")))
+                .andExpect(content().string(containsString("value=\"BM-TRUNG\"")));
+    }
+
+    @Test
+    void onlyAdminCanRenameAndValidationReturnsToTheSameDatedDetail() throws Exception {
+        String apartment = APARTMENTS + "/2";
+        String household = HOUSEHOLDS + "/1";
+        for (String page : List.of(apartment, household)) {
+            mvc.perform(post(page + "/doi-ma").with(operator()).with(csrf()).param("code", "MOI"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post(page + "/doi-ma").with(admin()).param("code", "MOI"))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(service);
+
+        mvc.perform(post(apartment + "/doi-ma").with(admin()).with(csrf()).param("code", "302-A")
+                        .param("asOf", DATE.toString()))
+                .andExpect(redirectedUrl(apartment + "?asOf=" + DATE))
+                .andExpect(flash().attribute("success", "Đã lưu thay đổi."));
+        verify(service).renameApartment(2, "302-A");
+
+        mvc.perform(post(household + "/doi-ma").with(admin()).with(csrf()).param("code", "BM-MOI")
+                        .param("asOf", DATE.toString()))
+                .andExpect(redirectedUrl(household + "?asOf=" + DATE))
+                .andExpect(flash().attribute("success", "Đã lưu thay đổi."));
+        verify(service).renameHousehold(1, "BM-MOI");
+
+        doThrow(new IllegalArgumentException("Mã hộ đã tồn tại.")).when(service).renameHousehold(1, "BM-TRUNG");
+        mvc.perform(post(household + "/doi-ma").with(admin()).with(csrf()).param("code", "BM-TRUNG")
+                        .param("asOf", DATE.toString()))
+                .andExpect(redirectedUrl(household + "?asOf=" + DATE))
+                .andExpect(flash().attribute("renameError", "Mã hộ đã tồn tại."))
+                .andExpect(flash().attribute("submittedCode", "BM-TRUNG"));
     }
 
     @Test
@@ -122,5 +169,11 @@ class HouseholdControllerTest {
         var account = new AccountIdentity(10L, "operator", "Nghiệp vụ", AccountIdentity.Role.NGHIEP_VU);
         return authentication(UsernamePasswordAuthenticationToken.authenticated(account, null,
                 List.of(new SimpleGrantedAuthority("ROLE_NGHIEP_VU"))));
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor admin() {
+        var account = new AccountIdentity(11L, "admin", "Quản trị viên", AccountIdentity.Role.CAP_TAI_KHOAN);
+        return authentication(UsernamePasswordAuthenticationToken.authenticated(account, null,
+                List.of(new SimpleGrantedAuthority("ROLE_CAP_TAI_KHOAN"))));
     }
 }

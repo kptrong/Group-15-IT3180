@@ -234,6 +234,13 @@ public class PaymentController {
         return renderDetail(id, account, model, rejected.getMessage());
     }
 
+    @GetMapping("/thu-phi/{id}/bien-lai/{reference}")
+    String receipt(@PathVariable long id, @PathVariable String reference, Model model) throws SQLException {
+        var slip = slips.find(id, today()).orElseThrow(PaymentReceipt::missing);
+        return PaymentReceipt.render(model, slips.paymentHistory(id), reference, slip.householdCode(),
+                slip.typeName(), slip.period(), "/thu-phi/" + id);
+    }
+
     private String renderDetail(long id, AccountIdentity account, Model model, String error) throws SQLException {
         LocalDate today = today();
         var slip = slips.find(id, today)
@@ -241,6 +248,8 @@ public class PaymentController {
         common(model, account, "Phiếu thu số " + id);
         model.addAttribute("slip", slip);
         model.addAttribute("history", slips.history(id));
+        model.addAttribute("paymentEntries", slips.paymentHistory(id));
+        model.addAttribute("receiptBase", "/thu-phi/" + id + "/bien-lai/");
         model.addAttribute("today", today);
         model.addAttribute("canAdjust", account.role() == AccountIdentity.Role.CAP_TAI_KHOAN);
         model.addAttribute("error", error);

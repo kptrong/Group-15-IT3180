@@ -1,0 +1,31 @@
+<section class="panel" xmlns:th="http://www.thymeleaf.org" th:fragment="registration">
+    <h2>Đăng ký gửi xe</h2>
+    <form class="filter-form" method="post" th:action="@{/cu-dan/gui-xe}">
+        <div><label for="request-plate">Biển số</label><input id="request-plate" name="plate" maxlength="24" th:value="${parkingForm.plate}" required></div>
+        <div><label for="request-type">Loại xe</label>
+            <select id="request-type" name="type" required>
+                <option value="">Chọn loại xe</option>
+                <option th:each="type : ${types}" th:value="${type.id}" th:text="${type.name}"
+                        th:selected="${#strings.toString(type.id) == parkingForm.type}"></option>
+            </select>
+        </div>
+        <div><label for="request-start">Ngày mong muốn gửi</label><input id="request-start" name="start" type="date" th:value="${parkingForm.start}" required></div>
+        <button class="button primary" type="submit">Gửi yêu cầu</button>
+    </form>
+</section>
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="requests">
+    <p th:if="${#lists.isEmpty(parkingRequests)}">Chưa có yêu cầu phù hợp.</p>
+    <ul class="request-list">
+        <li th:each="item : ${parkingRequests}">
+            <div class="request-details">
+                <strong th:text="|GX-${item.id} · ${item.plate}|"></strong>
+                <span th:text="|${item.type} · Mong muốn gửi ${#temporals.format(item.requested, 'dd/MM/yyyy')}|"></span>
+                <span th:if="${item.start != null}" th:text="|Bắt đầu gửi ${#temporals.format(item.start, 'dd/MM/yyyy')}|"></span>
+                <span th:if="${item.reviewedAt != null}" th:text="|Ngày xử lý ${#temporals.format(item.reviewedAt, 'dd/MM/yyyy HH:mm')} UTC|"></span>
+                <span th:if="${item.reason != null}" th:text="${item.reason}"></span>
+            </div>
+            <span class="status-tag" th:text="${item.status == 'DA_DUYET' ? 'Đã duyệt' :
+                    (item.status == 'TU_CHOI' ? 'Từ chối' : 'Chờ duyệt')}"></span>
+        </li>
+    </ul>
+</div>

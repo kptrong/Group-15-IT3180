@@ -28,17 +28,18 @@
                     <dt>Kỳ</dt><dd th:text="${slip.period}"></dd>
                     <dt>Số tiền gốc</dt><dd th:text="|${#numbers.formatDecimal(slip.originalAmount, 1, 'POINT', 0, 'COMMA')} đ|"></dd>
                     <dt>Phải thu hiện hành</dt><dd th:text="|${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')} đ|"></dd>
+                    <dt>Còn phải thu</dt><dd th:text="|${#numbers.formatDecimal(slip.remainingAmount(), 1, 'POINT', 0, 'COMMA')} đ|"></dd>
                     <dt>Hạn nộp</dt><dd th:text="${#temporals.format(slip.dueDate, 'dd/MM/yyyy')}"></dd>
                     <dt>Tình trạng</dt><dd><span class="status-tag" th:classappend="${'status-' + slip.status.name()}" th:text="${slip.status.label()}"></span></dd>
                     <dt>Ghi chú</dt><dd th:text="${slip.note ?: '—'}"></dd>
                     <dt>Căn cứ tính</dt><dd><code th:text="${slip.basis}"></code></dd>
                 </dl>
                 <th:block th:if="${slip.paidAmount != null}">
-                    <h2>Lần thu</h2>
+                    <h2>Thanh toán</h2>
                     <dl class="facts">
-                        <dt>Số tiền nhận</dt><dd th:text="|${#numbers.formatDecimal(slip.paidAmount, 1, 'POINT', 0, 'COMMA')} đ|"></dd>
-                        <dt>Ngày thu</dt><dd th:text="${#temporals.format(slip.paidOn, 'dd/MM/yyyy')}"></dd>
-                        <dt>Người xác nhận</dt><dd th:text="${slip.collector}"></dd>
+                        <dt>Tổng đã nhận</dt><dd th:text="|${#numbers.formatDecimal(slip.paidAmount, 1, 'POINT', 0, 'COMMA')} đ|"></dd>
+                        <dt>Ngày thu gần nhất</dt><dd th:text="${#temporals.format(slip.paidOn, 'dd/MM/yyyy')}"></dd>
+                        <dt>Người xác nhận gần nhất</dt><dd th:text="${slip.collector}"></dd>
                         <dt>Ghi lúc (UTC)</dt><dd th:text="${#temporals.format(slip.recordedAt, 'dd/MM/yyyy HH:mm:ss')}"></dd>
                     </dl>
                 </th:block>
@@ -49,9 +50,9 @@
                 <p th:if="${slip.status.name() == 'DA_HUY'}">Phiếu đã hủy: chỉ xem, không thu hoặc sửa.</p>
 
                 <form class="fields" method="post" th:if="${slip.open()}" th:action="@{/thu-phi/{id}/thu(id=${slip.id})}">
-                    <h3>Xác nhận thu đủ</h3>
-                    <p class="form-hint">Ghi nhận đúng số phải thu hiện hành
-                        <strong th:text="|${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')} đ|"></strong>. Bấm lại không tạo thêm lần thu.</p>
+                    <h3>Xác nhận thu phần còn thiếu</h3>
+                    <p class="form-hint">Ghi nhận đúng số còn thiếu
+                        <strong th:text="|${#numbers.formatDecimal(slip.remainingAmount(), 1, 'POINT', 0, 'COMMA')} đ|"></strong>.</p>
                     <label for="ngayThu">Ngày thu</label>
                     <input id="ngayThu" name="ngayThu" type="date" th:value="${today}" th:max="${today}" required>
                     <button class="button primary" type="submit">Xác nhận đã thu</button>
@@ -71,7 +72,8 @@
                         <input id="lyDoSua" name="lyDo" maxlength="255" required>
                         <button class="button outline" type="submit">Lưu chỉnh sửa</button>
                     </form>
-                    <form class="fields" method="post" th:action="@{/thu-phi/{id}/huy(id=${slip.id})}">
+                    <form class="fields" method="post" th:if="${slip.paidAmount == null}"
+                          th:action="@{/thu-phi/{id}/huy(id=${slip.id})}">
                         <h3>Hủy phiếu</h3>
                         <label for="lyDoHuy">Lý do hủy</label>
                         <input id="lyDoHuy" name="lyDo" maxlength="255" required>
@@ -92,6 +94,7 @@
             </section>
         </div>
 
+        <section th:replace="~{payment-declarations :: history}"></section>
         <section class="panel" aria-labelledby="history-title">
             <h2 id="history-title">Lịch sử điều chỉnh</h2>
             <p class="form-hint" th:if="${#lists.isEmpty(history)}">Chưa có điều chỉnh.</p>

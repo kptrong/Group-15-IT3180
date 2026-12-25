@@ -1,0 +1,84 @@
+<th:block th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+    <section class="panel" th:if="${slip.canDeclare() and (transfer == null or transfer.submitted)}">
+        <h2>Khai báo nộp tiền</h2>
+        <p class="form-hint">Số dư cập nhật sau khi Ban quản lý duyệt khoản nộp.</p>
+        <p class="notice success" role="status" th:if="${transfer != null and transfer.submitted}">
+            Mã này đã có khai báo. Xem trạng thái trong lịch sử nộp tiền.
+        </p>
+        <form class="fields payment-form" data-payment-form method="post"
+              th:action="@{/cu-dan/phieu-phi/{id}/nop-tien(id=${slip.id})}">
+            <label for="declare-method">Phương thức</label>
+            <select id="declare-method" name="method" required>
+                <option value="">Chọn phương thức</option>
+                <option value="TIEN_MAT" th:selected="${paymentMethod == 'TIEN_MAT'}">Tiền mặt</option>
+                <option value="CHUYEN_KHOAN" th:selected="${paymentMethod == 'CHUYEN_KHOAN'}">Chuyển khoản</option>
+            </select>
+            <label for="declare-amount">Số tiền (đồng)</label>
+            <div class="payment-actions">
+                <input id="declare-amount" name="amount" type="number" min="1" step="1" inputmode="numeric"
+                       th:value="${paymentAmount}" th:max="${slip.remainingAmount()}" required>
+                <button type="button" class="button outline" data-full-amount hidden>Nộp đủ</button>
+            </div>
+            <label for="declare-note">Ghi chú (nếu có)</label>
+            <input id="declare-note" name="note" maxlength="255" th:value="${paymentNote}">
+            <p class="form-hint" data-qr-hint hidden>
+                Nhập số tiền để tạo mã QR.
+            </p>
+            <div class="payment-actions">
+                <button class="button primary" type="submit" data-declare-submit
+                        th:attr="data-qr-action=@{/cu-dan/phieu-phi/{id}/qr-demo(id=${slip.id})}">Gửi khai báo</button>
+            </div>
+            <noscript>
+                <button class="button outline" type="submit"
+                        th:formaction="@{/cu-dan/phieu-phi/{id}/qr-demo(id=${slip.id})}">Tạo QR</button>
+            </noscript>
+        </form>
+    </section>
+
+    <section class="panel" th:if="${transfer != null and !transfer.submitted}"
+             th:with="qrUrl=@{/cu-dan/phieu-phi/{id}/qr-demo/{reference}.png(id=${slip.id},reference=${transfer.reference})}"
+             aria-labelledby="transfer-title">
+        <h2 id="transfer-title">Chuyển khoản</h2>
+        <div class="payment-qr-grid">
+            <div class="payment-qr-image">
+                <img th:src="${qrUrl}" width="320" height="320" alt="Mã QR mô phỏng, không dùng để thanh toán">
+                <a class="button outline" th:href="${qrUrl}" th:download="|demo-${transfer.reference}.png|">Lưu ảnh QR</a>
+            </div>
+            <div>
+                <p class="form-hint">Quét bằng máy ảnh để xem mã tham chiếu và số tiền.</p>
+                <dl class="payment-qr-facts">
+                    <dt>Số tiền chuyển</dt>
+                    <dd class="payment-qr-amount" th:text="|${#numbers.formatInteger(transfer.amount, 1, 'POINT')} đ|"></dd>
+                    <dt>Ngân hàng</dt><dd th:text="${transfer.bankName}"></dd>
+                    <dt>Chủ tài khoản</dt><dd th:text="${transfer.accountHolder}"></dd>
+                    <dt>Số tài khoản</dt>
+                    <dd class="payment-actions">
+                        <code th:text="${transfer.bankAccount}"></code>
+                    </dd>
+                    <dt>Mã chuyển khoản</dt>
+                    <dd class="payment-actions">
+                        <code id="transfer-reference-value" th:text="${transfer.reference}"></code>
+                        <button type="button" class="button outline" data-copy="transfer-reference-value"
+                                aria-label="Sao chép mã chuyển khoản" hidden>Sao chép</button>
+                    </dd>
+                </dl>
+                <p id="payment-copy-status" class="form-hint" role="status"></p>
+            </div>
+        </div>
+        <form class="fields payment-form payment-confirm" method="post"
+              th:action="@{/cu-dan/phieu-phi/{id}/nop-tien(id=${slip.id})}">
+            <input type="hidden" name="method" value="CHUYEN_KHOAN">
+            <input type="hidden" name="amount" th:value="${transfer.amount.toPlainString()}">
+            <input type="hidden" name="reference" th:value="${transfer.reference}">
+            <label for="transfer-content">Nội dung chuyển khoản</label>
+            <input id="transfer-content" name="transferContent" maxlength="255"
+                   th:value="${paymentTransferContent}" required>
+            <label for="transfer-note">Ghi chú (nếu có)</label>
+            <input id="transfer-note" name="note" maxlength="255" th:value="${paymentNote}">
+            <div class="payment-actions">
+                <button class="button primary" type="submit">Gửi</button>
+                <a class="button outline" th:href="@{/cu-dan/phieu-phi/{id}(id=${slip.id})}">Đổi số tiền hoặc phương thức</a>
+            </div>
+        </form>
+    </section>
+</th:block>

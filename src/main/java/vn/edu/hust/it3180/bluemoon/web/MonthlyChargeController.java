@@ -2,6 +2,7 @@ package vn.edu.hust.it3180.bluemoon.web;
 
 import java.sql.SQLException;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Locale;
 
@@ -19,10 +20,27 @@ import vn.edu.hust.it3180.bluemoon.billing.MonthlyCharges;
 
 @Controller
 public class MonthlyChargeController {
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
     private final MonthlyCharges charges;
 
     public MonthlyChargeController(MonthlyCharges charges) {
         this.charges = charges;
+    }
+
+    @GetMapping("/khoan-thu")
+    String monthlyPage(@RequestParam(required = false) String month,
+                       @RequestParam(defaultValue = "") String feeCode,
+                       @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        generationPage(identity, model, false, normalize(feeCode));
+        model.addAttribute("month", month == null ? YearMonth.now(VIETNAM).toString() : month);
+        return "workspace";
+    }
+
+    @GetMapping("/khoan-thu/sinh-phieu-nam")
+    String annualPage(@AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
+        generationPage(identity, model, true, "");
+        model.addAttribute("year", YearMonth.now(VIETNAM).getYear());
+        return "workspace";
     }
 
     @GetMapping("/khoan-thu/lich-su-sinh-phieu")
@@ -59,7 +77,7 @@ public class MonthlyChargeController {
     String preview(@RequestParam String month, @RequestParam(defaultValue = "") String feeCode,
                    @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
         String period = month.strip();
-        String code = feeCode.strip().toUpperCase(Locale.ROOT);
+        String code = normalize(feeCode);
         model.addAttribute("section", "xem-truoc-sinh-phieu");
         model.addAttribute("pageTitle", "Xem trước kết quả sinh phiếu");
         model.addAttribute("account", identity);
@@ -79,12 +97,9 @@ public class MonthlyChargeController {
     String generate(@RequestParam String month, @RequestParam(defaultValue = "") String feeCode,
                     @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
         String cleanedMonth = month == null ? "" : month.strip();
-        String cleanedFeeCode = feeCode == null ? "" : feeCode.strip().toUpperCase(Locale.ROOT);
-        model.addAttribute("section", "khoan-thu");
-        model.addAttribute("pageTitle", "Khoản thu");
-        model.addAttribute("account", identity);
+        String cleanedFeeCode = normalize(feeCode);
+        generationPage(identity, model, false, cleanedFeeCode);
         model.addAttribute("month", cleanedMonth);
-        model.addAttribute("feeCode", cleanedFeeCode);
         model.addAttribute("periodLabel", cleanedMonth);
         try {
             YearMonth parsedMonth = YearMonth.parse(cleanedMonth);
@@ -103,12 +118,9 @@ public class MonthlyChargeController {
     String generateAnnual(@RequestParam String year, @RequestParam(defaultValue = "") String annualFeeCode,
                           @AuthenticationPrincipal AccountIdentity identity, Model model) throws SQLException {
         String cleanedYear = year == null ? "" : year.strip();
-        String cleanedFeeCode = annualFeeCode == null ? "" : annualFeeCode.strip().toUpperCase(Locale.ROOT);
-        model.addAttribute("section", "khoan-thu");
-        model.addAttribute("pageTitle", "Khoản thu");
-        model.addAttribute("account", identity);
+        String cleanedFeeCode = normalize(annualFeeCode);
+        generationPage(identity, model, true, cleanedFeeCode);
         model.addAttribute("year", cleanedYear);
-        model.addAttribute("annualFeeCode", cleanedFeeCode);
         model.addAttribute("periodLabel", "năm " + cleanedYear);
         try {
             int parsedYear = Integer.parseInt(cleanedYear);
@@ -119,5 +131,17 @@ public class MonthlyChargeController {
             model.addAttribute("error", invalid.getMessage());
         }
         return "workspace";
+    }
+
+    private void generationPage(AccountIdentity identity, Model model, boolean annual, String feeCode) throws SQLException {
+        model.addAttribute("section", annual ? "khoan-thu-nam" : "khoan-thu");
+        model.addAttribute("pageTitle", "Khoản thu");
+        model.addAttribute("account", identity);
+        model.addAttribute("feeCode", feeCode);
+        model.addAttribute("generationFees", charges.generationFeeChoices(annual));
+    }
+
+    private static String normalize(String code) {
+        return code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
     }
 }

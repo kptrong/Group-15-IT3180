@@ -25,6 +25,10 @@ import org.springframework.stereotype.Service;
 public class PaymentSlips {
     public static final int LIMIT = 500;
 
+    private static final String DISPLAY_STATUS = """
+            CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?
+                 THEN 'QUA_HAN' ELSE p.trang_thai END AS tinh_trang
+            """;
     private static final String SEARCH = """
             SELECT * FROM (
                 SELECT p.id, h.ma_ho, l.ma_loai, l.ten AS ten_loai, l.nhom, l.cach_tinh,
@@ -32,25 +36,42 @@ public class PaymentSlips {
                        p.so_tien_goc, p.so_tien_hien_hanh, p.han_nop, p.trang_thai, p.ghi_chu,
                        CAST(p.can_cu_goc AS CHAR) AS can_cu,
                        t.so_tien_thuc_nhan, t.ngay_thu, t.ghi_luc AS thu_luc, a.ho_ten AS nguoi_thu,
-                       CASE
-                           WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?
-                               THEN 'QUA_HAN'
-                           ELSE p.trang_thai
-                       END AS tinh_trang
+            """ + DISPLAY_STATUS + """
                 FROM phieu_thu p
                 JOIN ho_khau h ON h.id = p.ho_khau_id
                 JOIN loai_khoan_thu l ON l.id = p.loai_khoan_thu_id
                 JOIN ky_thu k ON k.id = p.ky_thu_id
-                LEFT JOIN thanh_toan_phieu t ON t.phieu_thu_id = p.id
+                LEFT JOIN tong_thanh_toan_phieu t ON t.phieu_thu_id = p.id
                 LEFT JOIN tai_khoan a ON a.id = t.xac_nhan_boi_id
                 WHERE (? IS NULL OR p.id = ?)
                   AND (? IS NULL OR h.ma_ho = ?)
                   AND (? IS NULL OR (k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?))
                   AND (? IS NULL OR l.ma_loai = ?)
                   AND (? = FALSE OR (p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'))
+                  AND (? = FALSE OR (p.trang_thai <> 'DA_HUY' AND t.so_tien_thuc_nhan > 0))
             ) x
             WHERE (? IS NULL OR x.tinh_trang = ?)
             ORDER BY x.nam DESC, x.thang DESC, x.ma_ho, x.ma_loai, x.id
+            LIMIT ?
+            """;
+
+    private static final String RESIDENT_SEARCH = """
+            SELECT * FROM (
+                SELECT p.id, l.ten AS ten_loai, l.nhom, k.loai_ky, k.nam, k.thang, k.ma_dot,
+                       CASE WHEN p.trang_thai <> 'DA_HUY' THEN p.so_tien_hien_hanh END AS so_tien_hien_hanh,
+                       p.han_nop, t.so_tien_thuc_nhan,
+            """ + DISPLAY_STATUS + """
+                FROM phieu_thu p
+                JOIN loai_khoan_thu l ON l.id = p.loai_khoan_thu_id
+                JOIN ky_thu k ON k.id = p.ky_thu_id
+                LEFT JOIN tong_thanh_toan_phieu t ON t.phieu_thu_id = p.id
+                WHERE p.ho_khau_id = ?
+                  AND (? IS NULL OR p.id = ?)
+                  AND (? IS NULL OR (k.loai_ky = ? AND k.nam = ? AND (? IS NULL OR k.thang = ?)))
+            ) x
+            WHERE (? IS NULL OR x.tinh_trang = ?)
+              AND (? = FALSE OR x.tinh_trang IN ('CHUA_THU','QUA_HAN'))
+            ORDER BY x.nam DESC, x.thang DESC, x.id DESC
             LIMIT ?
             """;
 
@@ -66,6 +87,53 @@ public class PaymentSlips {
 
     public Optional<Slip> find(long id, LocalDate asOf) throws SQLException {
         return query(id, Filter.none(), asOf).stream().findFirst();
+    }
+
+    public List<ResidentSlip> searchForHousehold(Connection connection, long householdId,
+                                                 ResidentFilter filter, LocalDate asOf) throws SQLException {
+        return residentQuery(connection, householdId, null, filter, asOf, false, Integer.MAX_VALUE);
+    }
+
+    public Optional<ResidentSlip> findForHousehold(Connection connection, long householdId,
+                                                  long slipId, LocalDate asOf) throws SQLException {
+        return residentQuery(connection, householdId, slipId, new ResidentFilter(null, null, null), asOf, false, 1)
+                .stream().findFirst();
+    }
+
+    public List<ResidentSlip> recentDueForHousehold(Connection connection, long householdId, LocalDate day, int limit)
+            throws SQLException {
+        return residentQuery(connection, householdId, null, new ResidentFilter(null, null, null), day, true, limit);
+    }
+
+    private static List<ResidentSlip> residentQuery(Connection connection, long householdId, Long slipId,
+                                                    ResidentFilter filter, LocalDate asOf, boolean dueOnly, int limit)
+            throws SQLException {
+        try (var statement = connection.prepareStatement(RESIDENT_SEARCH)) {
+            statement.setObject(1, asOf);
+            statement.setLong(2, householdId);
+            statement.setObject(3, slipId, Types.BIGINT);
+            statement.setObject(4, slipId, Types.BIGINT);
+            statement.setObject(5, filter.year(), Types.INTEGER);
+            statement.setString(6, filter.month() == null ? "NAM" : "THANG");
+            statement.setObject(7, filter.year(), Types.INTEGER);
+            statement.setObject(8, filter.month(), Types.INTEGER);
+            statement.setObject(9, filter.month(), Types.INTEGER);
+            String state = filter.status() == null ? null : filter.status().name();
+            setNullable(statement, 10, state);
+            setNullable(statement, 11, state);
+            statement.setBoolean(12, dueOnly);
+            statement.setInt(13, limit);
+            try (var rows = statement.executeQuery()) {
+                var result = new ArrayList<ResidentSlip>();
+                while (rows.next()) {
+                    result.add(new ResidentSlip(rows.getLong("id"), rows.getString("ten_loai"), rows.getString("nhom"),
+                            periodLabel(rows),
+                            rows.getBigDecimal("so_tien_hien_hanh"), rows.getBigDecimal("so_tien_thuc_nhan"),
+                            rows.getObject("han_nop", LocalDate.class), Status.valueOf(rows.getString("tinh_trang"))));
+                }
+                return result;
+            }
+        }
     }
 
     private List<Slip> query(Long id, Filter filter, LocalDate asOf) throws SQLException {
@@ -99,6 +167,7 @@ public class PaymentSlips {
             setNullable(statement, i++, filter.typeCode());
             setNullable(statement, i++, filter.typeCode());
             statement.setBoolean(i++, filter.mandatoryOutstanding());
+            statement.setBoolean(i++, filter.received());
             String status = filter.status() == null ? null : filter.status().name();
             setNullable(statement, i++, status);
             setNullable(statement, i++, status);
@@ -125,6 +194,12 @@ public class PaymentSlips {
     public record FeeType(String code, String name) {
     }
 
+    public List<PaymentDeclarations.Entry> paymentHistory(long slipId) throws SQLException {
+        try (var connection = dataSource.getConnection()) {
+            return PaymentDeclarations.history(connection, slipId);
+        }
+    }
+
     /** Lịch sử điều chỉnh của một phiếu, cũ trước mới sau. */
     public List<Adjustment> history(long slipId) throws SQLException {
         String sql = """
@@ -149,7 +224,7 @@ public class PaymentSlips {
 
     /**
      * Tổng đối soát kỳ tháng tính trực tiếp bằng SQL, độc lập với danh sách.
-     * Màn hình Thống kê cũng dùng kết quả này. Đã thu lấy từ thanh_toan_phieu, còn phải thu chỉ gồm BAT_BUOC.
+     * Màn hình Thống kê cũng dùng kết quả này. Đã thu lấy từ các lần thu hợp lệ, còn phải thu chỉ gồm BAT_BUOC.
      */
     public Reconciliation reconcile(YearMonth month, LocalDate asOf) throws SQLException {
         try (var connection = dataSource.getConnection()) {
@@ -179,28 +254,31 @@ public class PaymentSlips {
             throws SQLException {
         String sql = """
                 SELECT COUNT(*) AS so_phieu,
-                       COALESCE(SUM(CASE WHEN p.trang_thai = 'DA_THU' THEN t.so_tien_thuc_nhan END), 0) AS da_thu,
+                       COALESCE(SUM(CASE WHEN p.trang_thai <> 'DA_HUY' THEN t.so_tien_thuc_nhan END), 0) AS da_thu,
                        COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'
-                                         THEN p.so_tien_hien_hanh END), 0) AS con_phai_thu,
+                                         THEN GREATEST(p.so_tien_hien_hanh - COALESCE(t.so_tien_thuc_nhan, 0), 0) END), 0) AS con_phai_thu,
                        COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?
-                                         THEN p.so_tien_hien_hanh END), 0) AS qua_han,
+                                         THEN GREATEST(p.so_tien_hien_hanh - COALESCE(t.so_tien_thuc_nhan, 0), 0) END), 0) AS qua_han,
                        COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'THU_HO'
-                                         THEN p.so_tien_hien_hanh END), 0) AS thu_ho_chua_thu,
-                       COALESCE(SUM(CASE WHEN p.trang_thai = 'DA_THU' AND l.nhom = 'THU_HO'
+                                         THEN GREATEST(p.so_tien_hien_hanh - COALESCE(t.so_tien_thuc_nhan, 0), 0) END), 0) AS thu_ho_chua_thu,
+                       COALESCE(SUM(CASE WHEN p.trang_thai <> 'DA_HUY' AND l.nhom = 'THU_HO'
                                          THEN t.so_tien_thuc_nhan END), 0) AS thu_ho_da_thu,
                        COALESCE(SUM(CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'
                                              AND l.cach_tinh = 'GUI_XE'
-                                         THEN p.so_tien_hien_hanh END), 0) AS gui_xe_chua_thu,
+                                         THEN GREATEST(p.so_tien_hien_hanh - COALESCE(t.so_tien_thuc_nhan, 0), 0) END), 0) AS gui_xe_chua_thu,
                        COALESCE(SUM(p.trang_thai = 'DA_THU'), 0) AS so_da_thu,
                        COALESCE(SUM(p.trang_thai = 'CHUA_THU'), 0) AS so_chua_thu,
                        COALESCE(SUM(p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?), 0) AS so_qua_han,
                        COALESCE(SUM(p.trang_thai = 'DA_HUY'), 0) AS so_huy,
-                       COALESCE(SUM(p.trang_thai = 'DA_THU' AND t.phieu_thu_id IS NULL), 0) AS thieu_thanh_toan,
-                       COALESCE(SUM(p.trang_thai <> 'DA_THU' AND t.phieu_thu_id IS NOT NULL), 0) AS thanh_toan_lech
+                       COALESCE(SUM(p.trang_thai = 'DA_THU'
+                           AND COALESCE(t.so_tien_thuc_nhan, 0) < p.so_tien_hien_hanh), 0) AS thieu_thanh_toan,
+                       COALESCE(SUM(t.phieu_thu_id IS NOT NULL AND (p.trang_thai = 'DA_HUY'
+                           OR t.so_tien_thuc_nhan > p.so_tien_hien_hanh
+                           OR (p.trang_thai = 'CHUA_THU' AND t.so_tien_thuc_nhan = p.so_tien_hien_hanh))), 0) AS thanh_toan_lech
                 FROM phieu_thu p
                 JOIN ky_thu k ON k.id = p.ky_thu_id
                 JOIN loai_khoan_thu l ON l.id = p.loai_khoan_thu_id
-                LEFT JOIN thanh_toan_phieu t ON t.phieu_thu_id = p.id
+                LEFT JOIN tong_thanh_toan_phieu t ON t.phieu_thu_id = p.id
                 WHERE k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?
                 """;
         try (var statement = connection.prepareStatement(sql)) {
@@ -226,16 +304,19 @@ public class PaymentSlips {
         else statement.setString(index, value);
     }
 
-    private static Slip read(ResultSet rows) throws SQLException {
-        String period = switch (rows.getString("loai_ky")) {
+    private static String periodLabel(ResultSet rows) throws SQLException {
+        return switch (rows.getString("loai_ky")) {
             case "THANG" -> String.format("%02d/%d", rows.getInt("thang"), rows.getInt("nam"));
             case "NAM" -> String.valueOf(rows.getInt("nam"));
             default -> rows.getString("ma_dot");
         };
+    }
+
+    private static Slip read(ResultSet rows) throws SQLException {
         Date paidOn = rows.getDate("ngay_thu");
         java.sql.Timestamp paidAt = rows.getTimestamp("thu_luc");
         return new Slip(rows.getLong("id"), rows.getString("ma_ho"), rows.getString("ma_loai"),
-                rows.getString("ten_loai"), rows.getString("nhom"), rows.getString("cach_tinh"), period,
+                rows.getString("ten_loai"), rows.getString("nhom"), rows.getString("cach_tinh"), periodLabel(rows),
                 rows.getBigDecimal("so_tien_goc"), rows.getBigDecimal("so_tien_hien_hanh"),
                 rows.getDate("han_nop").toLocalDate(), Status.valueOf(rows.getString("tinh_trang")),
                 rows.getString("ghi_chu"), rows.getBigDecimal("so_tien_thuc_nhan"),
@@ -252,22 +333,23 @@ public class PaymentSlips {
         BigDecimal parkingOutstanding = BigDecimal.ZERO;
         int cancelled = 0;
         for (Slip slip : slips) {
-            switch (slip.status()) {
-                case DA_THU -> {
-                    if (slip.paidAmount() != null) {
-                        collected = collected.add(slip.paidAmount());
-                        if ("THU_HO".equals(slip.group())) onBehalfCollected = onBehalfCollected.add(slip.paidAmount());
-                    }
+            if (slip.status() == Status.DA_HUY) {
+                cancelled++;
+                continue;
+            }
+            boolean onBehalf = "THU_HO".equals(slip.group());
+            if (slip.paidAmount() != null) {
+                collected = collected.add(slip.paidAmount());
+                if (onBehalf) onBehalfCollected = onBehalfCollected.add(slip.paidAmount());
+            }
+            if (slip.open()) {
+                var balance = slip.remainingAmount();
+                if ("BAT_BUOC".equals(slip.group())) {
+                    outstanding = outstanding.add(balance);
+                    if ("GUI_XE".equals(slip.method())) parkingOutstanding = parkingOutstanding.add(balance);
+                } else if (onBehalf) {
+                    onBehalfOutstanding = onBehalfOutstanding.add(balance);
                 }
-                case CHUA_THU, QUA_HAN -> {
-                    if ("BAT_BUOC".equals(slip.group())) {
-                        outstanding = outstanding.add(slip.currentAmount());
-                        if ("GUI_XE".equals(slip.method())) parkingOutstanding = parkingOutstanding.add(slip.currentAmount());
-                    } else if ("THU_HO".equals(slip.group())) {
-                        onBehalfOutstanding = onBehalfOutstanding.add(slip.currentAmount());
-                    }
-                }
-                case DA_HUY -> cancelled++;
             }
         }
         return new Summary(slips.size(), collected, outstanding, onBehalfOutstanding, onBehalfCollected,
@@ -291,6 +373,46 @@ public class PaymentSlips {
         }
     }
 
+    public record ResidentFilter(Integer year, Integer month, Status status) {
+        public static ResidentFilter parse(String period, String status) {
+            String selectedPeriod = period == null ? "" : period.strip();
+            Integer year = null;
+            Integer month = null;
+            if (!selectedPeriod.isEmpty()) {
+                if (selectedPeriod.matches("[1-9][0-9]{3}")) {
+                    year = Integer.valueOf(selectedPeriod);
+                } else if (selectedPeriod.matches("[1-9][0-9]{3}-(0[1-9]|1[0-2])")) {
+                    var parsed = YearMonth.parse(selectedPeriod);
+                    year = parsed.getYear();
+                    month = parsed.getMonthValue();
+                } else {
+                    throw new IllegalArgumentException("Nhập kỳ theo định dạng YYYY-MM hoặc năm YYYY.");
+                }
+            }
+            String selectedStatus = status == null ? "" : status.strip();
+            try {
+                return new ResidentFilter(year, month, selectedStatus.isEmpty() ? null : Status.valueOf(selectedStatus));
+            } catch (IllegalArgumentException invalid) {
+                throw new IllegalArgumentException("Tình trạng phiếu không hợp lệ.");
+            }
+        }
+    }
+
+    private static BigDecimal balance(BigDecimal expected, BigDecimal paid) {
+        return expected.subtract(paid == null ? BigDecimal.ZERO : paid).max(BigDecimal.ZERO);
+    }
+
+    public record ResidentSlip(long id, String typeName, String group, String period, BigDecimal currentAmount,
+                               BigDecimal paidAmount, LocalDate dueDate, Status status) {
+        public BigDecimal remainingAmount() {
+            return currentAmount == null || status == Status.DA_THU ? BigDecimal.ZERO : balance(currentAmount, paidAmount);
+        }
+
+        public boolean canDeclare() {
+            return "BAT_BUOC".equals(group) && remainingAmount().signum() > 0;
+        }
+    }
+
     /**
      * Bộ lọc danh sách phiếu. Giá trị trống nghĩa là không lọc theo tiêu chí đó.
      * Mã hộ được chuẩn hóa bỏ khoảng trắng hai đầu và chữ hoa (QD-02).
@@ -298,13 +420,13 @@ public class PaymentSlips {
      * Mã loại khoản thu (UC-03) được chuẩn hóa chữ hoa như mã TV04 lưu.
      */
     public record Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding,
-                         String typeCode) {
+                         String typeCode, boolean received) {
         public Filter(String householdCode, YearMonth month, Status status) {
-            this(householdCode, month, status, false, null);
+            this(householdCode, month, status, false, null, false);
         }
 
         public Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding) {
-            this(householdCode, month, status, mandatoryOutstanding, null);
+            this(householdCode, month, status, mandatoryOutstanding, null, false);
         }
 
         public static Filter parse(String household, String month, String status) {
@@ -335,7 +457,10 @@ public class PaymentSlips {
             Status state = null;
             String selected = status == null ? "" : status.strip();
             if ("CON_PHAI_THU".equals(selected)) {
-                return new Filter(code, period, null, true, typeCode);
+                return new Filter(code, period, null, true, typeCode, false);
+            }
+            if ("CO_TIEN_THU".equals(selected)) {
+                return new Filter(code, period, null, false, typeCode, true);
             }
             if (!selected.isEmpty()) {
                 try {
@@ -344,7 +469,7 @@ public class PaymentSlips {
                     throw new IllegalArgumentException("Tình trạng phiếu không hợp lệ.");
                 }
             }
-            return new Filter(code, period, state, false, typeCode);
+            return new Filter(code, period, state, false, typeCode, false);
         }
 
         public static Filter none() {
@@ -358,6 +483,10 @@ public class PaymentSlips {
                        java.time.LocalDateTime recordedAt, String collector, String basis) {
         public boolean open() {
             return status == Status.CHUA_THU || status == Status.QUA_HAN;
+        }
+
+        public BigDecimal remainingAmount() {
+            return open() ? balance(currentAmount, paidAmount) : BigDecimal.ZERO;
         }
     }
 

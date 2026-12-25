@@ -14,9 +14,9 @@
         <div th:replace="~{residence-fragments :: messages}"></div>
         <section class="panel">
             <h2>Đăng ký gửi xe</h2>
-            <p class="form-hint">Khi đổi hộ hoặc loại xe, ghi ngày cuối của đăng ký cũ rồi tạo đăng ký mới. Đổi trong cùng tháng cần đối chiếu khi sinh phiếu.</p>
+            <p class="form-hint parking-registration-hint">Kết thúc đăng ký cũ trước khi đổi hộ hoặc loại xe. Nếu đổi trong tháng, cần đối chiếu khi sinh phiếu.</p>
             <p class="notice error" th:if="${#lists.isEmpty(types)}">Chưa có danh mục loại xe.</p>
-            <form class="filter-form" method="post" th:action="@{/cu-tru/phuong-tien}">
+            <form class="filter-form parking-registration" method="post" th:action="@{/cu-tru/phuong-tien}">
                 <div><label for="plate">Biển số</label>
                     <input id="plate" name="plate" maxlength="24" required th:value="${form?.plate}"></div>
                 <div><label for="householdId">Hộ đăng ký</label>
@@ -35,14 +35,14 @@
                     <input id="start" name="start" type="date" required th:value="${form?.start ?: today}"></div>
                 <div><label for="end">Ngày cuối còn gửi</label>
                     <input id="end" name="end" type="date" aria-describedby="end-hint" th:value="${form?.end}">
-                    <small id="end-hint">Để trống nếu chưa xác định ngày cuối.</small></div>
-                <div class="filter-actions"><button type="submit" class="button primary"
+                    <small class="form-hint" id="end-hint">Để trống nếu xe vẫn gửi.</small></div>
+                <div class="filter-actions parking-registration-actions"><button type="submit" class="button primary"
                      th:disabled="${#lists.isEmpty(types) or #lists.isEmpty(households)}">Lưu đăng ký</button></div>
             </form>
         </section>
         <section class="panel">
             <h2>Tra cứu lịch sử gửi xe</h2>
-            <form class="filter-form" method="get" th:action="@{/cu-tru/phuong-tien}">
+            <form class="filter-form parking-search" method="get" th:action="@{/cu-tru/phuong-tien}">
                 <div><label for="bienSo">Biển số</label>
                     <input id="bienSo" name="bienSo" type="search" maxlength="24" th:value="${bienSo}"></div>
                 <div><label for="ho">Hộ</label>
@@ -62,26 +62,34 @@
             <p class="form-hint" th:if="${searchError == null and #lists.isEmpty(registrations)}">Không có đăng ký phù hợp.</p>
             <div class="table-wrap" th:unless="${#lists.isEmpty(registrations)}">
                 <table>
-                    <thead><tr><th>Biển số</th><th>Hộ</th><th>Loại xe</th><th>Bắt đầu</th>
-                        <th>Ngày cuối còn gửi</th><th>Trạng thái hôm nay</th><th>Thao tác</th></tr></thead>
+                    <thead><tr><th>Biển số</th><th>Hộ</th><th>Loại xe</th><th>Bắt đầu gửi</th>
+                        <th>Ngày cuối còn gửi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                     <tbody>
-                    <tr th:each="r : ${registrations}">
+                    <tr th:each="r : ${registrations}"
+                        th:with="notStarted=${today.isBefore(r.start)},ended=${r.end != null and today.isAfter(r.end)}">
                         <td th:text="${r.plate}"></td><td th:text="${r.householdCode}"></td><td th:text="${r.typeName}"></td>
                         <td th:text="${#temporals.format(r.start, 'dd/MM/yyyy')}"></td>
                         <td th:text="${r.end == null ? '—' : #temporals.format(r.end, 'dd/MM/yyyy')}"></td>
-                        <td th:text="${today.isBefore(r.start) ? 'Chưa bắt đầu' :
-                                       (r.end != null and today.isAfter(r.end) ? 'Đã ngừng' : 'Đang gửi')}"></td>
+                        <td><span class="status-tag"
+                                  th:classappend="${notStarted ? '' : (ended ? 'parking-status-ended' : 'parking-status-active')}"
+                                  th:text="${notStarted ? 'Chưa bắt đầu' : (ended ? 'Đã ngừng' : 'Đang gửi')}"></span></td>
                         <td>
-                            <form class="fields" method="post" th:if="${r.end == null}"
-                                  th:action="@{/cu-tru/phuong-tien/{id}/ngung-gui(id=${r.id})}">
-                                <input type="hidden" name="bienSo" th:value="${bienSo}">
-                                <input type="hidden" name="ho" th:value="${ho}">
-                                <input type="hidden" name="loai" th:value="${loai}">
-                                <input type="hidden" name="ky" th:value="${ky}">
-                                <label th:for="|end-${r.id}|">Ngày cuối còn gửi</label>
-                                <input th:id="|end-${r.id}|" name="end" type="date" required th:min="${r.start}">
-                                <button type="submit" class="button outline">Ngừng gửi</button>
-                            </form>
+                            <a class="button outline" th:href="@{/cu-tru/phuong-tien/{id}/the(id=${r.id})}"
+                               th:text="${r.cardId == null ? (ended ? 'Lịch sử thẻ' : 'Cấp thẻ') :
+                                  'TX-' + r.cardId + (ended ? ' · Hết hạn' : (r.locked ? ' · Đã khóa' : ' · Quản lý'))}"></a>
+                            <details class="parking-stop" th:if="${r.end == null}">
+                                <summary class="button outline" th:aria-label="|Ngừng gửi xe ${r.plate}|">Ngừng gửi</summary>
+                                <form class="parking-stop-form" method="post"
+                                      th:action="@{/cu-tru/phuong-tien/{id}/ngung-gui(id=${r.id})}">
+                                    <input type="hidden" name="bienSo" th:value="${bienSo}">
+                                    <input type="hidden" name="ho" th:value="${ho}">
+                                    <input type="hidden" name="loai" th:value="${loai}">
+                                    <input type="hidden" name="ky" th:value="${ky}">
+                                    <label th:for="|end-${r.id}|">Ngày cuối còn gửi</label>
+                                    <input th:id="|end-${r.id}|" name="end" type="date" required th:min="${r.start}">
+                                    <button type="submit" class="button primary">Xác nhận</button>
+                                </form>
+                            </details>
                         </td>
                     </tr>
                     </tbody>

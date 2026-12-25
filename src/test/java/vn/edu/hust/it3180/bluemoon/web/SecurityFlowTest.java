@@ -21,8 +21,10 @@ import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -75,6 +77,7 @@ class SecurityFlowTest {
                 .andExpect(content().string(containsString("70.000 đồng")))
                 .andExpect(content().string(containsString("/thu-phi/15")))
                 .andExpect(content().string(containsString("Thiếu đơn giá xe")))
+                .andExpect(content().string(containsString("/khoan-thu?month=2026-12&amp;feeCode=XE")))
                 .andExpect(content().string(containsString("action=\"/khoan-thu/sinh-phieu\"")));
     }
 
@@ -105,7 +108,14 @@ class SecurityFlowTest {
     void operatorGeneratesMonthlyBillFromWorkspace() throws Exception {
         var session = loginAsOperator();
         String route = "/khoan-thu/sinh-phieu";
-        mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
+        when(charges.generationFeeChoices(false)).thenReturn(List.of(new MonthlyCharges.FeeChoice("QL", "Phí quản lý")));
+        mvc.perform(get("/khoan-thu").session(session).param("month", "2026-12").param("feeCode", "QL"))
+                .andExpect(content().string(containsString("class=\"workspace charge-workspace\"")))
+                .andExpect(content().string(containsString("action=\"" + route + "\"")))
+                .andExpect(content().string(containsString("id=\"charge-month\"")))
+                .andExpect(content().string(containsString("label=\"Phí quản lý\"")))
+                .andExpect(content().string(not(containsString("id=\"charge-year\""))))
+                .andExpect(content().string(not(containsString("href=\"/khoan-thu/thiet-lap\""))));
         mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
         var firstItem = new MonthlyCharges.Item("BM-H01", "QL", 1L, "TAO_MOI",
                 "{\"ma_can\":\"302\",\"dien_tich_m2\":75.00,\"don_gia_vnd_m2\":7000,\"so_tien\":525000}",
@@ -133,7 +143,13 @@ class SecurityFlowTest {
     void operatorGeneratesAnnualBillFromWorkspace() throws Exception {
         var session = loginAsOperator();
         String route = "/khoan-thu/sinh-phieu-nam";
-        mvc.perform(get("/khoan-thu").session(session)).andExpect(content().string(containsString(route)));
+        when(charges.generationFeeChoices(true)).thenReturn(List.of(new MonthlyCharges.FeeChoice("PN", "Phí năm")));
+        mvc.perform(get(route).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"" + route + "\"")))
+                .andExpect(content().string(containsString("id=\"charge-year\"")))
+                .andExpect(content().string(containsString("label=\"Phí năm\"")))
+                .andExpect(content().string(not(containsString("id=\"charge-month\""))));
         mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
         when(charges.generateAnnual(2026, "", 1)).thenReturn(new MonthlyCharges.Result(2, List.of()));
         mvc.perform(post(route).session(session).with(csrf()).param("year", "2026").param("annualFeeCode", ""))
@@ -142,7 +158,8 @@ class SecurityFlowTest {
                 .andExpect(content().string(containsString("Tạo mới 0")));
         mvc.perform(post(route).session(session).with(csrf()).param("year", "abc"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Nhập năm hợp lệ")));
+                .andExpect(content().string(containsString("Nhập năm hợp lệ")))
+                .andExpect(content().string(containsString("id=\"charge-year\"")));
     }
 
     @Test
@@ -170,6 +187,28 @@ class SecurityFlowTest {
     }
 
     @Test
+    void registrarCanOpenTheRejectionFormAndSubmitAReason() throws Exception {
+        var registrar = new AccountIdentity(2, "admin", "Quản trị viên", AccountIdentity.Role.CAP_TAI_KHOAN);
+        when(accounts.authenticate("admin", "fixture-password")).thenReturn(Optional.of(registrar));
+        when(accounts.pendingRequests(registrar)).thenReturn(List.of(
+                new AccountService.PendingRequest(42, "resident-test", "Người dùng thử", "test@example.test", null)));
+        var login = mvc.perform(post("/dang-nhap").with(csrf())
+                        .param("username", "admin").param("password", "fixture-password"))
+                .andExpect(redirectedUrl("/")).andReturn();
+        var session = (MockHttpSession) login.getRequest().getSession(false);
+
+        mvc.perform(get("/tai-khoan").session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<details class=\"account-rejection\">")))
+                .andExpect(content().string(containsString("action=\"/tai-khoan/42/duyet\"")))
+                .andExpect(content().string(containsString("action=\"/tai-khoan/42/tu-choi\"")))
+                .andExpect(content().string(containsString("for=\"reason-42\"")));
+        mvc.perform(post("/tai-khoan/42/tu-choi").session(session).with(csrf()).param("reason", "Thiếu thông tin"))
+                .andExpect(redirectedUrl("/tai-khoan?daTuChoi"));
+        verify(accounts).reject(registrar, 42, "Thiếu thông tin");
+    }
+
+    @Test
     void reportingRendersSelectedMonthAndTotals() throws Exception {
         var session = loginAsOperator();
         var month = YearMonth.of(2026, 12);
@@ -183,7 +222,7 @@ class SecurityFlowTest {
                 .andExpect(content().string(containsString("value=\"2026-12\"")))
                 .andExpect(content().string(containsString("525.000 đồng")))
                 .andExpect(content().string(containsString("750.000 đồng")))
-                .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=DA_THU")))
+                .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=CO_TIEN_THU")))
                 .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=CON_PHAI_THU")));
     }
 

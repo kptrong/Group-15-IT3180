@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Duyệt khai báo nộp tiền · BlueMoon</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace">
+<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{payment-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1>Duyệt khai báo nộp tiền</h1>
+        <nav th:replace="~{payment-fragments :: tabs('nop-tien')}"></nav>
+        <div th:replace="~{residence-fragments :: messages}"></div>
+        <section class="panel">
+            <p th:if="${#lists.isEmpty(entries)}">Không có khai báo chờ duyệt.</p>
+            <p class="form-hint" th:unless="${#lists.isEmpty(entries)}">Hiển thị tối đa 100 khai báo chờ duyệt, theo thứ tự gửi.</p>
+            <ul class="request-list">
+                <li th:each="item : ${entries}">
+                    <div class="request-details">
+                        <strong th:text="|${item.reference()} · ${item.household} · ${item.fee}|"></strong>
+                        <a th:href="@{/thu-phi/{id}(id=${item.slipId})}" th:text="|Phiếu #${item.slipId}|"></a>
+                        <span th:text="|${#numbers.formatInteger(item.amount, 1, 'POINT')} đ · ${item.methodLabel()}|"></span>
+                        <span th:text="|Còn phải thu ${#numbers.formatInteger(item.remaining, 1, 'POINT')} đ|"></span>
+                        <span th:if="${item.transferReference != null}">
+                            Mã tham chiếu <code th:text="${item.transferReference}"></code>
+                        </span>
+                        <span th:if="${item.transferContent != null}">
+                            Nội dung chuyển khoản <span class="portal-text" th:text="${item.transferContent}"></span>
+                        </span>
+                        <p class="portal-text" th:if="${item.note != null}" th:text="${item.note}"></p>
+                    </div>
+                    <form method="post" th:if="${item.amount.compareTo(item.remaining) <= 0}"
+                          th:action="@{/thu-phi/nop-tien/{id}(id=${item.id})}">
+                        <button class="button primary" type="submit" name="decision" value="approve"
+                                th:text="${item.simulatedTransfer ? 'Duyệt' : 'Duyệt'}"></button>
+                    </form>
+                    <details><summary class="button outline">Từ chối</summary>
+                        <form class="fields" method="post" th:action="@{/thu-phi/nop-tien/{id}(id=${item.id})}">
+                            <label th:for="|reason-${item.id}|">Lý do từ chối</label>
+                            <input th:id="|reason-${item.id}|" name="reason" maxlength="255" required>
+                            <button class="button outline" type="submit" name="decision" value="reject">Xác nhận từ chối</button>
+                        </form>
+                    </details>
+                </li>
+            </ul>
+        </section>
+    </main>
+</div>
+</body>
+</html>

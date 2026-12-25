@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Cổng cư dân</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <script th:if="${section == 'slip'}" th:src="@{/js/resident-payment.js}" defer></script>
+</head>
+<body class="workspace">
+    <aside class="sidebar">
+        <a class="brand" th:href="@{/cu-dan/ho-cua-toi}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+        <nav class="sidebar-nav" aria-label="Cổng cư dân">
+            <a th:href="@{/cu-dan}" th:aria-current="${section == 'home' ? 'page' : null}">Trang chủ</a>
+            <a th:href="@{/cu-dan/ho-cua-toi}" th:aria-current="${section == 'household' ? 'page' : null}">Hộ của tôi</a>
+            <a th:href="@{/cu-dan/phieu-phi}" th:aria-current="${section == 'slips' or section == 'slip' ? 'page' : null}">Phiếu phí của tôi</a>
+            <a th:href="@{/cu-dan/gui-xe}" th:aria-current="${section == 'parking' ? 'page' : null}">Gửi xe</a>
+            <a th:href="@{/cu-dan/phan-anh}" th:aria-current="${section == 'feedback' ? 'page' : null}">Phản ánh</a>
+            <a th:href="@{/cu-dan/thong-bao}" th:aria-current="${section == 'notifications' ? 'page' : null}">
+                Thông báo <span class="status-tag" th:if="${unreadCount != null and unreadCount > 0}" th:text="${unreadCount}"></span>
+            </a>
+            <a th:href="@{/cu-dan/ho-so}" th:aria-current="${section == 'profile' ? 'page' : null}">Hồ sơ cá nhân</a>
+        </nav>
+    </aside>
+    <div class="workspace-body">
+        <header class="topbar">
+            <span class="user-name" th:text="${residentName}"></span>
+            <form th:action="@{/dang-xuat}" method="post">
+                <button class="button outline" type="submit">Đăng xuất</button>
+            </form>
+        </header>
+        <main class="workspace-content">
+            <h1 th:text="${pageTitle}"></h1>
+            <div th:replace="~{residence-fragments :: messages}"></div>
+            <p class="notice panel" role="status"
+               th:if="${(section == 'household' and household == null)
+                       or (section == 'slips' and bills == null and filterError == null)
+                       or ((section == 'home' or section == 'parking' or section == 'feedback') and !hasHome)}">
+                Chưa xác định được hộ hiện tại. Vui lòng liên hệ Ban quản lý để kiểm tra thông tin.
+            </p>
+            <div th:if="${section == 'profile'}" th:insert="~{personal-account :: content}"></div>
+            <th:block th:if="${section == 'feedback' and hasHome}">
+                <div th:replace="~{resident-support :: feedback}"></div>
+            </th:block>
+            <th:block th:if="${section == 'notifications'}">
+                <div th:replace="~{resident-support :: notifications}"></div>
+            </th:block>
+            <th:block th:if="${section == 'home' and hasHome}">
+                <nav class="overview-grid resident-shortcuts" aria-label="Lối tắt">
+                    <a class="module-card" th:href="@{/cu-dan/ho-cua-toi}">Hộ của tôi</a>
+                    <a class="module-card" th:href="@{/cu-dan/phieu-phi}">Phiếu phí của tôi</a>
+                    <a class="module-card" th:href="@{/cu-dan/gui-xe}">Gửi xe</a>
+                </nav>
+                <div class="resident-layout portal-sections">
+                    <section class="panel">
+                        <h2>Các phiếu cần nộp</h2>
+                        <p th:if="${#lists.isEmpty(recentBills)}">Không có phiếu cần nộp.</p>
+                        <ul class="request-list">
+                            <li th:each="item : ${recentBills}">
+                                <a class="button outline" th:href="@{/cu-dan/phieu-phi/{id}(id=${item.id})}"
+                                   th:text="|${item.typeName} · ${item.period}|"></a>
+                                <span th:text="|${#numbers.formatInteger(item.remainingAmount(), 1, 'POINT')} đ|"></span>
+                            </li>
+                        </ul>
+                    </section>
+                    <section class="panel">
+                        <h2>Yêu cầu gửi xe</h2>
+                        <div th:replace="~{resident-parking :: requests}"></div>
+                    </section>
+                </div>
+            </th:block>
+            <th:block th:if="${section == 'parking' and hasHome}">
+                <section class="panel" th:unless="${#lists.isEmpty(parkingCards)}">
+                    <h2>Thẻ gửi xe của hộ</h2>
+                    <ul class="request-list">
+                        <li th:each="card : ${parkingCards}">
+                            <div class="request-details">
+                                <strong th:text="${card.plate}"></strong>
+                                <span th:if="${card.cardId != null}" th:text="|Thẻ TX-${card.cardId}|"></span>
+                                <span th:text="|Từ ${#temporals.format(card.start,'dd/MM/yyyy')}|"></span>
+                                <span th:if="${card.end != null}" th:text="|Đến hết ${#temporals.format(card.end,'dd/MM/yyyy')}|"></span>
+                            </div>
+                            <span class="status-tag" th:text="${card.cardId == null ? 'Chờ cấp thẻ' :
+                                (card.locked ? 'Đã khóa' : (today.isBefore(card.start) ? 'Chưa có hiệu lực' : 'Đang sử dụng'))}"></span>
+                        </li>
+                    </ul>
+                </section>
+                <div th:replace="~{resident-parking :: registration}"></div>
+                <section class="panel">
+                    <h2>Yêu cầu gửi xe</h2>
+                    <p class="form-hint">Hiển thị tối đa 100 yêu cầu gần nhất của hộ.</p>
+                    <div th:replace="~{resident-parking :: requests}"></div>
+                </section>
+            </th:block>
+
+            <th:block th:if="${section == 'household' and household != null}">
+                <section class="panel">
+                    <h2>Thông tin hộ</h2>
+                    <dl class="facts">
+                        <dt>Mã hộ</dt><dd th:text="${household.code}"></dd>
+                        <dt>Căn hiện tại</dt><dd th:text="${household.apartmentCode ?: 'Chưa cập nhật'}"></dd>
+                        <dt>Chủ hộ</dt><dd th:text="${household.headName() ?: 'Chưa cập nhật'}"></dd>
+                    </dl>
+                </section>
+                <section class="panel">
+                    <h2>Thành viên đang hiệu lực</h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th scope="col">Họ tên</th><th scope="col">Vai trò</th><th scope="col">Quan hệ</th></tr></thead>
+                            <tbody>
+                                <tr th:each="member : ${household.members}">
+                                    <td class="wrap" th:text="${member.name}"></td>
+                                    <td th:text="${member.head ? 'Chủ hộ' : 'Thành viên'}"></td>
+                                    <td class="wrap" th:text="${member.relationship ?: '—'}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </th:block>
+
+            <th:block th:if="${section == 'slips' and (bills != null or filterError != null)}">
+                <section class="panel">
+                    <p class="notice error" role="alert" th:if="${filterError != null}" th:text="${filterError}"></p>
+                    <form class="report-filter" th:action="@{/cu-dan/phieu-phi}" method="get">
+                        <div>
+                            <label for="resident-period">Kỳ thu</label>
+                            <input id="resident-period" name="ky" placeholder="YYYY-MM hoặc YYYY"
+                                   maxlength="7" th:value="${ky}">
+                        </div>
+                        <div>
+                            <label for="resident-status">Trạng thái</label>
+                            <select id="resident-status" name="trangThai">
+                                <option value="">Tất cả</option>
+                                <option th:each="item : ${statuses}" th:value="${item.name()}"
+                                        th:selected="${item.name() == trangThai}" th:text="${item.label()}"></option>
+                            </select>
+                        </div>
+                        <div class="filter-actions charge-actions">
+                            <button class="button primary" type="submit">Lọc phiếu</button>
+                            <a class="button outline" th:href="@{/cu-dan/phieu-phi}">Bỏ lọc</a>
+                        </div>
+                    </form>
+                </section>
+                <section class="panel" th:if="${bills != null}">
+                    <h2 th:text="|Phiếu của hộ ${bills.householdCode}|"></h2>
+                    <p th:if="${#lists.isEmpty(bills.slips)}">Chưa có phiếu phù hợp.</p>
+                    <div class="table-wrap" th:unless="${#lists.isEmpty(bills.slips)}">
+                        <table>
+                            <thead><tr>
+                                <th scope="col">Khoản thu</th><th scope="col">Kỳ</th><th scope="col">Phải thu</th>
+                                <th scope="col">Đã thu</th><th scope="col">Còn phải thu</th>
+                                <th scope="col">Hạn nộp</th><th scope="col">Trạng thái</th>
+                            </tr></thead>
+                            <tbody>
+                                <tr th:each="bill : ${bills.slips}">
+                                    <td class="wrap"><a th:href="@{/cu-dan/phieu-phi/{id}(id=${bill.id})}" th:text="${bill.typeName}"></a></td>
+                                    <td th:text="${bill.period}"></td>
+                                    <td th:text="${bill.currentAmount == null ? '—' : #numbers.formatInteger(bill.currentAmount, 1, 'POINT') + ' đ'}"></td>
+                                    <td th:text="${bill.paidAmount == null ? '—' : #numbers.formatInteger(bill.paidAmount, 1, 'POINT') + ' đ'}"></td>
+                                    <td th:text="|${#numbers.formatInteger(bill.remainingAmount(), 1, 'POINT')} đ|"></td>
+                                    <td th:text="${#temporals.format(bill.dueDate, 'dd/MM/yyyy')}"></td>
+                                    <td><span class="status-tag" th:classappend="${'status-' + bill.status.name()}"
+                                              th:text="${bill.status.label()}"></span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </th:block>
+
+            <section class="panel" th:if="${section == 'slip'}">
+                <h2 th:text="${slip.typeName}"></h2>
+                <dl class="facts">
+                    <dt>Kỳ thu</dt><dd th:text="${slip.period}"></dd>
+                    <dt>Số phải thu hiện hành</dt>
+                    <dd th:text="${slip.currentAmount == null ? '—' : #numbers.formatInteger(slip.currentAmount, 1, 'POINT') + ' đ'}"></dd>
+                    <dt>Số đã thu</dt>
+                    <dd th:text="${slip.paidAmount == null ? '—' : #numbers.formatInteger(slip.paidAmount, 1, 'POINT') + ' đ'}"></dd>
+                    <dt>Còn phải thu</dt>
+                    <dd th:text="|${#numbers.formatInteger(slip.remainingAmount(), 1, 'POINT')} đ|"></dd>
+                    <dt>Hạn nộp</dt><dd th:text="${#temporals.format(slip.dueDate, 'dd/MM/yyyy')}"></dd>
+                    <dt>Trạng thái</dt>
+                    <dd><span class="status-tag" th:classappend="${'status-' + slip.status.name()}"
+                              th:text="${slip.status.label()}"></span></dd>
+                </dl>
+                <p><a th:href="@{/cu-dan/phieu-phi}">Về danh sách phiếu</a></p>
+            </section>
+            <th:block th:if="${section == 'slip'}">
+                <div th:replace="~{resident-payment :: content}"></div>
+                <section th:replace="~{payment-declarations :: history}"></section>
+            </th:block>
+        </main>
+    </div>
+</body>
+</html>

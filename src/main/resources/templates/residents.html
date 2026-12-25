@@ -10,6 +10,7 @@
     <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
     <nav class="sidebar-nav" aria-label="Điều hướng chính">
         <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru/nhan-khau}" aria-current="page">Cư trú</a>
+        <a th:href="@{/thiet-bi}">Thiết bị &amp; bảo trì</a>
         <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a><a th:href="@{/thong-ke}">Thống kê</a>
         <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
     </nav>
@@ -77,12 +78,17 @@
                 </form>
                 <p class="form-hint" th:if="${#lists.isEmpty(residents)}">Chưa có kết quả phù hợp.</p>
                 <div class="table-wrap" th:unless="${#lists.isEmpty(residents)}">
-                    <table><thead><tr><th>ID</th><th>Họ tên</th><th>Số định danh</th><th>Ngày sinh</th><th></th></tr></thead>
+                    <table class="resident-table">
+                        <thead><tr><th>ID</th><th>Họ tên</th><th>Số định danh</th><th>Ngày sinh</th><th>Thao tác</th></tr></thead>
                         <tbody><tr th:each="resident : ${residents}">
-                            <td th:text="${resident.id}"></td><td th:text="${resident.name}"></td>
-                            <td th:text="${resident.identityNumber ?: '—'}"></td>
+                            <td th:text="${resident.id}"></td>
+                            <td class="resident-name" th:text="${resident.name}"></td>
+                            <td class="resident-identity" th:text="${resident.identityNumber ?: '—'}"></td>
                             <td th:text="${resident.birthDate ?: '—'}"></td>
-                            <td><a th:href="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}">Mở hồ sơ</a></td>
+                            <td>
+                                <a class="button outline" th:href="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}"
+                                   th:aria-label="|Mở hồ sơ của ${resident.name}|">Mở hồ sơ</a>
+                            </td>
                         </tr></tbody>
                     </table>
                 </div>

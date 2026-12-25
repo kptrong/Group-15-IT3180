@@ -1,0 +1,34 @@
+<section class="panel charge-generation" aria-labelledby="charge-generation-title"
+         th:fragment="form(annual)" xmlns:th="http://www.thymeleaf.org">
+    <h2 id="charge-generation-title" th:text="${annual ? 'Sinh phiếu năm' : 'Sinh phiếu tháng'}"></h2>
+    <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+    <p class="form-hint" th:if="${annual and #lists.isEmpty(generationFees)}">Danh mục chưa có loại phí năm dùng để sinh phiếu.</p>
+    <form method="post" th:action="${annual} ? @{/khoan-thu/sinh-phieu-nam} : @{/khoan-thu/sinh-phieu}">
+        <div class="filter-form charge-generation-fields">
+            <div th:unless="${annual}">
+                <label for="charge-month">Kỳ thu</label>
+                <input id="charge-month" name="month" type="month" th:value="${month}" required>
+            </div>
+            <div th:if="${annual}">
+                <label for="charge-year">Năm thu</label>
+                <input id="charge-year" name="year" type="number" min="1000" max="9999" th:value="${year}" required>
+            </div>
+            <div>
+                <label for="charge-fee-code" th:text="${annual ? 'Mã loại phí năm' : 'Mã loại phí'}"></label>
+                <input id="charge-fee-code" th:name="${annual ? 'annualFeeCode' : 'feeCode'}" maxlength="32"
+                       list="charge-fee-options" th:value="${feeCode}" autocomplete="off"
+                       aria-describedby="charge-fee-hint" placeholder="Tất cả loại phí">
+                <datalist id="charge-fee-options">
+                    <option th:each="fee : ${generationFees}" th:value="${fee.code}" th:label="${fee.name}"></option>
+                </datalist>
+            </div>
+        </div>
+        <p class="form-hint charge-fee-hint" id="charge-fee-hint">Để trống mã để sinh tất cả loại phí có hiệu lực trong kỳ.</p>
+        <div class="filter-actions charge-actions charge-form-actions">
+            <button class="button primary" type="submit" th:unless="${annual}"
+                    th:formaction="@{/khoan-thu/sinh-phieu/xem-truoc}">Xem trước</button>
+            <button class="button outline" type="submit" th:unless="${annual}">Sinh phiếu ngay</button>
+            <button class="button primary" type="submit" th:if="${annual}">Sinh phiếu năm</button>
+        </div>
+    </form>
+</section>

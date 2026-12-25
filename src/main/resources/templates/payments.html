@@ -32,6 +32,7 @@
                         <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label()}"
                                 th:selected="${s.name() == trangThai}"></option>
                         <option value="CON_PHAI_THU" th:selected="${trangThai == 'CON_PHAI_THU'}">Còn phải thu (phí bắt buộc)</option>
+                        <option value="CO_TIEN_THU" th:selected="${trangThai == 'CO_TIEN_THU'}">Có tiền đã thu</option>
                     </select></div>
                 <div class="filter-actions"><button class="button primary" type="submit">Lọc</button>
                     <a class="button outline" th:href="@{/thu-phi}">Bỏ lọc</a></div>
@@ -52,7 +53,8 @@
             <div class="table-wrap" th:unless="${#lists.isEmpty(slips)}">
                 <table>
                     <thead><tr><th>Số phiếu</th><th>Hộ</th><th>Khoản thu</th><th>Kỳ</th><th>Phải thu</th>
-                        <th>Hạn nộp</th><th>Tình trạng</th><th>Đã nhận</th><th>Ngày thu</th><th>Người thu</th><th></th></tr></thead>
+                        <th>Hạn nộp</th><th>Tình trạng</th><th>Đã nhận</th><th>Còn phải thu</th>
+                        <th>Ngày thu gần nhất</th><th>Người thu</th><th></th></tr></thead>
                     <tbody><tr th:each="slip : ${slips}">
                         <td th:text="${slip.id}"></td>
                         <td th:text="${slip.householdCode}"></td>
@@ -63,6 +65,7 @@
                         <td><span class="status-tag" th:classappend="${'status-' + slip.status.name()}"
                                   th:text="${slip.status.label()}"></span></td>
                         <td th:text="${slip.paidAmount == null ? '—' : #numbers.formatDecimal(slip.paidAmount, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td th:text="${#numbers.formatDecimal(slip.remainingAmount(), 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:text="${slip.paidOn == null ? '—' : #temporals.format(slip.paidOn, 'dd/MM/yyyy')}"></td>
                         <td th:text="${slip.collector ?: '—'}"></td>
                         <td><a th:href="@{/thu-phi/{id}(id=${slip.id})}" th:text="${slip.open() ? 'Thu / xử lý' : 'Mở'}">Mở</a></td>

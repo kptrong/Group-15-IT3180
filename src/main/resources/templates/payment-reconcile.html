@@ -45,7 +45,7 @@
                         <td th:if="${listed != null}" th:text="${#numbers.formatDecimal(listed.onBehalfOutstanding, 1, 'POINT', 0, 'COMMA')}"></td></tr>
                     <tr><td>Phiếu hủy (không tính tiền)</td><td th:text="${totals.cancelledCount}"></td><td th:if="${listed != null}" th:text="${listed.cancelled}"></td></tr>
                     <tr><td>Phiếu đã thu thiếu bản ghi thanh toán</td><td th:text="${totals.paidWithoutPayment}"></td><td th:if="${listed != null}">—</td></tr>
-                    <tr><td>Thanh toán gắn phiếu chưa thu/đã hủy</td><td th:text="${totals.paymentOnUnpaidSlip}"></td><td th:if="${listed != null}">—</td></tr>
+                    <tr><td>Phiếu thu sai số dư hoặc đã hủy mà có tiền thu</td><td th:text="${totals.paymentOnUnpaidSlip}"></td><td th:if="${listed != null}">—</td></tr>
                     </tbody>
                 </table>
             </div>

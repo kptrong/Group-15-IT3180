@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chi tiết công việc · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
+<main class="workspace-content maintenance-content"><h1 th:text="|BT-${job.id} · ${job.deviceName}|"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
+<section class="panel"><p th:if="${job.overdue(now)}" class="notice maintenance-overdue" role="status">Công việc quá hạn, cần xử lý.</p>
+<dl class="facts"><dt th:if="${job.feedbackId != null}">Phản ánh</dt>
+    <dd th:if="${job.feedbackId != null}"><a th:if="${manager}" th:href="@{/cu-tru/phan-anh} + '#pa-' + ${job.feedbackId}" th:text="|PA-${job.feedbackId} · Phản hồi cư dân|"></a>
+        <span th:unless="${manager}" th:text="|PA-${job.feedbackId}|"></span></dd>
+    <dt th:if="${job.deviceId != null}">Thiết bị</dt><dd th:if="${job.deviceId != null}"><a th:href="${deviceBase + '/' + job.deviceId}" th:text="${job.deviceCode}"></a></dd><dt>Vị trí</dt><dd th:text="${job.location}"></dd>
+    <dt>Nội dung</dt><dd class="maintenance-text" th:text="${job.description}"></dd><dt>Người phụ trách</dt><dd th:text="${job.technicianName ?: 'Chưa phân công'}"></dd>
+    <dt>Trạng thái</dt><dd th:text="${job.status.label()}"></dd><dt>Bắt đầu dự kiến</dt><dd th:text="${#temporals.format(job.start,'dd/MM/yyyy HH:mm')}"></dd><dt>Kết thúc dự kiến</dt><dd th:text="${#temporals.format(job.end,'dd/MM/yyyy HH:mm')}"></dd>
+    <dt>Bắt đầu thực tế</dt><dd th:text="${job.actualStart == null ? '—' : #temporals.format(job.actualStart,'dd/MM/yyyy HH:mm:ss')}"></dd><dt>Kết thúc thực tế</dt><dd th:text="${job.actualEnd == null ? '—' : #temporals.format(job.actualEnd,'dd/MM/yyyy HH:mm:ss')}"></dd>
+    <dt>Ghi chú</dt><dd class="maintenance-text" th:text="${#strings.isEmpty(job.note) ? '—' : job.note}"></dd><dt>Kết quả xử lý</dt><dd class="maintenance-text" th:text="${job.result ?: '—'}"></dd><dt>Lý do hủy</dt><dd class="maintenance-text" th:text="${job.cancellationReason ?: '—'}"></dd>
+</dl><p class="form-hint">Tất cả thời điểm theo giờ Việt Nam (UTC+7).</p>
+<div class="maintenance-actions">
+    <a class="button outline" th:if="${manager and job.status.editable()}" th:href="@{/thiet-bi/cong-viec/{id}/sua(id=${job.id})}">Đổi lịch / Phân công</a>
+    <form th:if="${!manager and job.status.name() == 'DA_PHAN_CONG'}" method="post" th:action="@{/ky-thuat/cong-viec/{id}/bat-dau(id=${job.id})}"><input type="hidden" name="version" th:value="${job.version}"><button class="button primary" type="submit">Bắt đầu công việc</button></form>
+    <a class="button outline" th:href="${jobBase}">Về danh sách công việc</a>
+</div></section>
+<section class="panel maintenance-form" th:if="${!manager and job.status.name() == 'DANG_THUC_HIEN'}"><h2>Hoàn thành công việc</h2>
+<form class="fields" method="post" th:action="@{/ky-thuat/cong-viec/{id}/hoan-thanh(id=${job.id})}"><input type="hidden" name="version" th:value="${job.version}"><label for="work-result">Kết quả xử lý</label><textarea id="work-result" name="result" rows="4" maxlength="2000" required></textarea><button class="button primary" type="submit">Xác nhận hoàn thành</button></form></section>
+<section class="panel maintenance-form" th:if="${manager and !job.status.terminal()}"><h2>Hủy công việc</h2><form class="fields" method="post" th:action="@{/thiet-bi/cong-viec/{id}/huy(id=${job.id})}"><input type="hidden" name="version" th:value="${job.version}"><label for="cancel-reason">Lý do hủy</label><textarea id="cancel-reason" name="reason" maxlength="1000" rows="2" required></textarea><button class="button outline danger" type="submit">Hủy và lưu lý do</button></form></section>
+<section class="panel"><h2>Nhật ký xử lý</h2><ol class="maintenance-history"><li th:each="item : ${events}"><strong th:text="|${#temporals.format(item.at,'dd/MM/yyyy HH:mm:ss')} · ${item.operator}|"></strong><p class="maintenance-text" th:text="${item.detail}"></p><small th:text="|${item.before == null ? 'Khởi tạo' : item.before.label()} → ${item.after.label()}|"></small></li></ol></section>
+</main></div></body></html>

@@ -3,9 +3,12 @@
         <h2 id="profile-title">Thông tin cá nhân</h2>
         <p class="notice success" role="status" th:if="${profileSuccess != null}" th:text="${profileSuccess}"></p>
         <p class="notice error" role="alert" th:if="${profileError != null}" th:text="${profileError}"></p>
-        <form class="fields" method="post" th:action="@{/ca-nhan/thong-tin}">
+        <form class="fields" method="post" th:action="@{${profilePath + '/thong-tin'}}">
             <label for="profile-username">Tên đăng nhập</label>
             <input id="profile-username" th:value="${profile.username}" readonly>
+            <th:block th:if="${profilePath == '/cu-dan/ho-so'}">
+                <label for="profile-role">Vai trò</label><input id="profile-role" value="Cư dân" readonly>
+            </th:block>
             <label for="profile-name">Họ và tên</label>
             <input id="profile-name" name="displayName" autocomplete="name" maxlength="120" required
                    th:value="${profileForm == null ? profile.displayName : profileForm.displayName}">
@@ -23,7 +26,7 @@
         <h2 id="password-title">Đổi mật khẩu</h2>
         <p class="notice success" role="status" th:if="${passwordSuccess != null}" th:text="${passwordSuccess}"></p>
         <p class="notice error" role="alert" th:if="${passwordError != null}" th:text="${passwordError}"></p>
-        <form class="fields" method="post" th:action="@{/ca-nhan/doi-mat-khau}">
+        <form class="fields" method="post" th:action="@{${profilePath + '/doi-mat-khau'}}">
             <label for="current-password">Mật khẩu hiện tại</label>
             <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>
             <label for="new-password">Mật khẩu mới</label>

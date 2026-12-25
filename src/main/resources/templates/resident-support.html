@@ -1,0 +1,53 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="feedback">
+    <div class="resident-layout">
+        <section class="panel">
+            <h2>Gửi phản ánh</h2>
+            <form class="fields" method="post" th:action="@{/cu-dan/phan-anh}">
+                <label for="feedback-kind">Loại phản ánh</label>
+                <select id="feedback-kind" name="kind" required>
+                    <option th:each="kind : ${kinds}" th:value="${kind.name()}" th:text="${kind.label()}"></option>
+                </select>
+                <label for="feedback-text">Nội dung</label>
+                <textarea id="feedback-text" name="text" rows="4" maxlength="2000" required></textarea>
+                <button class="button primary" type="submit">Gửi phản ánh</button>
+            </form>
+        </section>
+        <section class="panel">
+            <h2>Phản ánh của tôi</h2>
+            <p th:if="${#lists.isEmpty(feedback)}">Chưa có phản ánh.</p>
+            <ul class="request-list">
+                <li th:each="item : ${feedback}">
+                    <div class="request-details">
+                        <strong th:text="|PA-${item.id} · ${item.state.name() == 'MOI' ? 'Mới' :
+                                (item.state.name() == 'DA_XU_LY' ? 'Đã xử lý' : 'Đang xử lý')}|"></strong>
+                        <p class="portal-text" th:text="${item.text}"></p>
+                        <span th:if="${item.jobId != null and item.state.name() != 'DA_XU_LY'}"
+                              th:text="${item.jobStatus.name() == 'HOAN_THANH' ? 'Kỹ thuật viên đã hoàn thành, chờ ban quản lý phản hồi.' :
+                                  (item.jobStatus.name() == 'DA_HUY' ? 'Ban quản lý đang xem lại yêu cầu.' : item.jobStatus.label())}"></span>
+                        <div th:if="${item.response != null}">
+                            <strong>Phản hồi</strong>
+                            <p class="portal-text" th:text="${item.response}"></p>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </section>
+    </div>
+</div>
+<section class="panel" xmlns:th="http://www.thymeleaf.org" th:fragment="notifications">
+    <p th:if="${#lists.isEmpty(notifications)}">Chưa có thông báo.</p>
+    <ul class="request-list">
+        <li th:each="notice : ${notifications}">
+            <div class="request-details">
+                <a th:if="${notice.kind == 'GUI_XE'}" th:href="@{/cu-dan/gui-xe(id=${notice.target})}"
+                   th:text="${notice.text}"></a>
+                <a th:if="${notice.kind == 'PHAN_ANH'}" th:href="@{/cu-dan/phan-anh(id=${notice.target})}"
+                   th:text="${notice.text}"></a>
+                <span th:text="|${#temporals.format(notice.createdAt, 'dd/MM/yyyy HH:mm')} UTC|"></span>
+            </div>
+            <form th:unless="${notice.read}" th:action="@{/cu-dan/thong-bao/{id}/doc(id=${notice.id})}" method="post">
+                <button class="button outline" type="submit">Đánh dấu đã đọc</button>
+            </form>
+        </li>
+    </ul>
+</section>
