@@ -62,7 +62,7 @@
                 <table>
                     <thead><tr><th>Mã đợt</th><th>Quỹ</th><th>Số lượt</th><th>Số hộ</th><th>Tổng thực nhận</th></tr></thead>
                     <tbody><tr th:each="b : ${batches}">
-                        <td><a th:href="@{/thu-phi/dong-gop(dot=${b.id})}" th:text="${b.code}"></a></td>
+                        <td><a th:href="@{/thu-phi/dong-gop/thong-ke(dot=${b.id})}" th:text="${b.code}"></a></td>
                         <td th:text="${b.fund}"></td><td th:text="${b.entries}"></td><td th:text="${b.households}"></td>
                         <td th:text="${#numbers.formatDecimal(b.total, 1, 'POINT', 0, 'COMMA')}"></td>
                     </tr></tbody>

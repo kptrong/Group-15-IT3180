@@ -24,8 +24,7 @@ import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 
 /**
  * TV06 · Thu phí và điều chỉnh phiếu.
- * Quyền: mọi tài khoản đã đăng nhập được tra cứu, thu phí và ghi đóng góp;
- * sửa, hủy và ghi sai lệch chỉ dành cho CAP_TAI_KHOAN (cấu hình trong SecurityConfiguration).
+ * Ban quản lý thực hiện các thao tác ghi. Quản trị viên chỉ đọc báo cáo và chi tiết phiếu.
  */
 @Controller
 public class PaymentController {
@@ -44,12 +43,43 @@ public class PaymentController {
     // ---- Tuần 1 · Tra cứu ----
 
     @GetMapping("/thu-phi")
-    String list(@RequestParam(required = false) String ho, @RequestParam(required = false) String ky,
-                @RequestParam(required = false) String trangThai, @RequestParam(required = false) String loai,
-                @AuthenticationPrincipal AccountIdentity account, Model model, HttpServletResponse response)
+    String lookup(@RequestParam(required = false) String ho, @RequestParam(required = false) String ky,
+                  @RequestParam(required = false) String trangThai, @RequestParam(required = false) String loai,
+                  @RequestParam(defaultValue = "") String q,
+                  @AuthenticationPrincipal AccountIdentity account, Model model, HttpServletResponse response)
             throws SQLException {
+        // Giữ các liên kết lọc phiếu từ báo cáo, hồ sơ hộ và màn hình của quản trị viên.
+        if (account.role() == AccountIdentity.Role.CAP_TAI_KHOAN || ho != null || trangThai != null || loai != null) {
+            return list(ho, ky, trangThai, loai, account, model, response, false);
+        }
+        common(model, account, "Tình trạng nộp phí");
+        model.addAttribute("q", q.strip());
+        try {
+            YearMonth period = PaymentSlips.Filter.parse(q, ky, null, null).month();
+            if (period == null) period = YearMonth.from(today());
+            model.addAttribute("ky", period.toString());
+            model.addAttribute("homes", slips.households(period, q));
+        } catch (IllegalArgumentException invalid) {
+            response.setStatus(HttpStatus.BAD_REQUEST.value());
+            model.addAttribute("error", invalid.getMessage());
+            model.addAttribute("homes", List.of());
+        }
+        return "payment-households";
+    }
+
+    @GetMapping("/thu-phi/quan-ly")
+    String management(@RequestParam(required = false) String ho, @RequestParam(required = false) String ky,
+                       @RequestParam(required = false) String trangThai, @RequestParam(required = false) String loai,
+                       @AuthenticationPrincipal AccountIdentity account, Model model, HttpServletResponse response)
+            throws SQLException {
+        return list(ho, ky, trangThai, loai, account, model, response, true);
+    }
+
+    private String list(String ho, String ky, String trangThai, String loai, AccountIdentity account,
+                        Model model, HttpServletResponse response, boolean manage) throws SQLException {
         LocalDate today = today();
-        common(model, account, "Thu phí");
+        common(model, account, manage ? "Quản lý phiếu" : "Tra cứu phiếu thu");
+        model.addAttribute("manage", manage);
         model.addAttribute("loai", loai == null ? "" : loai.strip().toUpperCase(java.util.Locale.ROOT));
         model.addAttribute("feeTypes", slips.feeTypes());
         model.addAttribute("ho", ho == null ? "" : ho);
@@ -77,21 +107,13 @@ public class PaymentController {
     @GetMapping("/thu-phi/{id:\\d+}")
     String detail(@PathVariable long id, @AuthenticationPrincipal AccountIdentity account, Model model)
             throws SQLException {
-        return renderDetail(id, account, model, null);
+        return renderDetail(id, account, model, null, false);
     }
 
-    @PostMapping("/thu-phi/{id:\\d+}/thu")
-    String collect(@PathVariable long id, @RequestParam(required = false) LocalDate ngayThu,
-                   @AuthenticationPrincipal AccountIdentity account, Model model, HttpServletResponse response)
+    @GetMapping("/thu-phi/quan-ly/{id:\\d+}")
+    String manage(@PathVariable long id, @AuthenticationPrincipal AccountIdentity account, Model model)
             throws SQLException {
-        try {
-            var result = actions.confirm(id, ngayThu, account.id());
-            return "redirect:/thu-phi/" + id + (result == PaymentActions.ConfirmResult.DA_GHI_NHAN ? "?daThu" : "?daThuTruoc");
-        } catch (PaymentActions.SlipNotFoundException missing) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage());
-        } catch (IllegalArgumentException | IllegalStateException rejected) {
-            return reject(id, account, model, response, rejected);
-        }
+        return renderDetail(id, account, model, null, true);
     }
 
     @PostMapping("/thu-phi/{id:\\d+}/sua")
@@ -101,7 +123,7 @@ public class PaymentController {
             throws SQLException {
         try {
             actions.edit(id, parseAmount(soTien), hanNop, ghiChu, lyDo, account.id());
-            return "redirect:/thu-phi/" + id + "?daSua";
+            return "redirect:/thu-phi/quan-ly/" + id + "?daSua";
         } catch (PaymentActions.SlipNotFoundException missing) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage());
         } catch (IllegalArgumentException | IllegalStateException rejected) {
@@ -115,7 +137,7 @@ public class PaymentController {
             throws SQLException {
         try {
             actions.cancel(id, lyDo, account.id());
-            return "redirect:/thu-phi/" + id + "?daHuy";
+            return "redirect:/thu-phi/quan-ly/" + id + "?daHuy";
         } catch (PaymentActions.SlipNotFoundException missing) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage());
         } catch (IllegalArgumentException | IllegalStateException rejected) {
@@ -129,7 +151,7 @@ public class PaymentController {
             throws SQLException {
         try {
             actions.flagDiscrepancy(id, lyDo, account.id());
-            return "redirect:/thu-phi/" + id + "?daGhiSaiLech";
+            return "redirect:/thu-phi/quan-ly/" + id + "?daGhiSaiLech";
         } catch (PaymentActions.SlipNotFoundException missing) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage());
         } catch (IllegalArgumentException | IllegalStateException rejected) {
@@ -142,24 +164,7 @@ public class PaymentController {
     @GetMapping("/thu-phi/dong-gop")
     String contributions(@RequestParam(required = false) Long dot, @AuthenticationPrincipal AccountIdentity account,
                          Model model) throws SQLException {
-        return renderContributions(dot, account, model, null);
-    }
-
-    @PostMapping("/thu-phi/dong-gop")
-    String recordContribution(@RequestParam long dot, @RequestParam(defaultValue = "") String ho,
-                              @RequestParam(defaultValue = "") String soTien,
-                              @RequestParam(required = false) LocalDate ngayNhan,
-                              @AuthenticationPrincipal AccountIdentity account, Model model,
-                              HttpServletResponse response) throws SQLException {
-        try {
-            var result = contributions.record(ho, dot, parseAmount(soTien), ngayNhan, account.id());
-            return "redirect:/thu-phi/dong-gop?dot=" + dot
-                    + (result == Contributions.RecordResult.DA_GHI_NHAN ? "&daGhi" : "&daCo");
-        } catch (IllegalArgumentException | IllegalStateException rejected) {
-            response.setStatus(rejected instanceof IllegalStateException
-                    ? HttpStatus.CONFLICT.value() : HttpStatus.BAD_REQUEST.value());
-            return renderContributions(dot, account, model, rejected.getMessage());
-        }
+        return renderContributions(dot, account, model);
     }
 
     @GetMapping("/thu-phi/dong-gop/thong-ke")
@@ -231,7 +236,7 @@ public class PaymentController {
                           RuntimeException rejected) throws SQLException {
         response.setStatus(rejected instanceof IllegalStateException
                 ? HttpStatus.CONFLICT.value() : HttpStatus.BAD_REQUEST.value());
-        return renderDetail(id, account, model, rejected.getMessage());
+        return renderDetail(id, account, model, rejected.getMessage(), true);
     }
 
     @GetMapping("/thu-phi/{id}/bien-lai/{reference}")
@@ -241,7 +246,7 @@ public class PaymentController {
                 slip.typeName(), slip.period(), "/thu-phi/" + id);
     }
 
-    private String renderDetail(long id, AccountIdentity account, Model model, String error) throws SQLException {
+    private String renderDetail(long id, AccountIdentity account, Model model, String error, boolean manage) throws SQLException {
         LocalDate today = today();
         var slip = slips.find(id, today)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu."));
@@ -251,12 +256,12 @@ public class PaymentController {
         model.addAttribute("paymentEntries", slips.paymentHistory(id));
         model.addAttribute("receiptBase", "/thu-phi/" + id + "/bien-lai/");
         model.addAttribute("today", today);
-        model.addAttribute("canAdjust", account.role() == AccountIdentity.Role.CAP_TAI_KHOAN);
+        model.addAttribute("canAdjust", manage && account.role() == AccountIdentity.Role.NGHIEP_VU);
         model.addAttribute("error", error);
         return "payment-detail";
     }
 
-    private String renderContributions(Long dot, AccountIdentity account, Model model, String error)
+    private String renderContributions(Long dot, AccountIdentity account, Model model)
             throws SQLException {
         common(model, account, "Đóng góp tự nguyện");
         var batches = contributions.batches();
@@ -265,8 +270,6 @@ public class PaymentController {
         model.addAttribute("batches", batches);
         model.addAttribute("selected", selected);
         model.addAttribute("entries", selected == null ? List.of() : contributions.entries(selected.id()));
-        model.addAttribute("today", today());
-        model.addAttribute("error", error);
         return "contributions";
     }
 

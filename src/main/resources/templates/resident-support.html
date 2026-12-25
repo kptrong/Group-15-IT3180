@@ -43,6 +43,8 @@
                    th:text="${notice.text}"></a>
                 <a th:if="${notice.kind == 'PHAN_ANH'}" th:href="@{/cu-dan/phan-anh(id=${notice.target})}"
                    th:text="${notice.text}"></a>
+                <a th:if="${notice.kind == 'NOP_TIEN'}" th:href="@{/cu-dan/phieu-phi}" th:text="${notice.text}"></a>
+                <a th:if="${notice.kind == 'GOP_QUY'}" th:href="@{/cu-dan/dong-gop}" th:text="${notice.text}"></a>
                 <span th:text="|${#temporals.format(notice.createdAt, 'dd/MM/yyyy HH:mm')} UTC|"></span>
             </div>
             <form th:unless="${notice.read}" th:action="@{/cu-dan/thong-bao/{id}/doc(id=${notice.id})}" method="post">

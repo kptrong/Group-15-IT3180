@@ -2,7 +2,7 @@
 
 ## Demo
 
-1. Dùng schema thử và profile `demo` theo README để có danh mục xe, giá xe máy 70.000 đồng/tháng và khoản phí gửi xe. Chuẩn bị hai hộ A, B có thành viên đang hiệu lực và hai tài khoản `RESIDENT` liên kết đúng nhân khẩu; chuẩn bị một tài khoản `NGHIEP_VU` hoặc `CAP_TAI_KHOAN`.
+1. Dùng schema thử và profile `demo` theo README để có danh mục xe, giá xe máy 70.000 đồng/tháng và khoản phí gửi xe. Chuẩn bị hai hộ A, B có thành viên đang hiệu lực và hai tài khoản `RESIDENT` liên kết đúng nhân khẩu; chuẩn bị một tài khoản `NGHIEP_VU`.
 2. Cư dân A vào **Gửi xe** (`/cu-dan/gui-xe`) từ menu hoặc lối tắt trang chủ. Nhập một biển số chưa có đăng ký, chọn xe máy và ngày mong muốn. Gửi thành công thấy mã `GX-…`, trạng thái **Chờ duyệt**. Thử bỏ trống hoặc nhập ngày/loại xe không hợp lệ: hệ thống báo lỗi và giữ giá trị đã nhập. B không thấy yêu cầu A; thử `/cu-dan/gui-xe?id=<mã số của A>` bằng B trả 404.
 3. Nhân viên vào **Cư trú → Yêu cầu gửi xe** cạnh mục **Gửi xe**. Kiểm tra mã hộ, tên nhân khẩu gửi, biển số, loại xe và ngày mong muốn. Trước khi duyệt, sinh riêng khoản phí gửi xe của kỳ liên quan: xe trong yêu cầu chờ chưa xuất hiện trong đăng ký hay chi tiết phí.
 4. Duyệt với ngày thực tế khác ngày mong muốn, ví dụ mong muốn 28/12/2026, thực tế 07/01/2027. A tải lại thấy **Đã duyệt**, ngày bắt đầu 07/01/2027 và thời điểm xử lý. Nhân viên mở **Cư trú → Gửi xe**, tìm biển số: chỉ một đăng ký được tạo. Duyệt lại không tạo thêm đăng ký.
@@ -13,7 +13,7 @@
 ## Phạm vi và giao dịch
 
 - `ResidentPortal.currentHousehold` suy hộ từ `tai_khoan.nhan_khau_id`, tài khoản `RESIDENT` đang hoạt động và đúng một quan hệ `thanh_vien_ho` tại ngày nghiệp vụ Việt Nam. Khoảng thành viên là `[tu_ngay, den_ngay)`. Gửi và đọc yêu cầu dùng lại hàm này, không tin ID hộ/nhân khẩu từ form hoặc URL.
-- Quyền màn duyệt giữ cùng cấu hình với quản lý phương tiện: `NGHIEP_VU`, `CAP_TAI_KHOAN`. Cư dân không có quyền đọc hàng chờ hay POST duyệt/từ chối. Tất cả form POST giữ CSRF.
+- Chỉ Ban quản lý (`NGHIEP_VU`) được duyệt và quản lý phương tiện. Cư dân không có quyền đọc hàng chờ hay POST duyệt/từ chối. Tất cả form POST giữ CSRF.
 - Duyệt khóa yêu cầu còn `CHO_DUYET` bằng `FOR UPDATE`, kiểm tra lại cả hộ và ID nhân khẩu đã ghi trong yêu cầu với liên kết tài khoản hiện tại. Khóa chia sẻ phạm vi cư trú giữ quan hệ ổn định trong lúc duyệt.
 - `ParkingRegistrations.register(BillingSql, …)` dùng kết nối/giao dịch do bên duyệt truyền vào. Biển số duy nhất và khóa phương tiện tuần tự hóa các đăng ký cùng biển số; giữ quy tắc khoảng gửi có tính ngày cuối của đăng ký trực tiếp. Tạo đăng ký, cập nhật trạng thái/liên kết/người xử lý/thời điểm UTC và ghi thông báo cùng commit. Lỗi SQL hoặc nghiệp vụ rollback toàn bộ; yêu cầu vẫn chờ. Đăng ký trực tiếp vẫn gọi overload tự mở giao dịch hiện có.
 - Không cần migration mới: V6 đã lưu đầy đủ ID hộ, nhân khẩu, tài khoản gửi, loại xe, biển số, ngày mong muốn, trạng thái, lý do, người/thời điểm xử lý và liên kết đăng ký duy nhất. V1–V8 giữ nguyên. Phí chỉ đọc `dang_ky_gui_xe`, không đọc bảng yêu cầu; không sửa `MonthlyCharges` hay chính sách giữ phiếu cũ.

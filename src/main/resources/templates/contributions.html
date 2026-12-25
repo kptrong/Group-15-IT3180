@@ -12,14 +12,11 @@
     <main class="workspace-content">
         <h1>Đóng góp tự nguyện</h1>
         <nav th:replace="~{payment-fragments :: tabs('dong-gop')}"></nav>
-        <p class="intro">Chỉ ghi khi hộ thực sự góp. Hộ chưa góp không phát sinh công nợ hay quá hạn. Mỗi hộ ghi một lần cho mỗi đợt.</p>
-        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-        <p class="notice success" role="status" th:if="${param.daGhi != null}">Đã ghi nhận khoản đóng góp.</p>
-        <p class="notice success" role="status" th:if="${param.daCo != null}">Hộ đã có ghi nhận trong đợt này. Không ghi thêm.</p>
+        <p class="intro">Mỗi hộ góp một lần mỗi đợt. Xử lý yêu cầu tại mục Duyệt nộp tiền. Hộ chưa góp không phát sinh công nợ hay quá hạn.</p>
 
         <section class="panel">
             <h2>Các đợt</h2>
-            <p class="form-hint" th:if="${#lists.isEmpty(batches)}">Chưa có đợt đóng góp. TV04 mở đợt ở phân hệ Khoản thu.</p>
+            <p class="form-hint" th:if="${#lists.isEmpty(batches)}">Chưa có đợt đóng góp. Mở đợt ở Khoản thu → Thiết lập khoản thu.</p>
             <div class="table-wrap" th:unless="${#lists.isEmpty(batches)}">
                 <table>
                     <thead><tr><th>Mã đợt</th><th>Tên</th><th>Quỹ</th><th>Thời gian</th><th>Trạng thái</th>
@@ -36,21 +33,7 @@
             </div>
         </section>
 
-        <div class="resident-layout" th:if="${selected != null}">
-            <section class="panel" th:if="${selected.open}">
-                <h2 th:text="|Ghi nhận cho ${selected.name}|">Ghi nhận</h2>
-                <p class="form-hint" th:if="${selected.suggested != null}"
-                   th:text="|Mức gợi ý ${#numbers.formatDecimal(selected.suggested, 1, 'POINT', 0, 'COMMA')} đ, hộ tự quyết số tiền.|"></p>
-                <form class="fields" method="post" th:action="@{/thu-phi/dong-gop}">
-                    <input type="hidden" name="dot" th:value="${selected.id}">
-                    <label for="ho">Mã hộ</label><input id="ho" name="ho" maxlength="32" required autocomplete="off">
-                    <label for="soTien">Số tiền (đồng)</label><input id="soTien" name="soTien" inputmode="numeric" required>
-                    <label for="ngayNhan">Ngày nhận</label>
-                    <input id="ngayNhan" name="ngayNhan" type="date" th:value="${today}" th:min="${selected.opensOn}"
-                           th:max="${today.isBefore(selected.closesOn) ? today : selected.closesOn}" required>
-                    <button class="button primary" type="submit">Ghi nhận</button>
-                </form>
-            </section>
+        <div th:if="${selected != null}">
             <section class="panel">
                 <h2 th:text="|Đã góp · ${selected.code}|">Đã góp</h2>
                 <p class="form-hint" th:text="|${selected.entries} lượt · ${selected.households} hộ · tổng ${#numbers.formatDecimal(selected.total, 1, 'POINT', 0, 'COMMA')} đ|"></p>

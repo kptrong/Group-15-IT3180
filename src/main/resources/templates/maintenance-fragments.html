@@ -1,18 +1,6 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
-<aside class="sidebar" th:fragment="sidebar">
-    <a class="brand" th:href="${manager} ? @{/} : @{/ky-thuat/cong-viec}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
-    <nav class="sidebar-nav" aria-label="Điều hướng chính">
-        <th:block th:if="${manager}">
-            <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru}">Cư trú</a>
-            <a th:href="@{/thiet-bi}" aria-current="page">Thiết bị &amp; bảo trì</a>
-            <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a><a th:href="@{/thong-ke}">Thống kê</a>
-            <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
-        </th:block>
-        <a th:unless="${manager}" th:href="@{/ky-thuat/cong-viec}" aria-current="page">Công việc của tôi</a>
-        <a th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
-    </nav>
-</aside>
+<th:block th:fragment="sidebar"><aside th:replace="~{staff-sidebar :: sidebar('thiet-bi')}"></aside></th:block>
 <header class="topbar" th:fragment="topbar">
     <span class="user-name" th:text="${account.displayName}"></span>
     <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form>
@@ -26,16 +14,36 @@
     <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
     <p class="notice success" role="status" th:if="${success != null}" th:text="${success}"></p>
 </div>
+<form th:fragment="startWork(item)" method="post" th:action="@{/ky-thuat/cong-viec/{id}/bat-dau(id=${item.id})}">
+    <input type="hidden" name="version" th:value="${item.version}">
+    <button class="button primary" type="submit">Xác nhận đang làm việc</button>
+</form>
 <div class="table-wrap" th:fragment="jobs(items)">
     <p th:if="${#lists.isEmpty(items)}">Chưa có công việc phù hợp.</p>
     <table th:unless="${#lists.isEmpty(items)}">
-        <thead><tr><th>Mã / Thiết bị</th><th>Vị trí</th><th>Thời gian dự kiến (giờ Việt Nam)</th><th>Người phụ trách</th><th>Trạng thái</th></tr></thead>
+        <thead><tr><th>Mã / Thiết bị</th><th>Vị trí</th><th>Thời gian dự kiến (giờ Việt Nam)</th><th th:if="${manager}">Người phụ trách</th><th>Trạng thái</th><th th:unless="${manager}">Thao tác</th></tr></thead>
         <tbody><tr th:each="item : ${items}" th:classappend="${item.overdue(now) ? 'maintenance-overdue' : null}">
             <td><a th:href="${jobBase + '/' + item.id}" th:text="|BT-${item.id} · ${item.deviceCode}|"></a><br><span th:text="${item.deviceName}"></span></td>
             <td th:text="${item.location}"></td>
             <td><span th:text="${#temporals.format(item.start, 'dd/MM/yyyy HH:mm')}"></span><br><span th:text="${#temporals.format(item.end, 'dd/MM/yyyy HH:mm')}"></span></td>
-            <td th:text="${item.technicianName ?: 'Chưa phân công'}"></td>
-            <td><span class="status-tag" th:text="${item.status.label()}"></span><strong th:if="${item.overdue(now)}" class="maintenance-late">Quá hạn</strong></td>
+            <td th:if="${manager}" th:text="${item.technicianName ?: 'Chưa phân công'}"></td>
+            <td>
+                <span class="status-tag" th:text="${item.status.label()}"></span>
+                <strong th:if="${item.overdue(now)}" class="maintenance-late">Quá hạn</strong>
+                <small class="maintenance-progress" th:if="${manager and item.actualStart != null}"
+                       th:text="|Bắt đầu ${#temporals.format(item.actualStart, 'dd/MM/yyyy HH:mm')}|"></small>
+                <small class="maintenance-progress" th:if="${manager and item.actualEnd != null}"
+                       th:text="|Kết thúc ${#temporals.format(item.actualEnd, 'dd/MM/yyyy HH:mm')}|"></small>
+            </td>
+            <td th:unless="${manager}">
+                <th:block th:if="${item.status.name() == 'DA_PHAN_CONG'}">
+                    <form th:replace="~{maintenance-fragments :: startWork(${item})}"></form>
+                </th:block>
+                <a class="button primary" th:if="${item.status.name() == 'DANG_THUC_HIEN'}"
+                   th:href="@{/ky-thuat/cong-viec/{id}(id=${item.id})} + '#hoan-thanh'">Xác nhận hoàn thành</a>
+                <a class="button outline" th:if="${item.status.terminal()}"
+                   th:href="@{/ky-thuat/cong-viec/{id}(id=${item.id})}">Xem chi tiết</a>
+            </td>
         </tr></tbody>
     </table>
 </div>

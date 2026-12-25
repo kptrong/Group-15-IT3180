@@ -45,10 +45,10 @@ class ProviderNoticeControllerTest {
 
     @Test
     void requiresSetupRoleForBothRoutesAndCsrfForSelection() throws Exception {
-        mvc.perform(get(ROUTE).with(as(AccountIdentity.Role.NGHIEP_VU))).andExpect(status().isForbidden());
-        mvc.perform(post(ROUTE).with(as(AccountIdentity.Role.NGHIEP_VU)).with(csrf()).param("householdId", "5"))
+        mvc.perform(get(ROUTE).with(as(AccountIdentity.Role.CAP_TAI_KHOAN))).andExpect(status().isForbidden());
+        mvc.perform(post(ROUTE).with(as(AccountIdentity.Role.CAP_TAI_KHOAN)).with(csrf()).param("householdId", "5"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(ROUTE).with(as(AccountIdentity.Role.CAP_TAI_KHOAN)).param("householdId", "5"))
+        mvc.perform(post(ROUTE).with(as(AccountIdentity.Role.NGHIEP_VU)).param("householdId", "5"))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(notices, households);
     }
@@ -61,7 +61,7 @@ class ProviderNoticeControllerTest {
                 .thenReturn(Optional.of(new HouseholdService.HouseholdAtDate(5L, "BM-B4-A", FIRST_DAY, null)));
         when(notices.matchHousehold(17, 5)).thenReturn("BM-B4-A");
 
-        mvc.perform(get(ROUTE).with(as(AccountIdentity.Role.CAP_TAI_KHOAN)).param("maHo", "BM-B4-A"))
+        mvc.perform(get(ROUTE).with(as(AccountIdentity.Role.NGHIEP_VU)).param("maHo", "BM-B4-A"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("CT-CHUA-KHOP")))
                 .andExpect(content().string(containsString("B4-DIEN-1226")))
@@ -69,7 +69,7 @@ class ProviderNoticeControllerTest {
                 .andExpect(content().string(containsString("450.000")))
                 .andExpect(content().string(containsString("name=\"householdId\" value=\"5\"")));
 
-        mvc.perform(post(ROUTE).with(as(AccountIdentity.Role.CAP_TAI_KHOAN)).with(csrf()).param("householdId", "5"))
+        mvc.perform(post(ROUTE).with(as(AccountIdentity.Role.NGHIEP_VU)).with(csrf()).param("householdId", "5"))
                 .andExpect(redirectedUrl("/khoan-thu/thiet-lap#thong-bao"))
                 .andExpect(flash().attribute("providerNoticeSuccess", containsString("BM-B4-A")));
         verify(notices).matchHousehold(17, 5);

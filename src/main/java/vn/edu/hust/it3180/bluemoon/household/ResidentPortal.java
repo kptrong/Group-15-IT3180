@@ -83,7 +83,7 @@ public class ResidentPortal {
     public static Optional<Scope> currentHousehold(Connection db, long accountId, LocalDate asOf, boolean lock)
             throws SQLException {
         try (var query = db.prepareStatement("""
-                SELECT h.id, h.ma_ho, a.nhan_khau_id
+                SELECT h.id, h.ma_ho, a.nhan_khau_id, v.vai_tro
                 FROM tai_khoan a
                 JOIN thanh_vien_ho v ON v.nhan_khau_id = a.nhan_khau_id
                 JOIN ho_khau h ON h.id = v.ho_khau_id
@@ -95,7 +95,7 @@ public class ResidentPortal {
             query.setObject(2, asOf);
             query.setObject(3, asOf);
             try (var rows = query.executeQuery()) {
-                if (!rows.next()) return Optional.empty();
+                if (!rows.next() || !"CHU_HO".equals(rows.getString(4))) return Optional.empty();
                 var match = new Scope(rows.getLong(1), rows.getString(2), rows.getLong(3));
                 return rows.next() ? Optional.empty() : Optional.of(match);
             }

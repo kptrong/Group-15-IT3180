@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import javax.sql.DataSource;
+import vn.edu.hust.it3180.bluemoon.account.AccountService.RequestGroup;
+import vn.edu.hust.it3180.bluemoon.account.AccountIdentity.Role;
 
 final class JdbcAccounts {
     private final DataSource dataSource;
@@ -123,53 +125,39 @@ final class JdbcAccounts {
         }
     }
 
-    boolean requestAccount(String username, String displayName, String email, String phone) throws SQLException {
+    void requestAccount(String identityNumber, String displayName, String email, String phone, RequestGroup group)
+            throws SQLException {
         String insert = """
-                INSERT INTO yeu_cau_dang_ky (ten_dang_nhap, ho_ten, email, dien_thoai, trang_thai, gui_luc)
-                VALUES (?, ?, ?, ?, 'CHO_DUYET', UTC_TIMESTAMP(3))
+                INSERT INTO yeu_cau_dang_ky (so_dinh_danh, ho_ten, email, dien_thoai, nhom, trang_thai, gui_luc)
+                VALUES (?, ?, ?, ?, ?, 'CHO_DUYET', UTC_TIMESTAMP(3))
                 """;
-        try (var connection = dataSource.getConnection()) {
-            connection.setAutoCommit(false);
-            try {
-                try (var statement = connection.prepareStatement(insert)) {
-                    statement.setString(1, username);
-                    statement.setString(2, displayName);
-                    statement.setString(3, email);
-                    statement.setString(4, phone);
-                    statement.executeUpdate();
-                }
-
-                // Read after reserving the pending name, including when another transaction just approved it.
-                if (accountExists(connection, username)) {
-                    connection.rollback();
-                    return false;
-                }
-                connection.commit();
-                return true;
-            } catch (SQLException failure) {
-                connection.rollback();
-                if (failure.getErrorCode() == 1062) {
-                    return false;
-                }
-                throw failure;
-            }
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(insert)) {
+            statement.setString(1, identityNumber);
+            statement.setString(2, displayName);
+            statement.setString(3, email);
+            statement.setString(4, phone);
+            statement.setString(5, group.name());
+            statement.executeUpdate();
         }
     }
 
     List<AccountService.PendingRequest> pendingRequests(long reviewerId) throws SQLException {
         String sql = """
-                SELECT id, ten_dang_nhap, ho_ten, email, dien_thoai
-                FROM yeu_cau_dang_ky WHERE trang_thai = 'CHO_DUYET' ORDER BY gui_luc, id
+                SELECT id, so_dinh_danh, ho_ten, email, dien_thoai, nhom
+                FROM yeu_cau_dang_ky WHERE trang_thai = 'CHO_DUYET'
+                    AND ((? AND (nhom IS NULL OR nhom IN ('NHAN_VIEN','BAN_QUAN_LY')))
+                         OR (? AND nhom IN ('CU_DAN','KY_THUAT_VIEN'))) ORDER BY gui_luc, id
                 """;
         try (var connection = dataSource.getConnection()) {
-            requireIssuer(connection, reviewerId);
-            try (var statement = connection.prepareStatement(sql);
-                 var result = statement.executeQuery()) {
-                List<AccountService.PendingRequest> requests = new ArrayList<>();
-                while (result.next()) {
-                    requests.add(readRequest(result));
+            var group = reviewerRole(connection, reviewerId);
+            try (var statement = connection.prepareStatement(sql)) {
+                statement.setBoolean(1, group == Role.CAP_TAI_KHOAN);
+                statement.setBoolean(2, group == Role.NGHIEP_VU);
+                try (var result = statement.executeQuery()) {
+                    List<AccountService.PendingRequest> requests = new ArrayList<>();
+                    while (result.next()) requests.add(readRequest(result));
+                    return requests;
                 }
-                return requests;
             }
         }
     }
@@ -177,7 +165,7 @@ final class JdbcAccounts {
     List<AccountService.ResidentCandidate> residentCandidates(long reviewerId, String query, LocalDate asOf)
             throws SQLException {
         try (var connection = dataSource.getConnection()) {
-            requireIssuer(connection, reviewerId);
+            requireRole(connection, reviewerId, Role.NGHIEP_VU);
             if (query == null) return List.of();
             String sql = """
                     SELECT n.id, n.ho_ten, MIN(h.ma_ho) AS ma_ho, MIN(v.id) AS membership_id
@@ -185,18 +173,16 @@ final class JdbcAccounts {
                     JOIN thanh_vien_ho v ON v.nhan_khau_id = n.id
                     JOIN ho_khau h ON h.id = v.ho_khau_id
                     WHERE v.tu_ngay <= ? AND (v.den_ngay IS NULL OR v.den_ngay > ?)
-                      AND (LOCATE(?, n.ho_ten) > 0 OR n.so_dinh_danh = ? OR CAST(n.id AS CHAR) = ?)
+                      AND n.so_dinh_danh = ?
                       AND NOT EXISTS (SELECT 1 FROM tai_khoan a WHERE a.nhan_khau_id = n.id)
                     GROUP BY n.id, n.ho_ten
-                    HAVING COUNT(*) = 1
+                    HAVING COUNT(*) = 1 AND MAX(v.vai_tro = 'CHU_HO') = 1
                     ORDER BY n.ho_ten, n.id LIMIT 30
                     """;
             try (var statement = connection.prepareStatement(sql)) {
                 statement.setObject(1, asOf);
                 statement.setObject(2, asOf);
                 statement.setString(3, query);
-                statement.setString(4, query.toUpperCase(Locale.ROOT));
-                statement.setString(5, query);
                 try (var result = statement.executeQuery()) {
                     var candidates = new ArrayList<AccountService.ResidentCandidate>();
                     while (result.next()) {
@@ -210,13 +196,13 @@ final class JdbcAccounts {
         }
     }
 
-    void approve(long reviewerId, long requestId, String activationHash, Long membershipId, LocalDate asOf, String issuedRole)
+    void approve(long reviewerId, long requestId, String username, String activationHash, Long membershipId, LocalDate asOf, String issuedRole)
             throws SQLException {
-        review(reviewerId, requestId, "DA_DUYET", null, activationHash, membershipId, asOf, issuedRole);
+        review(reviewerId, requestId, "DA_DUYET", null, username, activationHash, membershipId, asOf, issuedRole);
     }
 
     void reject(long reviewerId, long requestId, String reason) throws SQLException {
-        review(reviewerId, requestId, "TU_CHOI", reason, null, null, null, null);
+        review(reviewerId, requestId, "TU_CHOI", reason, null, null, null, null, null);
     }
 
     boolean activate(long accountId, String previousHash, String passwordHash) throws SQLException {
@@ -236,20 +222,20 @@ final class JdbcAccounts {
         }
     }
 
-    private void review(long reviewerId, long requestId, String state, String reason, String activationHash,
+    private void review(long reviewerId, long requestId, String state, String reason, String username, String activationHash,
                         Long membershipId, LocalDate asOf, String issuedRole) throws SQLException {
         String select = """
-                SELECT id, ten_dang_nhap, ho_ten, email, dien_thoai
+                SELECT id, so_dinh_danh, ho_ten, email, dien_thoai, nhom
                 FROM yeu_cau_dang_ky WHERE id = ? AND trang_thai = 'CHO_DUYET' FOR UPDATE
                 """;
         String update = """
                 UPDATE yeu_cau_dang_ky
-                SET trang_thai = ?, duyet_boi_id = ?, duyet_luc = UTC_TIMESTAMP(3), ly_do = ? WHERE id = ?
+                SET trang_thai = ?, duyet_boi_id = ?, duyet_luc = UTC_TIMESTAMP(3), ly_do = ?, ten_dang_nhap = COALESCE(?,ten_dang_nhap) WHERE id = ?
                 """;
         try (var connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try {
-                requireIssuer(connection, reviewerId);
+                var group = reviewerRole(connection, reviewerId);
                 AccountService.PendingRequest request;
                 try (var statement = connection.prepareStatement(select)) {
                     statement.setLong(1, requestId);
@@ -260,18 +246,34 @@ final class JdbcAccounts {
                         request = readRequest(result);
                     }
                 }
+                Role expected = switch (request.group() == null ? "" : request.group()) {
+                    case "BAN_QUAN_LY" -> Role.NGHIEP_VU;
+                    case "CU_DAN" -> Role.RESIDENT;
+                    case "KY_THUAT_VIEN" -> Role.KY_THUAT_VIEN;
+                    default -> null;
+                };
+                if ((group == Role.CAP_TAI_KHOAN) != (expected == Role.NGHIEP_VU || expected == null)) {
+                    throw new SecurityException("Yêu cầu không thuộc nhóm tài khoản được phép duyệt.");
+                }
                 if (activationHash != null) {
-                    Long residentId = membershipId == null ? null : requireAssignableResident(connection, membershipId, asOf);
-                    if (accountExists(connection, request.username())) {
-                        throw new IllegalStateException("Tên đăng nhập đã được sử dụng.");
+                    if (expected == null || !expected.name().equals(issuedRole)
+                            || (expected == Role.RESIDENT) != (membershipId != null)) {
+                        throw new SecurityException("Không thể cấp vai trò này.");
                     }
-                    createIssuedAccount(connection, request, activationHash, residentId, issuedRole);
+                    if (expected != Role.NGHIEP_VU && request.identityNumber() == null) {
+                        throw new IllegalStateException("Đơn cũ thiếu số định danh. Hãy từ chối để người đăng ký gửi lại.");
+                    }
+                    if (accountExists(connection, username)) throw new IllegalStateException("Tên đăng nhập đã được sử dụng.");
+                    Long residentId = membershipId == null ? null
+                            : requireAssignableResident(connection, membershipId, asOf, request.identityNumber());
+                    createIssuedAccount(connection, request, username, activationHash, residentId, issuedRole);
                 }
                 try (var statement = connection.prepareStatement(update)) {
                     statement.setString(1, state);
                     statement.setLong(2, reviewerId);
                     statement.setString(3, reason);
-                    statement.setLong(4, requestId);
+                    statement.setString(4, username);
+                    statement.setLong(5, requestId);
                     statement.executeUpdate();
                 }
                 connection.commit();
@@ -288,7 +290,7 @@ final class JdbcAccounts {
         }
     }
 
-    private static void createIssuedAccount(Connection connection, AccountService.PendingRequest request,
+    private static void createIssuedAccount(Connection connection, AccountService.PendingRequest request, String username,
                                             String activationHash, Long residentId, String issuedRole) throws SQLException {
         String sql = """
                 INSERT INTO tai_khoan (yeu_cau_id, ten_dang_nhap, ho_ten, email, dien_thoai, mat_khau_bam,
@@ -297,7 +299,7 @@ final class JdbcAccounts {
                 """;
         try (var statement = connection.prepareStatement(sql)) {
             statement.setLong(1, request.id());
-            statement.setString(2, request.username());
+            statement.setString(2, username);
             statement.setString(3, request.displayName());
             statement.setString(4, request.email());
             statement.setString(5, request.phone());
@@ -309,7 +311,7 @@ final class JdbcAccounts {
         }
     }
 
-    private static long requireAssignableResident(Connection connection, long membershipId, LocalDate asOf)
+    private static long requireAssignableResident(Connection connection, long membershipId, LocalDate asOf, String identityNumber)
             throws SQLException {
         long residentId;
         try (var statement = connection.prepareStatement("SELECT nhan_khau_id FROM thanh_vien_ho WHERE id = ?")) {
@@ -320,14 +322,15 @@ final class JdbcAccounts {
             }
         }
         // Các thao tác đổi thành viên cũng khóa hồ sơ nhân khẩu trước khi ghi.
-        try (var statement = connection.prepareStatement("SELECT id FROM nhan_khau WHERE id = ? FOR UPDATE")) {
+        try (var statement = connection.prepareStatement("SELECT so_dinh_danh FROM nhan_khau WHERE id = ? FOR UPDATE")) {
             statement.setLong(1, residentId);
             try (var result = statement.executeQuery()) {
-                if (!result.next()) throw new IllegalStateException("Không tìm thấy nhân khẩu đã chọn.");
+                if (!result.next() || !identityNumber.equals(result.getString(1)))
+                    throw new IllegalStateException("Số định danh không khớp với chủ hộ.");
             }
         }
         try (var statement = connection.prepareStatement("""
-                SELECT id FROM thanh_vien_ho
+                SELECT id, vai_tro FROM thanh_vien_ho
                 WHERE nhan_khau_id = ? AND tu_ngay <= ? AND (den_ngay IS NULL OR den_ngay > ?)
                 LIMIT 2 FOR SHARE
                 """)) {
@@ -335,8 +338,8 @@ final class JdbcAccounts {
             statement.setObject(2, asOf);
             statement.setObject(3, asOf);
             try (var result = statement.executeQuery()) {
-                if (!result.next() || result.getLong(1) != membershipId || result.next()) {
-                    throw new IllegalStateException("Liên kết hộ đã thay đổi hoặc hết hiệu lực. Hãy tra cứu lại nhân khẩu.");
+                if (!result.next() || result.getLong(1) != membershipId || !"CHU_HO".equals(result.getString(2)) || result.next()) {
+                    throw new IllegalStateException("Liên kết hộ đã thay đổi hoặc hết hiệu lực. Chỉ cấp tài khoản cho chủ hộ hiện tại.");
                 }
             }
         }
@@ -360,9 +363,9 @@ final class JdbcAccounts {
         }
     }
 
-    private static void requireIssuer(Connection connection, long reviewerId) throws SQLException {
+    private static Role reviewerRole(Connection connection, long reviewerId) throws SQLException {
         String sql = """
-                SELECT id FROM tai_khoan WHERE id = ? AND quyen = 'CAP_TAI_KHOAN'
+                SELECT quyen FROM tai_khoan WHERE id = ? AND quyen IN ('CAP_TAI_KHOAN','NGHIEP_VU')
                     AND trang_thai = 'HOAT_DONG' FOR SHARE
                 """;
         try (var statement = connection.prepareStatement(sql)) {
@@ -371,13 +374,65 @@ final class JdbcAccounts {
                 if (!result.next()) {
                     throw new SecurityException("Tài khoản không có quyền cấp tài khoản.");
                 }
+                return Role.valueOf(result.getString(1));
             }
         }
     }
 
+    private static void requireRole(Connection connection, long reviewer, Role expected) throws SQLException {
+        if (reviewerRole(connection, reviewer) != expected) throw new SecurityException("Không đúng quyền duyệt.");
+    }
+
+    void classify(long admin, long requestId, RequestGroup group) throws SQLException {
+        String sql = """
+                UPDATE yeu_cau_dang_ky SET nhom = ? WHERE id = ? AND (nhom IS NULL OR nhom = 'NHAN_VIEN') AND trang_thai = 'CHO_DUYET'
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            requireRole(connection, admin, Role.CAP_TAI_KHOAN);
+            statement.setString(1, group.name());
+            statement.setLong(2, requestId);
+            if (statement.executeUpdate() != 1) throw new IllegalStateException("Yêu cầu đã được phân loại hoặc xử lý.");
+        }
+    }
+
+    List<AccountService.Employee> employees(long admin) throws SQLException {
+        String sql = """
+                SELECT id, ten_dang_nhap, ho_ten, quyen, trang_thai FROM tai_khoan
+                WHERE id <> ? ORDER BY ho_ten, id
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            requireRole(connection, admin, Role.CAP_TAI_KHOAN);
+            statement.setLong(1, admin);
+            try (var rows = statement.executeQuery()) {
+                var staff = new ArrayList<AccountService.Employee>();
+                while (rows.next()) {
+                    staff.add(new AccountService.Employee(rows.getLong(1), rows.getString(2), rows.getString(3),
+                            Role.valueOf(rows.getString(4)), rows.getString(5)));
+                }
+                return staff;
+            }
+        }
+    }
+
+    void setLocked(long admin, long employeeId, boolean locked) throws SQLException {
+        String sql = """
+                UPDATE tai_khoan SET trang_thai = ? WHERE id = ?
+                    AND id <> ? AND trang_thai = ?
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            requireRole(connection, admin, Role.CAP_TAI_KHOAN);
+            statement.setString(1, locked ? "KHOA" : "HOAT_DONG");
+            statement.setLong(2, employeeId);
+            statement.setLong(3, admin);
+            statement.setString(4, locked ? "HOAT_DONG" : "KHOA");
+            if (statement.executeUpdate() != 1) throw new IllegalStateException("Không thể đổi trạng thái tài khoản này.");
+        }
+    }
+
     private static AccountService.PendingRequest readRequest(ResultSet result) throws SQLException {
-        return new AccountService.PendingRequest(result.getLong("id"), result.getString("ten_dang_nhap"),
-                result.getString("ho_ten"), result.getString("email"), result.getString("dien_thoai"));
+        return new AccountService.PendingRequest(result.getLong("id"), result.getString("so_dinh_danh"),
+                result.getString("ho_ten"), result.getString("email"), result.getString("dien_thoai"),
+                result.getString("nhom"));
     }
 
     enum Status { CHO_KICH_HOAT, HOAT_DONG, KHOA }

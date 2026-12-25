@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
-<section class="panel" th:fragment="history">
+<section id="bien-lai" class="panel" th:fragment="history">
     <h2>Lịch sử nộp tiền</h2>
     <p th:if="${#lists.isEmpty(paymentEntries)}">Chưa có giao dịch.</p>
     <div class="table-wrap" th:unless="${#lists.isEmpty(paymentEntries)}">
@@ -20,7 +20,12 @@
                 </td>
                 <td th:text="|${#numbers.formatInteger(entry.amount, 1, 'POINT')} đ|"></td>
                 <td th:text="${entry.methodLabel()}"></td>
-                <td><span class="status-tag" th:text="${entry.status.label()}"></span></td>
+                <td><span class="status-tag" th:text="${entry.status.label()}"></span>
+                    <form method="post" th:if="${residentAccountId != null and entry.submitterId == residentAccountId and entry.status.name() == 'CHO_DUYET'}"
+                          th:action="@{/cu-dan/phieu-phi/{id}/nop-tien/{request}/huy(id=${entry.slipId},request=${entry.id})}">
+                        <button class="button outline danger" type="submit">Hủy yêu cầu</button>
+                    </form>
+                </td>
                 <td th:text="${entry.paidOn == null ? '—' : #temporals.format(entry.paidOn, 'dd/MM/yyyy')}"></td>
                 <td class="wrap" th:text="${entry.note ?: '—'}"></td>
                 <td class="wrap" th:text="${entry.reason ?: '—'}"></td>

@@ -1,25 +1,17 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
-<aside class="sidebar" th:fragment="sidebar">
-    <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
-    <nav class="sidebar-nav" aria-label="Điều hướng chính">
-        <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru}">Cư trú</a>
-        <a th:href="@{/thiet-bi}">Thiết bị &amp; bảo trì</a>
-        <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}" aria-current="page">Thu phí</a>
-        <a th:href="@{/thong-ke}">Thống kê</a>
-        <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
-    </nav>
-</aside>
+<th:block th:fragment="sidebar"><aside th:replace="~{staff-sidebar :: sidebar('thu-phi')}"></aside></th:block>
 <header class="topbar" th:fragment="topbar"><span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
     <a class="button outline" th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
     <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form></header>
 <nav class="sub-nav" aria-label="Thu phí" th:fragment="tabs(current)">
-    <a th:href="@{/thu-phi}" th:aria-current="${current == 'phieu' ? 'page' : null}">Phiếu thu</a>
-    <a th:href="@{/thu-phi/dong-gop}" th:aria-current="${current == 'dong-gop' ? 'page' : null}">Đóng góp tự nguyện</a>
+    <a th:href="@{/thu-phi}" th:aria-current="${current == 'phieu' ? 'page' : null}" th:text="${account.role.name() == 'NGHIEP_VU' ? 'Theo hộ' : 'Phiếu thu'}"></a>
+    <a th:if="${account.role.name() == 'NGHIEP_VU'}" th:href="@{/thu-phi/quan-ly}" th:aria-current="${current == 'quan-ly' ? 'page' : null}">Quản lý phiếu</a>
+    <a th:if="${account.role.name() == 'NGHIEP_VU'}" th:href="@{/thu-phi/dong-gop}" th:aria-current="${current == 'dong-gop' ? 'page' : null}">Đóng góp tự nguyện</a>
     <a th:href="@{/thu-phi/dong-gop/thong-ke}" th:aria-current="${current == 'thong-ke-dong-gop' ? 'page' : null}">Thống kê đóng góp</a>
     <a th:href="@{/thu-phi/doi-soat}" th:aria-current="${current == 'doi-soat' ? 'page' : null}">Đối soát</a>
-    <a th:if="${account != null and account.role.name() == 'CAP_TAI_KHOAN'}"
+    <a th:if="${account != null and account.role.name() == 'NGHIEP_VU'}"
        th:href="@{/thu-phi/nop-tien}" th:aria-current="${current == 'nop-tien' ? 'page' : null}">Duyệt nộp tiền</a>
 </nav>
 </body>

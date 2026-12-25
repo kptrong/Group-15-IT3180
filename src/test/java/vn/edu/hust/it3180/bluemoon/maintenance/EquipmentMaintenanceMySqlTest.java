@@ -54,7 +54,7 @@ class EquipmentMaintenanceMySqlTest {
     @Autowired DataSource source;
     @Autowired MaintenanceService service;
     @Autowired MockMvc mvc;
-    AccountIdentity admin, operator, tech1, tech2, resident;
+    AccountIdentity admin, manager, operator, tech1, tech2, resident;
     long elevator, pump;
     String suffix;
     final LocalDateTime eight=LocalDateTime.of(2026,12,28,8,0);
@@ -63,11 +63,12 @@ class EquipmentMaintenanceMySqlTest {
     void fixture() throws Exception {
         suffix=UUID.randomUUID().toString().substring(0,8);
         admin=account("admin-"+suffix,AccountIdentity.Role.CAP_TAI_KHOAN);
+        manager=account("manager-"+suffix,AccountIdentity.Role.NGHIEP_VU);
         operator=account("operator-"+suffix,AccountIdentity.Role.NGHIEP_VU);
         tech1=account("kt-a-"+suffix,AccountIdentity.Role.KY_THUAT_VIEN);
         tech2=account("kt-b-"+suffix,AccountIdentity.Role.KY_THUAT_VIEN);
         resident=account("resident-"+suffix,AccountIdentity.Role.RESIDENT);
-        elevator=service.createDevice(admin,input("TM-"+suffix,"Thang máy số 1","Sảnh A"));
+        elevator=service.createDevice(manager,input("TM-"+suffix,"Thang máy số 1","Sảnh A"));
         pump=service.createDevice(operator,input("BOM-"+suffix,"Máy bơm nước","Tầng hầm B1"));
     }
 
@@ -75,17 +76,17 @@ class EquipmentMaintenanceMySqlTest {
     void acceptanceIssuesKt01Kt02ChangesAssigneeAndCompletesOnlyOnce() throws Exception {
         var first=issueAndActivate("KT01");
         var second=issueAndActivate("KT02");
-        long lift=service.createDevice(admin,input("TB-TM-01","Thang máy số 1","Sảnh A"));
-        long water=service.createDevice(admin,input("TB-BOM-01","Máy bơm nước","Tầng hầm B1"));
-        assertThatThrownBy(()->service.createDevice(admin,input(" tb-tm-01 ","Mã trùng","Sảnh A")))
+        long lift=service.createDevice(manager,input("TB-TM-01","Thang máy số 1","Sảnh A"));
+        long water=service.createDevice(manager,input("TB-BOM-01","Máy bơm nước","Tầng hầm B1"));
+        assertThatThrownBy(()->service.createDevice(manager,input(" tb-tm-01 ","Mã trùng","Sảnh A")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Mã thiết bị đã tồn tại");
-        long id=service.createJob(admin,job(lift,eight,eight.plusHours(2),first.id()));
-        assertThatThrownBy(()->service.createJob(admin,job(water,eight.plusHours(1),eight.plusHours(3),first.id())))
+        long id=service.createJob(manager,job(lift,eight,eight.plusHours(2),first.id()));
+        assertThatThrownBy(()->service.createJob(manager,job(water,eight.plusHours(1),eight.plusHours(3),first.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Trùng lịch");
-        service.createJob(admin,job(water,eight.plusHours(2),eight.plusHours(3),first.id()));
-        assertThatThrownBy(()->service.createJob(admin,job(lift,eight.plusHours(1),eight.plusHours(2),second.id())))
+        service.createJob(manager,job(water,eight.plusHours(2),eight.plusHours(3),first.id()));
+        assertThatThrownBy(()->service.createJob(manager,job(lift,eight.plusHours(1),eight.plusHours(2),second.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Trùng lịch");
-        mvc.perform(post("/thiet-bi/cong-viec/"+id+"/sua").with(as(admin)).with(csrf()).param("version","0")
+        mvc.perform(post("/thiet-bi/cong-viec/"+id+"/sua").with(as(manager)).with(csrf()).param("version","0")
                         .param("deviceId",""+lift).param("description","Kiểm tra và vệ sinh cảm biến cửa")
                         .param("start",eight.toString()).param("end",eight.plusHours(2).toString()).param("technicianId",""+second.id()))
                 .andExpect(redirectedUrl("/thiet-bi/cong-viec/"+id)).andExpect(flash().attributeExists("success"));
@@ -96,93 +97,93 @@ class EquipmentMaintenanceMySqlTest {
                 .andExpect(content().string(containsString("TB-TM-01")));
         mvc.perform(post("/ky-thuat/cong-viec/"+id+"/bat-dau").with(as(second)).with(csrf()).param("version","1"))
                 .andExpect(flash().attributeExists("success"));
-        assertThat(service.deviceDetail(admin,lift).device().status()).isEqualTo(DeviceStatus.DANG_BAO_TRI);
+        assertThat(service.deviceDetail(manager,lift).device().status()).isEqualTo(DeviceStatus.DANG_BAO_TRI);
         String result="Đã kiểm tra và vệ sinh cảm biến cửa";
         for(int i=0;i<2;i++) mvc.perform(post("/ky-thuat/cong-viec/"+id+"/hoan-thanh").with(as(second)).with(csrf())
                         .param("version","2").param("result",result)).andExpect(flash().attributeExists("success"));
-        var detail=service.jobDetail(admin,id);
+        var detail=service.jobDetail(manager,id);
         assertThat(detail.job().status()).isEqualTo(JobStatus.HOAN_THANH);
         assertThat(detail.job().result()).isEqualTo(result);
         assertThat(detail.job().actualStart()).isEqualTo(eight);
         assertThat(detail.job().actualEnd()).isEqualTo(eight);
         assertThat(detail.events()).extracting(Event::action).containsExactly("TAO_LICH","DOI_LICH_PHAN_CONG","BAT_DAU","HOAN_THANH");
         assertThat(detail.events().get(1).detail()).contains("KT01","KT02");
-        assertThat(service.deviceDetail(admin,lift).device().status()).isEqualTo(DeviceStatus.DANG_HOAT_DONG);
-        mvc.perform(get("/thiet-bi/cong-viec/"+id).with(as(admin))).andExpect(status().isOk())
+        assertThat(service.deviceDetail(manager,lift).device().status()).isEqualTo(DeviceStatus.DANG_HOAT_DONG);
+        mvc.perform(get("/thiet-bi/cong-viec/"+id).with(as(manager))).andExpect(status().isOk())
                 .andExpect(content().string(containsString(result))).andExpect(content().string(containsString("28/12/2026 08:00:00")));
-        mvc.perform(get("/thiet-bi/"+lift).with(as(admin))).andExpect(content().string(containsString("Lịch sử bảo trì")));
+        mvc.perform(get("/thiet-bi/"+lift).with(as(manager))).andExpect(content().string(containsString("Lịch sử bảo trì")));
     }
 
     @Test
     void validatesSchedulesAssigneesStaleVersionsAndRetirement() throws Exception {
         for(Long bad : new Long[]{operator.id(),resident.id(),Long.MAX_VALUE})
-            assertThatThrownBy(()->service.createJob(admin,job(elevator,eight,eight.plusHours(1),bad))).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(()->service.createJob(manager,job(elevator,eight,eight.plusHours(1),bad))).isInstanceOf(IllegalArgumentException.class);
         sql(db->{db.execute("UPDATE tai_khoan SET trang_thai='KHOA' WHERE id=?",tech2.id());return null;});
-        assertThatThrownBy(()->service.createJob(admin,job(elevator,eight,eight.plusHours(1),tech2.id())))
+        assertThatThrownBy(()->service.createJob(manager,job(elevator,eight,eight.plusHours(1),tech2.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("đang hoạt động");
-        assertThatThrownBy(()->service.createJob(admin,job(elevator,eight.minusYears(1),eight.minusYears(1).plusHours(1),null)))
+        assertThatThrownBy(()->service.createJob(manager,job(elevator,eight.minusYears(1),eight.minusYears(1).plusHours(1),null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ngày đưa thiết bị");
-        long id=service.createJob(admin,job(elevator,eight,eight.plusHours(1),null));
-        assertThat(service.jobDetail(admin,id).job().status()).isEqualTo(JobStatus.CHO_PHAN_CONG);
-        assertThatThrownBy(()->service.createJob(admin,job(elevator,eight.plusMinutes(30),eight.plusHours(2),null)))
+        long id=service.createJob(manager,job(elevator,eight,eight.plusHours(1),null));
+        assertThat(service.jobDetail(manager,id).job().status()).isEqualTo(JobStatus.CHO_PHAN_CONG);
+        assertThatThrownBy(()->service.createJob(manager,job(elevator,eight.plusMinutes(30),eight.plusHours(2),null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Trùng lịch");
-        assertThatThrownBy(()->service.retireDevice(admin,elevator,0)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("chưa kết thúc");
-        service.updateJob(admin,id,0,job(elevator,eight,eight.plusHours(1),tech1.id()));
-        assertThatThrownBy(()->service.updateJob(admin,id,0,job(elevator,eight,eight.plusHours(2),null)))
+        assertThatThrownBy(()->service.retireDevice(manager,elevator,0)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("chưa kết thúc");
+        service.updateJob(manager,id,0,job(elevator,eight,eight.plusHours(1),tech1.id()));
+        assertThatThrownBy(()->service.updateJob(manager,id,0,job(elevator,eight,eight.plusHours(2),null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Dữ liệu đã thay đổi");
-        assertThatThrownBy(()->service.updateDevice(admin,elevator,0,new DeviceInput("TM-"+suffix,"Tên","Loại","Vị trí",LocalDate.of(2027,1,1),"")))
+        assertThatThrownBy(()->service.updateDevice(manager,elevator,0,new DeviceInput("TM-"+suffix,"Tên","Loại","Vị trí",LocalDate.of(2027,1,1),"")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Ngày đưa vào sử dụng");
-        assertThatThrownBy(()->service.cancel(admin,id,1," ")).isInstanceOf(IllegalArgumentException.class);
-        service.cancel(admin,id,1,"Đổi kế hoạch");
-        long replacement=service.createJob(admin,job(elevator,eight,eight.plusHours(1),tech1.id()));
+        assertThatThrownBy(()->service.cancel(manager,id,1," ")).isInstanceOf(IllegalArgumentException.class);
+        service.cancel(manager,id,1,"Đổi kế hoạch");
+        long replacement=service.createJob(manager,job(elevator,eight,eight.plusHours(1),tech1.id()));
         service.cancel(operator,replacement,0,"Không cần thực hiện");
         service.retireDevice(operator,elevator,0);
-        assertThat(service.deviceDetail(admin,elevator).history()).hasSize(2);
-        assertThatThrownBy(()->service.createJob(admin,job(elevator,eight,eight.plusHours(1),tech1.id())))
+        assertThat(service.deviceDetail(manager,elevator).history()).hasSize(2);
+        assertThatThrownBy(()->service.createJob(manager,job(elevator,eight,eight.plusHours(1),tech1.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ngừng sử dụng");
-        assertThat(service.devices(admin,"TM-"+suffix,"",DeviceStatus.NGUNG_SU_DUNG)).hasSize(1);
+        assertThat(service.devices(manager,"TM-"+suffix,"",DeviceStatus.NGUNG_SU_DUNG)).hasSize(1);
     }
 
     @Test
     void reschedulingAndReassignmentCheckBothCalendarsAndPermitAdjacentIntervals() throws Exception {
-        long first=service.createJob(admin,job(elevator,eight,eight.plusHours(2),tech1.id()));
-        long second=service.createJob(admin,job(pump,eight,eight.plusHours(1),tech2.id()));
-        assertThatThrownBy(()->service.updateJob(admin,second,0,job(pump,eight,eight.plusHours(1),tech1.id())))
+        long first=service.createJob(manager,job(elevator,eight,eight.plusHours(2),tech1.id()));
+        long second=service.createJob(manager,job(pump,eight,eight.plusHours(1),tech2.id()));
+        assertThatThrownBy(()->service.updateJob(manager,second,0,job(pump,eight,eight.plusHours(1),tech1.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Trùng lịch");
-        service.updateJob(admin,second,0,job(pump,eight.plusHours(2),eight.plusHours(3),tech1.id()));
-        assertThatThrownBy(()->service.updateJob(admin,first,0,job(elevator,eight.plusHours(1),eight.plusHours(3),tech1.id())))
+        service.updateJob(manager,second,0,job(pump,eight.plusHours(2),eight.plusHours(3),tech1.id()));
+        assertThatThrownBy(()->service.updateJob(manager,first,0,job(elevator,eight.plusHours(1),eight.plusHours(3),tech1.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Trùng lịch");
-        service.updateJob(admin,first,0,job(elevator,eight,eight.plusHours(2),null));
-        assertThat(service.jobDetail(admin,first).job().status()).isEqualTo(JobStatus.CHO_PHAN_CONG);
-        assertThat(service.jobDetail(admin,second).events()).hasSize(2);
+        service.updateJob(manager,first,0,job(elevator,eight,eight.plusHours(2),null));
+        assertThat(service.jobDetail(manager,first).job().status()).isEqualTo(JobStatus.CHO_PHAN_CONG);
+        assertThat(service.jobDetail(manager,second).events()).hasSize(2);
     }
 
     @Test
     void overrunBlocksStartingOtherWorkAndCancellationRestoresTheDevice() throws Exception {
-        long first=service.createJob(admin,job(elevator,eight,eight.plusHours(1),tech1.id()));
-        long sameDevice=service.createJob(admin,job(elevator,eight.plusHours(1),eight.plusHours(2),tech2.id()));
-        long sameTech=service.createJob(admin,job(pump,eight.plusHours(1),eight.plusHours(2),tech1.id()));
+        long first=service.createJob(manager,job(elevator,eight,eight.plusHours(1),tech1.id()));
+        long sameDevice=service.createJob(manager,job(elevator,eight.plusHours(1),eight.plusHours(2),tech2.id()));
+        long sameTech=service.createJob(manager,job(pump,eight.plusHours(1),eight.plusHours(2),tech1.id()));
         assertThatThrownBy(()->service.complete(tech1,first,0,"Xong")).isInstanceOf(IllegalArgumentException.class);
         service.start(tech1,first,0);
         assertThatThrownBy(()->service.start(tech2,sameDevice,0)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("đang thực hiện");
         assertThatThrownBy(()->service.start(tech1,sameTech,0)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("đang thực hiện");
-        assertThatThrownBy(()->service.updateJob(admin,first,1,job(elevator,eight,eight.plusHours(1),tech2.id())))
+        assertThatThrownBy(()->service.updateJob(manager,first,1,job(elevator,eight,eight.plusHours(1),tech2.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("trước khi công việc bắt đầu");
         assertThatThrownBy(()->service.complete(tech1,first,1," ")).isInstanceOf(IllegalArgumentException.class);
-        service.cancel(admin,first,1,"Dừng để thay linh kiện");
-        assertThat(service.jobDetail(admin,first).job().actualEnd()).isEqualTo(eight);
-        assertThat(service.jobDetail(admin,first).job().cancellationReason()).isEqualTo("Dừng để thay linh kiện");
-        assertThat(service.deviceDetail(admin,elevator).device().status()).isEqualTo(DeviceStatus.DANG_HOAT_DONG);
+        service.cancel(manager,first,1,"Dừng để thay linh kiện");
+        assertThat(service.jobDetail(manager,first).job().actualEnd()).isEqualTo(eight);
+        assertThat(service.jobDetail(manager,first).job().cancellationReason()).isEqualTo("Dừng để thay linh kiện");
+        assertThat(service.deviceDetail(manager,elevator).device().status()).isEqualTo(DeviceStatus.DANG_HOAT_DONG);
         service.start(tech2,sameDevice,0);
         service.start(tech1,sameTech,0);
         service.complete(tech2,sameDevice,1,"Hoàn tất");
         service.complete(tech1,sameTech,1,"Hoàn tất");
-        assertThatThrownBy(()->service.cancel(admin,sameTech,2,"Hủy lại")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(()->service.cancel(manager,sameTech,2,"Hủy lại")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void serverScopeRejectsOtherTechniciansResidentsLockedSessionsAndForgedFilters() throws Exception {
-        long id=service.createJob(admin,job(elevator,eight,eight.plusHours(1),tech1.id()));
+        long id=service.createJob(manager,job(elevator,eight,eight.plusHours(1),tech1.id()));
         assertThat(service.jobs(tech2,new Filter(null,null,null,tech1.id(),null))).isEmpty();
         assertThatThrownBy(()->service.jobDetail(tech2,id)).isInstanceOf(NotFound.class);
         assertThatThrownBy(()->service.deviceDetail(tech2,elevator)).isInstanceOf(NotFound.class);
@@ -202,27 +203,27 @@ class EquipmentMaintenanceMySqlTest {
 
     @Test
     void concurrencyProtectsEquipmentTechnicianAndReschedulingAcrossDevices() throws Exception {
-        race(()->service.createJob(admin,job(elevator,eight,eight.plusHours(2),tech1.id())),
+        race(()->service.createJob(manager,job(elevator,eight,eight.plusHours(2),tech1.id())),
                 ()->service.createJob(operator,job(pump,eight.plusHours(1),eight.plusHours(3),tech1.id())),1);
         var tomorrow=eight.plusDays(1);
-        race(()->service.createJob(admin,job(elevator,tomorrow,tomorrow.plusHours(2),tech1.id())),
+        race(()->service.createJob(manager,job(elevator,tomorrow,tomorrow.plusHours(2),tech1.id())),
                 ()->service.createJob(operator,job(elevator,tomorrow.plusHours(1),tomorrow.plusHours(3),tech2.id())),1);
         var next=eight.plusDays(2);
-        long one=service.createJob(admin,job(elevator,next,next.plusHours(1),null));
-        long two=service.createJob(admin,job(pump,next,next.plusHours(1),null));
-        race(()->{service.updateJob(admin,one,0,job(elevator,next,next.plusHours(1),tech1.id()));return 1L;},
+        long one=service.createJob(manager,job(elevator,next,next.plusHours(1),null));
+        long two=service.createJob(manager,job(pump,next,next.plusHours(1),null));
+        race(()->{service.updateJob(manager,one,0,job(elevator,next,next.plusHours(1),tech1.id()));return 1L;},
                 ()->{service.updateJob(operator,two,0,job(pump,next,next.plusHours(1),tech1.id()));return 1L;},1);
     }
 
     @Test
     void concurrentStartAndRepeatedCompletionKeepOneExecutionAndAuditEntry() throws Exception {
-        long one=service.createJob(admin,job(elevator,eight,eight.plusHours(1),tech1.id()));
-        long two=service.createJob(admin,job(pump,eight.plusHours(1),eight.plusHours(2),tech1.id()));
+        long one=service.createJob(manager,job(elevator,eight,eight.plusHours(1),tech1.id()));
+        long two=service.createJob(manager,job(pump,eight.plusHours(1),eight.plusHours(2),tech1.id()));
         race(()->{service.start(tech1,one,0);return 1L;},()->{service.start(tech1,two,0);return 1L;},1);
-        long running=service.jobDetail(admin,one).job().status()==JobStatus.DANG_THUC_HIEN?one:two;
+        long running=service.jobDetail(manager,one).job().status()==JobStatus.DANG_THUC_HIEN?one:two;
         race(()->{service.complete(tech1,running,1,"Đã kiểm tra");return 1L;},
                 ()->{service.complete(tech1,running,1,"Đã kiểm tra");return 1L;},2);
-        assertThat(service.jobDetail(admin,running).events()).filteredOn(e->e.action().equals("HOAN_THANH")).hasSize(1);
+        assertThat(service.jobDetail(manager,running).events()).filteredOn(e->e.action().equals("HOAN_THANH")).hasSize(1);
     }
 
     @Test
@@ -237,34 +238,34 @@ class EquipmentMaintenanceMySqlTest {
             });
         });
         var broken=new MaintenanceService(failing,CLOCK);
-        assertThatThrownBy(()->broken.createJob(admin,job(elevator,eight,eight.plusHours(1),tech1.id())))
+        assertThatThrownBy(()->broken.createJob(manager,job(elevator,eight,eight.plusHours(1),tech1.id())))
                 .isInstanceOf(SQLException.class).hasMessageContaining("Injected");
-        assertThat(service.deviceDetail(admin,elevator).history()).isEmpty();
-        long id=service.createJob(admin,job(elevator,eight,eight.plusHours(1),tech1.id()));
+        assertThat(service.deviceDetail(manager,elevator).history()).isEmpty();
+        long id=service.createJob(manager,job(elevator,eight,eight.plusHours(1),tech1.id()));
         assertThatThrownBy(()->broken.start(tech1,id,0)).isInstanceOf(SQLException.class);
-        assertThat(service.jobDetail(admin,id).job().status()).isEqualTo(JobStatus.DA_PHAN_CONG);
-        assertThat(service.deviceDetail(admin,elevator).device().status()).isEqualTo(DeviceStatus.DANG_HOAT_DONG);
+        assertThat(service.jobDetail(manager,id).job().status()).isEqualTo(JobStatus.DA_PHAN_CONG);
+        assertThat(service.deviceDetail(manager,elevator).device().status()).isEqualTo(DeviceStatus.DANG_HOAT_DONG);
         service.start(tech1,id,0);
         assertThatThrownBy(()->broken.complete(tech1,id,1,"Đã xong")).isInstanceOf(SQLException.class);
-        assertThat(service.jobDetail(admin,id).job().status()).isEqualTo(JobStatus.DANG_THUC_HIEN);
-        assertThat(service.jobDetail(admin,id).events()).hasSize(2);
-        assertThat(service.deviceDetail(admin,elevator).device().status()).isEqualTo(DeviceStatus.DANG_BAO_TRI);
+        assertThat(service.jobDetail(manager,id).job().status()).isEqualTo(JobStatus.DANG_THUC_HIEN);
+        assertThat(service.jobDetail(manager,id).events()).hasSize(2);
+        assertThat(service.deviceDetail(manager,elevator).device().status()).isEqualTo(DeviceStatus.DANG_BAO_TRI);
         service.complete(tech1,id,1,"Đã xong");
-        assertThat(service.jobDetail(admin,id).events()).hasSize(3);
+        assertThat(service.jobDetail(manager,id).events()).hasSize(3);
     }
 
     @Test
     void filtersAndOverdueUseVietnamTimeAndPreserveCancelledWork() throws Exception {
-        long id=service.createJob(admin,job(elevator,eight.minusHours(2),eight.minusHours(1),null));
+        long id=service.createJob(manager,job(elevator,eight.minusHours(2),eight.minusHours(1),null));
         assertThat(service.now()).isEqualTo(eight);
-        assertThat(service.jobDetail(admin,id).job().overdue(service.now())).isTrue();
-        assertThat(service.jobs(admin,new Filter(eight.toLocalDate(),eight.toLocalDate(),elevator,null,JobStatus.CHO_PHAN_CONG)))
+        assertThat(service.jobDetail(manager,id).job().overdue(service.now())).isTrue();
+        assertThat(service.jobs(manager,new Filter(eight.toLocalDate(),eight.toLocalDate(),elevator,null,JobStatus.CHO_PHAN_CONG)))
                 .extracting(Job::id).containsExactly(id);
-        mvc.perform(get("/thiet-bi/lich-bao-tri").with(as(admin)).param("deviceId",""+elevator))
+        mvc.perform(get("/thiet-bi/lich-bao-tri").with(as(manager)).param("deviceId",""+elevator))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Quá hạn")));
-        service.cancel(admin,id,0,"Hủy lịch quá hạn");
-        assertThat(service.jobDetail(admin,id).job().overdue(service.now())).isFalse();
-        assertThat(service.jobs(admin,new Filter(null,null,elevator,null,JobStatus.DA_HUY))).hasSize(1);
+        service.cancel(manager,id,0,"Hủy lịch quá hạn");
+        assertThat(service.jobDetail(manager,id).job().overdue(service.now())).isFalse();
+        assertThat(service.jobs(manager,new Filter(null,null,elevator,null,JobStatus.DA_HUY))).hasSize(1);
     }
 
     @Test
@@ -293,17 +294,17 @@ class EquipmentMaintenanceMySqlTest {
                 .andExpect(content().string(containsString("PA-"+request)));
         mvc.perform(get(base+"/"+id+"/sua").with(as(operator))).andExpect(status().isOk());
         mvc.perform(get("/ky-thuat/cong-viec/"+id).with(as(tech1))).andExpect(status().isOk());
-        assertThatThrownBy(() -> service.createJob(admin,new JobInput(null,"Xử lý",eight.plusHours(2),
+        assertThatThrownBy(() -> service.createJob(manager,new JobInput(null,"Xử lý",eight.plusHours(2),
                 eight.plusHours(3),tech2.id(),""),request)).isInstanceOf(IllegalArgumentException.class);
         var closed = ResidentFeedback.State.DA_XU_LY;
-        assertThatThrownBy(() -> feedback.respond(request,admin.id(),closed,"Đã xong",null))
+        assertThatThrownBy(() -> feedback.respond(request,manager.id(),closed,"Đã xong",null))
                 .isInstanceOf(IllegalStateException.class);
         service.start(tech1,id,0);
         service.complete(tech1,id,1,"Đã thay gioăng");
         assertThat(feedback.forAssignment(request).result()).isEqualTo("Đã thay gioăng");
         assertThat(feedback.forAssignment(request).response()).isNull();
-        assertThatThrownBy(() -> feedback.respond(request,admin.id(),closed," ",null)).isInstanceOf(IllegalArgumentException.class);
-        feedback.respond(request,admin.id(),closed,"Đã sửa vòi nước.",ResidentFeedback.Kind.KY_THUAT);
+        assertThatThrownBy(() -> feedback.respond(request,manager.id(),closed," ",null)).isInstanceOf(IllegalArgumentException.class);
+        feedback.respond(request,manager.id(),closed,"Đã sửa vòi nước.",ResidentFeedback.Kind.KY_THUAT);
         assertThat(feedback.forAssignment(request).kind()).isEqualTo(ResidentFeedback.Kind.KY_THUAT);
         assertThat(feedback.forAssignment(request).canAssign()).isFalse();
         assertThatThrownBy(() -> service.createJob(operator,task,request)).isInstanceOf(IllegalArgumentException.class);
@@ -312,10 +313,10 @@ class EquipmentMaintenanceMySqlTest {
     }
 
     private AccountIdentity issueAndActivate(String name) throws Exception {
-        mvc.perform(post("/dang-ky").with(csrf()).param("username",name).param("displayName",name).param("email",name+"@example.test"))
+        mvc.perform(post("/dang-ky").with(csrf()).param("group","KY_THUAT_VIEN").param("identityNumber","ID-"+name+"01").param("displayName",name).param("email",name+"@example.test"))
                 .andExpect(redirectedUrl("/dang-ky?daGui"));
-        long request=sql(db->db.rows("SELECT id FROM yeu_cau_dang_ky WHERE ten_dang_nhap=?",r->r.getLong(1),name.toLowerCase()).get(0));
-        var approved=mvc.perform(post("/tai-khoan/"+request+"/duyet-ky-thuat-vien").with(as(admin)).with(csrf()))
+        long request=sql(db->db.rows("SELECT id FROM yeu_cau_dang_ky WHERE ho_ten=?",r->r.getLong(1),name).get(0));
+        var approved=mvc.perform(post("/cu-tru/tai-khoan-cu-dan/"+request+"/duyet-ky-thuat-vien").param("username",name).with(as(manager)).with(csrf()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         var matcher=Pattern.compile("<code class=\"activation-code\">([^<]+)</code>").matcher(approved);
         assertThat(matcher.find()).isTrue();

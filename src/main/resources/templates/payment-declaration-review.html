@@ -12,7 +12,7 @@
         <nav th:replace="~{payment-fragments :: tabs('nop-tien')}"></nav>
         <div th:replace="~{residence-fragments :: messages}"></div>
         <section class="panel">
-            <p th:if="${#lists.isEmpty(entries)}">Không có khai báo chờ duyệt.</p>
+            <p th:if="${#lists.isEmpty(entries)}">Không có phiếu phí chờ duyệt.</p>
             <p class="form-hint" th:unless="${#lists.isEmpty(entries)}">Hiển thị tối đa 100 khai báo chờ duyệt, theo thứ tự gửi.</p>
             <ul class="request-list">
                 <li th:each="item : ${entries}">
@@ -31,8 +31,7 @@
                     </div>
                     <form method="post" th:if="${item.amount.compareTo(item.remaining) <= 0}"
                           th:action="@{/thu-phi/nop-tien/{id}(id=${item.id})}">
-                        <button class="button primary" type="submit" name="decision" value="approve"
-                                th:text="${item.simulatedTransfer ? 'Duyệt' : 'Duyệt'}"></button>
+                        <button class="button primary" type="submit" name="decision" value="approve">Duyệt</button>
                     </form>
                     <details><summary class="button outline">Từ chối</summary>
                         <form class="fields" method="post" th:action="@{/thu-phi/nop-tien/{id}(id=${item.id})}">
@@ -43,6 +42,27 @@
                     </details>
                 </li>
             </ul>
+        </section>
+        <section class="panel">
+            <h2>Góp quỹ chờ duyệt</h2>
+            <p th:if="${#lists.isEmpty(fundEntries)}">Không có yêu cầu góp quỹ chờ duyệt.</p>
+            <ul class="request-list"><li th:each="item : ${fundEntries}">
+                <div class="request-details">
+                    <strong th:text="|GQ-${item.id} · ${item.home} · ${item.code}|"></strong>
+                    <span th:text="|${#numbers.formatInteger(item.amount,1,'POINT')} đ · ${item.method.label()}|"></span>
+                    <span th:if="${item.reference != null}" th:text="|Mã tham chiếu ${item.reference}|"></span>
+                    <span th:if="${item.content != null}" th:text="|Nội dung chuyển khoản ${item.content}|"></span>
+                </div>
+                <form method="post" th:action="@{/thu-phi/nop-tien/dong-gop/{id}(id=${item.id})}">
+                    <button class="button primary" name="decision" value="approve">Duyệt</button>
+                </form>
+                <details><summary class="button outline">Từ chối</summary>
+                    <form class="fields" method="post" th:action="@{/thu-phi/nop-tien/dong-gop/{id}(id=${item.id})}">
+                        <label>Lý do từ chối<input name="reason" maxlength="255" required></label>
+                        <button class="button outline" name="decision" value="reject">Xác nhận từ chối</button>
+                    </form>
+                </details>
+            </li></ul>
         </section>
     </main>
 </div>

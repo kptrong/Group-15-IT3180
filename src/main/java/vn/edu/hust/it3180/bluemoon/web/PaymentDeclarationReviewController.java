@@ -16,13 +16,17 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentDeclarations;
+import vn.edu.hust.it3180.bluemoon.payment.ContributionRequests;
 
 @Controller
 @RequestMapping("/thu-phi/nop-tien")
 public class PaymentDeclarationReviewController {
     private final PaymentDeclarations declarations;
 
-    public PaymentDeclarationReviewController(PaymentDeclarations declarations) {
+    private final ContributionRequests funds;
+
+    public PaymentDeclarationReviewController(PaymentDeclarations declarations, ContributionRequests funds) {
+        this.funds = funds;
         this.declarations = declarations;
     }
 
@@ -31,8 +35,25 @@ public class PaymentDeclarationReviewController {
         model.addAttribute("account", account);
         model.addAttribute("section", "thu-phi");
         model.addAttribute("pageTitle", "Duyệt khai báo nộp tiền");
+        model.addAttribute("fundEntries", funds.queue());
         model.addAttribute("entries", declarations.reviewQueue());
         return "payment-declaration-review";
+    }
+
+    @PostMapping("/dong-gop/{id}")
+    String reviewFund(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                      @RequestParam String decision, @RequestParam(required = false) String reason,
+                      RedirectAttributes redirect) throws SQLException {
+        try {
+            if (!"approve".equals(decision) && !"reject".equals(decision)) {
+                throw new IllegalArgumentException("Chọn duyệt hoặc từ chối.");
+            }
+            boolean changed = funds.review(id, account.id(), HouseholdService.today(), "approve".equals(decision), reason);
+            redirect.addFlashAttribute("success", changed ? "Đã xử lý góp quỹ GQ-" + id + "." : "Yêu cầu đã được xử lý.");
+        } catch (IllegalArgumentException | IllegalStateException invalid) {
+            redirect.addFlashAttribute("error", invalid.getMessage());
+        }
+        return "redirect:/thu-phi/nop-tien";
     }
 
     @PostMapping("/{id}")

@@ -41,15 +41,15 @@ class MonthlyChargesIntegrationTest {
         var decEnd = LocalDate.of(2026, 12, 31);
         var moveIn = LocalDate.of(2026, 11, 1);
 
-        long adminId;
+        long managerId;
         long headResidentId;
         long secondResidentId;
         try (var connection = source.getConnection()) {
             var db = new BillingSql(connection);
             assertThat(db.rows("SELECT COUNT(*) FROM ho_khau", r -> r.getInt(1))).containsExactly(0);
-            adminId = db.insert("""
+            managerId = db.insert("""
                     INSERT INTO tai_khoan(ten_dang_nhap,mat_khau_bam,quyen,trang_thai,ho_ten,tao_luc)
-                    VALUES ('tv05-int-admin','locked','CAP_TAI_KHOAN','HOAT_DONG','TV05 Integration',UTC_TIMESTAMP(3))
+                    VALUES ('tv05-int-manager','locked','NGHIEP_VU','HOAT_DONG','TV05 Integration',UTC_TIMESTAMP(3))
                     """);
             headResidentId = db.rows("SELECT id FROM nhan_khau WHERE so_dinh_danh = '990000000001'",
                     r -> r.getLong(1)).get(0);
@@ -59,7 +59,7 @@ class MonthlyChargesIntegrationTest {
 
         // 1. TV03: tạo căn 302 (75 m²) và hộ BM-H01 từ cư dân giả đã lưu, cư trú trước đầu kỳ.
         long apt302 = households.createApartment("302", (short) 3, "Tòa A", new BigDecimal("75.00"), moveIn);
-        long householdId = households.createHousehold("BM-H01", apt302, headResidentId, moveIn, null, adminId);
+        long householdId = households.createHousehold("BM-H01", apt302, headResidentId, moveIn, null, managerId);
 
         var residences = households.billingResidences(decStart);
         assertThat(residences).hasSize(1);
@@ -74,7 +74,7 @@ class MonthlyChargesIntegrationTest {
         var period = setup.ensurePeriod(dec2026);
         assertThat(period.dueDate()).isEqualTo(decEnd);
         setup.openCampaign("QUY", "Quỹ cộng đồng", "QUY-202612", "Đợt quỹ tháng 12",
-                "Góp quỹ chung cư", decStart, decEnd, new BigDecimal("50000"), adminId);
+                "Góp quỹ chung cư", decStart, decEnd, new BigDecimal("50000"), managerId);
         long demoManagementId;
         try (var connection = source.getConnection()) {
             var db = new BillingSql(connection);
@@ -91,14 +91,14 @@ class MonthlyChargesIntegrationTest {
         setup.addRate("TV04_DV", new BigDecimal("11000"), decStart);
 
         var november = YearMonth.from(moveIn);
-        var legacy = charges.generate(november, "QL", adminId).items().get(0);
+        var legacy = charges.generate(november, "QL", managerId).items().get(0);
         assertThat(legacy.fee()).isEqualTo("TV04_QL");
         assertThat(legacy.amount()).isEqualByComparingTo("532500");
         try (var connection = source.getConnection()) {
             new BillingSql(connection).execute("UPDATE loai_khoan_thu SET tu_ngay=? WHERE ma_loai='QL'", moveIn);
         }
         setup.addRate("QL", new BigDecimal("7000"), moveIn);
-        var legacyRetry = charges.generate(november, "tv04_ql", adminId).items().get(0);
+        var legacyRetry = charges.generate(november, "tv04_ql", managerId).items().get(0);
         assertThat(legacyRetry.status()).isEqualTo("DA_CO");
         assertThat(legacyRetry.id()).isEqualTo(legacy.id());
         assertThat(legacyRetry.amount()).isEqualByComparingTo("532500");
@@ -114,16 +114,16 @@ class MonthlyChargesIntegrationTest {
         assertThat(configs.get(1).ready()).isTrue();
 
         // Trước khi có loại phí hiệu lực ở kỳ 10/2026 -> báo rõ thiếu cấu hình loại phí bên TV04.
-        assertThatThrownBy(() -> charges.generate(YearMonth.of(2026, 10), "QL", adminId))
+        assertThatThrownBy(() -> charges.generate(YearMonth.of(2026, 10), "QL", managerId))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("QL")
                 .hasMessageContaining("có hiệu lực");
 
         // 4. Căn 304 có hộ đang ở nhưng diện tích 75 m² chỉ có hiệu lực sau ngày đầu kỳ.
         long apt304 = households.createApartment("304", (short) 3, null, new BigDecimal("75.00"), decStart.plusDays(1));
-        households.createHousehold("BM-H02", apt304, secondResidentId, moveIn, null, adminId);
+        households.createHousehold("BM-H02", apt304, secondResidentId, moveIn, null, managerId);
 
-        var qlFirst = charges.generate(dec2026, "QL", adminId);
+        var qlFirst = charges.generate(dec2026, "QL", managerId);
         assertThat(qlFirst.items()).extracting(MonthlyCharges.Item::household).containsExactly("BM-H01", "BM-H02");
         assertThat(qlFirst.count("TAO_MOI")).isEqualTo(1);
         assertThat(qlFirst.count("DA_CO")).isEqualTo(0);
@@ -147,7 +147,7 @@ class MonthlyChargesIntegrationTest {
                 .extracting(PaymentSlips.Slip::id).containsExactly(firstSlip.id());
 
         households.changeArea(apt304, new BigDecimal("70.00"), decStart);
-        var qlSecond = charges.generate(dec2026, "QL", adminId);
+        var qlSecond = charges.generate(dec2026, "QL", managerId);
         assertThat(qlSecond.items()).extracting(MonthlyCharges.Item::household).containsExactly("BM-H01", "BM-H02");
         assertThat(qlSecond.count("TAO_MOI")).isEqualTo(1);
         assertThat(qlSecond.count("DA_CO")).isEqualTo(1);
@@ -161,7 +161,7 @@ class MonthlyChargesIntegrationTest {
         var secondSlip = slips.find(ql304.id(), decEnd).orElseThrow();
         assertThat(secondSlip.originalAmount()).isEqualByComparingTo("490000");
 
-        var qlThird = charges.generate(dec2026, "QL", adminId);
+        var qlThird = charges.generate(dec2026, "QL", managerId);
         assertThat(qlThird.items()).extracting(MonthlyCharges.Item::household).containsExactly("BM-H01", "BM-H02");
         assertThat(qlThird.count("TAO_MOI")).isZero();
         assertThat(qlThird.count("DA_CO")).isEqualTo(2);
@@ -171,7 +171,7 @@ class MonthlyChargesIntegrationTest {
                 .containsExactly(firstSlip, secondSlip);
 
         // 5. Dùng cùng luồng cho phí dịch vụ -> 75 x 10.000 = 750.000 đồng, và chạy lặp.
-        var dvFirst = charges.generate(dec2026, "TV04_DV", adminId);
+        var dvFirst = charges.generate(dec2026, "TV04_DV", managerId);
         assertThat(dvFirst.count("TAO_MOI")).isEqualTo(2);
         var dvItem = dvFirst.items().get(0);
         assertThat(dvItem.fee()).isEqualTo("DV");
@@ -179,7 +179,7 @@ class MonthlyChargesIntegrationTest {
         assertThat(dvItem.dueDate()).isEqualTo(decEnd);
         assertThat(dvItem.slipStatus()).isEqualTo("CHUA_THU");
 
-        var allRepeat = charges.generate(dec2026, "", adminId);
+        var allRepeat = charges.generate(dec2026, "", managerId);
         assertThat(allRepeat.count("TAO_MOI")).isEqualTo(0);
         assertThat(allRepeat.count("DA_CO")).isEqualTo(4);
 
@@ -199,14 +199,14 @@ class MonthlyChargesIntegrationTest {
         assertThat(missingConfig.get(0).ready()).isFalse();
         assertThat(missingConfig.get(0).error()).contains("đơn giá", "PHI_MOI");
 
-        var missingAreaRun = charges.generate(dec2026, "QL", adminId);
+        var missingAreaRun = charges.generate(dec2026, "QL", managerId);
         assertThat(missingAreaRun.count("DA_CO")).isEqualTo(2);
         assertThat(missingAreaRun.count("THIEU_DU_LIEU")).isEqualTo(1);
         var missingAreaItem = missingAreaRun.items().stream()
                 .filter(i -> i.household().equals("BM-H03")).findFirst().orElseThrow();
         assertThat(missingAreaItem.detail()).contains("diện tích", "303");
 
-        var missingRateRun = charges.generate(dec2026, "PHI_MOI", adminId);
+        var missingRateRun = charges.generate(dec2026, "PHI_MOI", managerId);
         var missingRateItem = missingRateRun.items().stream()
                 .filter(i -> i.household().equals("BM-H01")).findFirst().orElseThrow();
         assertThat(missingRateItem.status()).isEqualTo("THIEU_DU_LIEU");
@@ -237,7 +237,7 @@ class MonthlyChargesIntegrationTest {
                     FROM phieu_thu WHERE id=?
                     """, demoManagementId, qlItem.id());
         }
-        var duplicateRun = charges.generate(dec2026, "QL", adminId);
+        var duplicateRun = charges.generate(dec2026, "QL", managerId);
         assertThat(duplicateRun.count("TAO_MOI")).isZero();
         assertThat(duplicateRun.count("LOI")).isEqualTo(1);
         var conflict = duplicateRun.items().stream().filter(i -> i.status().equals("LOI")).findFirst().orElseThrow();

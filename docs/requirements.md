@@ -6,7 +6,7 @@ Nguồn chính là **20261 - Chu de BTL.pdf**. Trang 1 mô tả phí dịch vụ
 
 **Theo đề** đánh dấu yêu cầu hoặc nội dung được nêu trong PDF. **Quy tắc dự án** ghi các quyết định đã có trong đặc tả BlueMoon và các phương án cụ thể hóa để triển khai. Những phương án mới hoặc lựa chọn chưa chốt được ghi là **Đề xuất** hoặc **Cần xác nhận**. Repo mẫu là nguồn đối chiếu chức năng tại commit `54c75344f99c86e2bfd9f16649a95d1740ec322f`. [README repo mẫu][sample-readme] · [Cây mã nguồn đã đối chiếu][sample-tree]
 
-**Tác nhân.** Ban quản trị (**BQT**) lập khoản thu, ghi nhận thu, tra cứu, thống kê và quản lý cư trú. Người được BQT phân quyền cấp tài khoản tiếp nhận và duyệt đăng ký. Người đăng ký là thành viên BQT cần tài khoản. Hộ gia đình là đối tượng thu và nhận thông báo. Nhà cung cấp là nguồn thông báo số tiền thu hộ ở v2.0. Hệ thống thực hiện tác vụ theo lịch khi bật phần mở rộng.
+**Phân quyền hiện hành (V13–V15).** Quản trị viên cấp tài khoản cho Ban quản lý, quản lý trạng thái mọi tài khoản khác, cấu hình lịch hệ thống và xem báo cáo ở chế độ chỉ đọc. Ban quản lý (BQT) kiêm kế toán, duyệt tài khoản cư dân và kỹ thuật viên, quản lý cư trú, gửi xe, phản ánh, bảo trì, khoản thu và báo cáo. Chỉ Ban quản lý duyệt nộp tiền. Kỹ thuật viên xử lý công việc được giao. Cư dân sử dụng cổng theo liên kết chủ hộ hiện tại. Nhà cung cấp là nguồn thông báo phí thu hộ. Tác vụ theo lịch chạy tự động khi bật.
 
 **Nền tảng.** Đề dự kiến ứng dụng desktop Java với dữ liệu lưu tập trung trên MySQL (tr. 3). Buổi 4 đã chốt phương án **Web Java 17 với Spring Boot, Thymeleaf và MySQL** (`CXN-01`). [README repo mẫu][sample-readme]
 
@@ -24,7 +24,7 @@ Nguồn chính là **20261 - Chu de BTL.pdf**. Trang 1 mô tả phí dịch vụ
 | V1-06 | Thống kê các khoản đóng góp | BQT | Theo đề, tr. 2–3 và Hình 1-1 | Xem tổng tiền thực nhận, số lượt và số hộ đã đóng góp theo đợt, quỹ hoặc khoảng ngày. Mở được danh sách hộ và giao dịch dùng để tính tổng. |
 | V1-07 | Hồ sơ căn hộ, hộ khẩu, nhân khẩu và thành viên | BQT | Theo đề, tr. 2–3 cho hộ và nhân khẩu. Tách căn hộ là quy tắc dự án. | Thêm, cập nhật và xem chi tiết hộ, nhân khẩu, thành viên. Tạo hộ có chủ hộ đã tồn tại. Tra được căn hiện tại, các hộ từng ở một căn và phiếu của hộ cũ. |
 | V1-08 | Biến động nhân khẩu, tạm trú và tạm vắng | BQT | Theo đề, tr. 2–3 | Ghi nhận ngày hiệu lực và xem lịch sử thêm/rời hộ, chuyển đến/chuyển đi, tạm trú/tạm vắng. Tra được nhân khẩu thuộc hộ ở một mốc cũ. Hồ sơ tạm trú/tạm vắng có khoảng ngày và lý do. |
-| V1-09 | Đăng ký và cấp tài khoản | Người đăng ký, BQT có quyền cấp | Theo đề, tr. 3. Phê duyệt và vòng đời là đề xuất. | Yêu cầu đăng ký vào trạng thái chờ duyệt. Người có quyền duyệt hoặc từ chối. Tài khoản được cấp và kích hoạt mới đăng nhập được. |
+| V1-09 | Đăng ký và cấp tài khoản | Người đăng ký, Quản trị viên, Ban quản lý | Theo đề, tr. 3. Phê duyệt và vòng đời là đề xuất. | Yêu cầu đăng ký vào trạng thái chờ duyệt. Người có quyền duyệt hoặc từ chối. Tài khoản được cấp và kích hoạt mới đăng nhập được. |
 | V1-10 | Đăng nhập, đăng xuất và kiểm soát truy cập | BQT | Theo đề, tr. 3 cho đăng nhập bằng tài khoản đã cấp. Đăng xuất là yêu cầu dự án. | Tài khoản hợp lệ vào được chức năng có quyền. Phiên chưa đăng nhập hoặc đã đăng xuất bị từ chối truy cập dữ liệu nghiệp vụ. |
 | V1-11 | Quản lý thông tin cá nhân và đổi mật khẩu | BQT | Theo đề, tr. 3 | Xem, sửa thông tin liên hệ của chính mình. Đổi mật khẩu cần mật khẩu hiện tại và xác nhận khớp. Lần đăng nhập tiếp theo dùng được mật khẩu mới. |
 
@@ -81,7 +81,7 @@ Nguồn chính là **20261 - Chu de BTL.pdf**. Trang 1 mô tả phí dịch vụ
 | QD-04 | Phí tháng và dữ liệu có hiệu lực | Xét hộ tại ngày đầu tháng đối với phí quản lý và dịch vụ. Hộ bắt đầu ở đúng ngày đó được tính, hộ ra đúng ngày đó được loại. Hộ bắt đầu ở sau ngày 01 được xét từ kỳ sau. Hộ chuyển đi sau ngày 01 vẫn thuộc kỳ đó. Lấy căn, diện tích và đơn giá có hiệu lực tại mốc xét. Phí gửi xe v2.0 xét hiệu lực đăng ký trong toàn bộ kỳ tháng theo mục 4.3 và lấy mức giá theo loại xe tại ngày 01. Thu hộ dùng hộ và số tiền từ thông báo đã đối chiếu của đúng dịch vụ và kỳ. Hạn phí tháng mặc định cuối tháng, ngày tính và ngày thu theo giờ Việt Nam. |
 | QD-05 | Sinh bù và thiếu dữ liệu | Khi sinh bù, dùng lịch sử cư trú, diện tích và đơn giá tại mốc xét của kỳ cũ. Với tính phí theo thành viên hoặc gửi xe, dùng lịch sử thành viên hoặc đăng ký gửi, loại xe và mức giá tương ứng. Thu hộ giữ thông báo gốc và các lần đính chính. Nếu thiếu dữ liệu của một hộ–loại phí–kỳ, báo đúng khoản đó và tiếp tục với các khoản hợp lệ. Sinh lại chỉ thêm phiếu thiếu. Phiếu đã lập giữ số tiền gốc, số tiền phải thu hiện hành và trạng thái. Lịch và thao tác tay chạy trùng vẫn chỉ lưu một phiếu mỗi khóa. |
 | QD-06 | Căn cứ tính và điều chỉnh phiếu | Phiếu lưu số tiền gốc, cách tính, dữ liệu đã dùng, hạn và thời điểm lập. **Đề xuất áp dụng ở v1.0.** Nếu phiếu chưa thu ghi sai hạn, ghi chú hoặc số tiền, BQT có quyền sửa trên cùng phiếu. Khi sửa tiền, lưu số tiền phải thu hiện hành và giữ số tiền gốc. Mỗi lần sửa ghi người, thời điểm, lý do, giá trị trước/sau. Nếu sai hộ, loại phí hoặc kỳ, hủy phiếu sai có lý do và lập phiếu đúng khi tổ hợp đúng còn thiếu. Phiếu hủy giữ khóa kỳ, tra được và bị từ chối khi thu. Nếu phát hiện sai sau khi đã thu, ghi nhận sai lệch để đối soát và giữ nguyên số tiền, trạng thái và giao dịch gốc. Khôi phục phiếu hủy và xử lý tài chính sau thu cần chốt riêng (`CXN-04`). |
-| QD-07 | Ghi nhận thu và phạm vi v1.0 | BQT xác nhận thu đủ một lần theo số phải thu hiện hành, kể cả phiếu quá hạn. Lưu số tiền nhận, ngày thu và người xác nhận. Xác nhận lại giữ nguyên lần thu gốc. Với đóng góp, ghi một khoản thực nhận theo hộ–đợt, số tiền do hộ tự quyết. **Thu một phần và biên lai riêng để ở phạm vi mở rộng.** v1.0 lưu bản ghi và cho tra cứu xác nhận thu trên phiếu. Có thể xem xét ghi đóng góp nhiều lần, hoàn tiền hoặc cấp biên lai ở giai đoạn sau (`CXN-04`). |
+| QD-07 | Ghi nhận thu qua yêu cầu cư dân | Tài khoản cư dân gửi yêu cầu theo phiếu hoặc đợt. Ban quản lý duyệt từng yêu cầu và lưu người xử lý, thời điểm, ngày thu. Mỗi lần duyệt thành công tạo một biên lai. Cho phép nộp nhiều lần đến khi đủ số tiền trên phiếu. Đóng góp chỉ ghi một khoản thực nhận cho mỗi hộ và đợt. |
 | QD-08 | Công nợ và quá hạn | Phiếu bắt buộc còn chưa thu và hạn nhỏ hơn ngày đối chiếu là quá hạn; đúng ngày hạn vẫn trong hạn. Phiếu đã thu và đã hủy có trạng thái riêng. BQT đối soát thu hộ theo nhóm riêng ở v2.0. Hộ chưa đóng góp tự nguyện được thể hiện là chưa tham gia, với công nợ và quá hạn bằng 0. Báo cáo công nợ chỉ cộng phiếu phải thu hợp lệ thuộc nhóm được chọn. |
 
 ### 4.1. Cách tính phí bắt buộc và chức năng mở rộng
@@ -119,24 +119,24 @@ Danh sách phiếu cho lọc theo hộ, loại phí, kỳ và trạng thái. Kho
 
 **Theo đề (tr. 3)** có luồng đăng ký, đăng nhập bằng tài khoản đã cung cấp, quản lý thông tin cá nhân và đổi mật khẩu. **Đề xuất dự án** dùng quy trình cấp nội bộ:
 
-1. Thành viên BQT gửi yêu cầu với họ tên, thông tin liên hệ và tên đăng nhập đề nghị. Hệ thống ghi yêu cầu chờ duyệt. Yêu cầu trùng tên đã cấp hoặc đang chờ duyệt được báo để xử lý.
+1. Người đăng ký gửi nhóm tài khoản, họ tên và thông tin liên hệ. Cư dân và kỹ thuật viên phải khai số định danh. Tên đăng nhập do người duyệt đặt, kiểm tra trùng khi cấp.
 2. Người có quyền cấp kiểm tra yêu cầu rồi duyệt hoặc từ chối. Lưu người xử lý, thời điểm và lý do khi từ chối. Khi duyệt, hệ thống tạo tài khoản, cấp quyền nghiệp vụ phù hợp và cung cấp cách thiết lập mật khẩu ban đầu.
 3. Người được cấp kích hoạt tài khoản và đăng nhập. Người đang đăng nhập xem/sửa họ tên, số điện thoại hoặc email của mình. Đổi mật khẩu kiểm tra mật khẩu hiện tại và xác nhận mới. Sửa hồ sơ cá nhân giữ nguyên quyền đã cấp.
 4. Nghiệm thu bằng một yêu cầu được duyệt, một yêu cầu bị từ chối, trường hợp tên trùng và người dùng thường thử cấp quyền. Sau khi sửa hồ sơ, đăng nhập lại vẫn truy xuất đúng dữ liệu. Đổi mật khẩu thành công; mật khẩu cũ bị từ chối ở lần đăng nhập tiếp theo.
 
-Buổi 4 áp dụng hai quyền `CAP_TAI_KHOAN` và `NGHIEP_VU`. Tài khoản đầu tiên được cấp từ biến môi trường khi bảng trống. Tài khoản cấp qua yêu cầu nhận mã kích hoạt dùng một lần có hiệu lực 24 giờ. Người duyệt chuyển mã qua kênh nội bộ. Việc kích hoạt đổi giá trị băm sang mật khẩu do người dùng đặt.
+Quản trị viên chỉ duyệt tài khoản Ban quản lý. Ban quản lý xác minh định danh kỹ thuật viên trước khi duyệt, không yêu cầu kỹ thuật viên có hồ sơ cư trú. Tài khoản quản trị đầu tiên được cấp từ biến môi trường khi bảng trống. Người duyệt chuyển tên đăng nhập và mã kích hoạt qua kênh riêng. Mã dùng một lần có hiệu lực 24 giờ.
 
 ### 5.2. Cổng cư dân và thao tác tự phục vụ
 
-Cổng cư dân là phần mở rộng sau Buổi 4. Người có quyền `CAP_TAI_KHOAN` duyệt đơn và chọn hồ sơ nhân khẩu có đúng một liên kết hộ tại ngày duyệt. Khi liên kết đã chọn hết hiệu lực hoặc thay đổi trước lúc xác nhận, người duyệt tra cứu lại. Tài khoản `RESIDENT` liên kết duy nhất với nhân khẩu và dùng chung quy trình kích hoạt. Quy trình duyệt tài khoản nghiệp vụ vẫn cấp `NGHIEP_VU`.
+Ban quản lý đối chiếu số định danh cư dân với đúng một liên kết thành viên còn hiệu lực có vai trò chủ hộ. Kiểm tra lại khi duyệt. Mỗi nhân khẩu chỉ có tối đa một tài khoản cư dân. Khi mất vai trò chủ hộ, tài khoản không còn quyền xem dữ liệu hộ đó.
 
 - **Hộ của tôi** hiện mã hộ, căn hiện tại nếu có, họ tên chủ hộ, họ tên và vai trò hoặc quan hệ của thành viên đang hiệu lực.
 - **Phiếu phí của tôi** hiện tên khoản, kỳ, tiền phải thu hiện hành, tiền đã nhận, hạn và trạng thái. Phiếu đã hủy xuất hiện trong lịch sử với số phải thu để trống.
 - Hệ thống xác định hộ tại mỗi yêu cầu theo ID tài khoản và khoảng thành viên `[từ ngày, đến ngày)` của ngày nghiệp vụ Việt Nam. Cư dân xem các kỳ cũ của hộ đang thuộc về. Từ ngày rời hộ, phiên đang đăng nhập mất quyền đọc phiếu của hộ cũ. Đổi hộ ở cùng căn vẫn giữ ranh giới dữ liệu theo ID hộ.
-- **Trang chủ và gửi xe.** Hiện tối đa năm phiếu cần nộp và năm yêu cầu gửi xe mới nhất. Nhân viên duyệt hoặc từ chối có lý do. Phí chỉ xét đăng ký gửi xe đã tạo. Khi duyệt, lưu đăng ký và kết quả trong cùng giao dịch.
+- **Trang chủ và gửi xe.** Hiện tối đa năm phiếu cần nộp và năm yêu cầu gửi xe mới nhất. Ban quản lý duyệt hoặc từ chối có lý do. Phí chỉ xét đăng ký gửi xe đã tạo. Khi duyệt, lưu đăng ký và kết quả trong cùng giao dịch.
 - **Hồ sơ, phản ánh và thông báo.** Cư dân đổi tên hiển thị, email, điện thoại và mật khẩu của chính tài khoản. Thông tin nhân khẩu và quyền cấp qua luồng quản trị. Cư dân xem phản ánh mình gửi và thông báo gửi đích danh, theo hộ hiện tại. Quyết định gửi xe và phản hồi mới sinh thông báo có liên kết tới nội dung được phép đọc.
-- **Khai báo nộp tiền.** Tài khoản `RESIDENT` khai nộp tiền mặt hoặc dùng QR chuyển khoản mô phỏng cho phiếu phí bắt buộc của hộ hiện tại. QR chứa mã tham chiếu và số tiền dưới dạng văn bản demo. `CAP_TAI_KHOAN` duyệt hoặc từ chối có lý do. Hệ thống cập nhật số dư BlueMoon khi duyệt và chuyển phiếu sang `DA_THU` khi ghi nhận đủ số tiền. Nhân viên có thể xác nhận thu phần còn thiếu qua luồng nội bộ.
-- **Điều chỉnh và đối soát.** Phí bắt buộc còn phải thu và tổng quá hạn dùng số dư sau các lần thu. Phiếu đã thu một phần giữ lịch sử, không hủy và chỉ được điều chỉnh số phải thu lên mức lớn hơn số đã nhận. Khoản đã khai hợp lệ vẫn thuộc phiếu của hộ gốc khi người khai đổi hộ. Đóng góp tự nguyện và thu hộ giữ luồng riêng.
+- **Khai báo nộp tiền.** Xem UC-03. Thanh toán tiền mặt hoặc chuyển khoản mô phỏng cho phí bắt buộc, thu hộ và quỹ tự nguyện. Chỉ cộng tiền sau khi Ban quản lý duyệt.
+- **Điều chỉnh và đối soát.** Phí bắt buộc còn phải thu và tổng quá hạn dùng số dư sau các lần thu. Phiếu đã thu một phần giữ lịch sử, không hủy và chỉ được điều chỉnh số phải thu lên mức lớn hơn số đã nhận. Khoản đã khai hợp lệ vẫn thuộc phiếu của hộ gốc khi người khai đổi hộ. Góp quỹ và thu hộ được duyệt ở cùng màn hình, thống kê riêng theo nghiệp vụ.
 
 ### UC-01 — Tạo hộ khẩu và ghi nhận biến động
 
@@ -159,7 +159,7 @@ Cổng cư dân là phần mở rộng sau Buổi 4. Người có quyền `CAP_T
 | CXN-01 | **Đã chốt trong Buổi 4.** Web Spring Boot + Thymeleaf. Quy trình cấp nội bộ và nhóm quyền được ghi ở mục 5.1. |
 | CXN-02 | Nếu bật phí năm, dùng mốc nào để xác định hộ chịu phí và dữ liệu tính? Có tính theo thời gian thực ở hoặc xử lý chuyển đi giữa năm? Hạn mặc định có dùng 31/12 và có bật lịch đầu năm? |
 | CXN-03 | Hộ chuyển căn giữ mã theo phương án hiện tại hay cần nghiệp vụ khác? Hồ sơ tạm trú/tạm vắng có cần lưu căn trực tiếp? Trạng thái tạm vắng có ảnh hưởng đến phí theo thành viên khi bật mở rộng? |
-| CXN-04 | Khi nào cần mở rộng sang thu một phần, đóng góp nhiều lần, biên lai riêng, hoàn tiền hoặc khôi phục phiếu hủy? v1.0 dùng quy tắc điều chỉnh phiếu chưa thu, thu đủ một lần và lưu dấu vết ở `QD-06` và `QD-07`. |
+| CXN-04 | Hoàn tiền sau thu, khôi phục phiếu hủy và nhiều lần góp cùng đợt vẫn để mở. Đã hỗ trợ nộp từng phần và biên lai theo giao dịch. |
 | CXN-05 | Xác nhận mức phí ô tô và các loại xe bổ sung. Chốt hộ chịu phí và loại xe dùng để tính nếu lịch sử cùng một xe có thay đổi hộ hoặc loại trong một tháng. Nhà cung cấp gửi thông báo theo trường định danh và định dạng nào? |
 | CXN-06 | Khi hiệu chỉnh diện tích hay đơn giá, ngày hiệu lực có thể lùi về kỳ cũ nào? Có cần khóa kỳ hay chạy bù theo lịch? Khi chưa có quy tắc bổ sung, giữ cách dùng dữ liệu lịch sử và chạy bù thủ công ở `QD-04` và `QD-05`. |
 
@@ -195,20 +195,20 @@ Cổng cư dân là phần mở rộng sau Buổi 4. Người có quyền `CAP_T
 
 ### UC-03 — Thu phí
 
-**Tác nhân và tiền điều kiện.** BQT có quyền ghi nhận thu. Xác định đúng hộ và phiếu phải thu còn hiệu lực, hoặc xác định đợt đang nhận đóng góp.
+**Tác nhân và tiền điều kiện.** Cư dân có tài khoản đang hoạt động, liên kết với hộ hiện tại. Ban quản lý đã đăng nhập. Phiếu còn dư hoặc đợt góp quỹ đang mở.
 
-**Dữ liệu đầu vào.** Chọn hộ và mã phiếu hoặc mã đợt. Nhập số tiền thực nhận. Hệ thống ghi ngày thu và tài khoản xác nhận.
+**Dữ liệu đầu vào.** ID phiếu hoặc đợt, số tiền nguyên đồng dương và phương thức. Khi chuyển khoản, cần mã QR mô phỏng và nội dung chuyển khoản. Hệ thống lấy hộ từ phiên và dữ liệu cư trú.
 
 **Luồng chính**
 
-1. BQT tra theo hộ, loại khoản thu, kỳ hoặc đợt và mở khoản cần ghi nhận.
-2. Với phiếu phí, BQT đối chiếu số phải thu hiện hành và xác nhận đã nhận đủ. Hệ thống lưu một giao dịch và chuyển phiếu sang đã thu trong cùng thao tác.
-3. Với đợt đóng góp đang mở, BQT xác nhận số tiền dương do hộ tự chọn. Hệ thống ghi số thực nhận theo hộ và đợt vào sổ đóng góp.
-4. BQT xem xác nhận trên lịch sử của hộ và đối chiếu tổng tiền trên thống kê tương ứng.
+1. Cư dân gửi yêu cầu. Mỗi phiếu chỉ có một yêu cầu chờ duyệt. Người gửi được rút yêu cầu khi còn chờ và vẫn có thể nộp phiếu khác. Trạng thái chờ, hủy hoặc từ chối không giảm công nợ.
+2. Ban quản lý vào **Thu phí → Duyệt nộp tiền** để duyệt hoặc từ chối có lý do. Khóa phiếu, kiểm tra số còn lại và trạng thái trước khi duyệt. Chỉ chuyển sang `DA_THU` khi nhận đủ. Thông báo kết quả cho cư dân.
+3. Với quỹ, kiểm tra đợt mở trong thời gian nhận tiền. Ghi vào sổ thực góp một lần cho mỗi hộ và đợt khi duyệt. Không tạo phiếu nợ.
+4. **Theo hộ** hiển thị phần trăm theo tháng bằng tổng tiền đã nhận chia tổng tiền hiện hành, gồm phí bắt buộc, gửi xe và thu hộ, loại phiếu hủy và quỹ. Nếu mẫu số bằng 0, hiển thị **Chưa phát sinh**. Chọn mã hộ để mở phiếu và xem biên lai từng giao dịch.
 
-**Ngoại lệ.** Từ chối xác nhận nếu phiếu đã hủy, tiền phí nhận khác số phải thu hiện hành, đóng góp có số tiền không hợp lệ hoặc đợt đã đóng. Gửi lại xác nhận cho phiếu đã thu giữ giao dịch gốc; ghi lần hai vào cùng hộ–đợt được báo trùng. Nếu phát hiện sai trên phiếu chưa thu, áp dụng điều chỉnh ở `QD-06` trước khi xác nhận. Sai lệch phát hiện sau thu được ghi để đối soát.
+**Ngoại lệ.** Chặn nộp vượt số dư và nộp phiếu hủy. Duyệt lặp giữ giao dịch gốc. **Quản lý phiếu** cho sửa, hủy hoặc ghi sai lệch theo QD-06. Chặn sửa và hủy khi có yêu cầu chờ. Sau khi đã thu một phần, cấm hủy và chỉ sửa số phải thu lớn hơn số đã nhận.
 
-**Hậu điều kiện.** Với phí, công nợ được cập nhật theo trạng thái đã thu. Với đóng góp, tổng thực nhận tăng đúng số tiền đã ghi và công nợ giữ nguyên. Danh sách, thống kê và lịch sử hộ cùng phản ánh kết quả.
+**Hậu điều kiện.** Mỗi lần duyệt giảm số dư đúng số tiền nhận. Đóng góp tăng tổng thực góp và giữ nguyên công nợ. Cư dân xem kết quả trong lịch sử và thông báo.
 
 | Ca | Điều kiện nghiệm thu |
 | --- | --- |
@@ -217,7 +217,7 @@ Cổng cư dân là phần mở rộng sau Buổi 4. Người có quyền `CAP_T
 | TP-03 | Hộ góp 50.000 đồng vào đợt có mức gợi ý 100.000 đồng. Hệ thống ghi nhận 50.000 đồng thực nhận, công nợ của hộ giữ nguyên. Hộ chưa góp vẫn có 0 đồng nợ và 0 đồng quá hạn từ đợt. |
 | TP-04 | Thống kê đợt và danh sách thực góp cho cùng số lượt, số hộ và tổng tiền. Lọc phiếu phí cùng kỳ và trạng thái cho tổng đúng với dashboard. Tra được giao dịch trên phiếu của hộ đã chuyển đi. |
 | TP-05 | Khi triển khai v2.0, xác nhận thu tiền điện lưu giao dịch theo đúng phiếu và nguồn thông báo. Số liệu thu hộ dịch vụ tăng đúng số tiền nhận; thống kê đóng góp giữ nguyên. |
-| TP-06 | Phiếu chưa thu có số gốc 250.000 đồng được điều chỉnh còn 220.000 đồng khi có lý do. Tra lại đủ giá trị trước/sau, người và thời điểm sửa. Sinh lại giữ nguyên hai giá trị. Xác nhận 100.000 đồng bị từ chối, xác nhận đủ 220.000 đồng thành công. Phát hiện sai lệch sau thu ghi được nội dung đối soát và giữ giao dịch đã xác nhận. |
+| TP-06 | Phiếu chưa thu có số gốc 250.000 đồng được điều chỉnh còn 220.000 đồng khi có lý do. Tra lại đủ giá trị trước/sau, người và thời điểm sửa. Sinh lại giữ nguyên hai giá trị. Duyệt 100.000 đồng còn dư 120.000 đồng. Duyệt tiếp 120.000 đồng thì phiếu đã thu đủ. Phát hiện sai lệch sau thu ghi được nội dung đối soát và giữ giao dịch đã xác nhận. |
 | TP-07 | Hủy phiếu sai hộ, loại phí hoặc kỳ giữ lại phiếu sai cùng lý do và khóa của nó. Nếu tổ hợp đúng chưa có, lập được phiếu theo tổ hợp đúng. Sinh lại tổ hợp đã hủy chỉ ghi nhận phiếu hiện hữu, thao tác thu phiếu hủy bị từ chối. |
 
 ## 8. Các thay đổi ảnh hưởng đến ERD
@@ -229,7 +229,7 @@ Cổng cư dân là phần mở rộng sau Buổi 4. Người có quyền `CAP_T
 | Lịch sử diện tích và cấu hình giá | Một căn có nhiều phiên bản diện tích theo thời gian. Đơn giá được lập theo loại phí hoặc loại xe và có hiệu lực theo khoảng `[từ ngày, đến ngày)`. Các khoảng của cùng căn hoặc cùng cấu hình giá không chồng lấn. Khi sinh bù, chọn bản ghi tại mốc xét của kỳ. Phiếu lưu bản chụp dữ liệu đã dùng và số tiền lúc tạo. |
 | Loại khoản, kỳ hoặc đợt và phiếu thu | Loại khoản phân biệt phí bắt buộc, đóng góp tự nguyện và thu hộ. Kỳ có loại tháng/năm/đợt cùng định danh duy nhất theo loại. Mỗi **phiếu phải thu** gắn đúng một hộ, một loại phí và một kỳ. Tổ hợp ba khóa là duy nhất, kể cả khi hủy. Phiếu lưu hạn, trạng thái, căn cứ tính, số tiền gốc và số tiền phải thu hiện hành. Quá hạn có thể suy từ hạn và trạng thái phiếu. |
 | Quỹ, đợt và đóng góp | Một **quỹ** có nhiều **đợt**; đợt có mã, ngày mở/kết thúc, trạng thái. **Đóng góp thực nhận** liên kết hộ–đợt, số tiền, người và ngày thu. Theo đề xuất v1.0, một bản ghi thực nhận mỗi hộ–đợt. Dữ liệu này phục vụ thống kê tham gia và tổng thực góp riêng với phiếu công nợ. |
-| Thanh toán, điều chỉnh, lần sinh | Một phiếu có tối đa một **ghi nhận thanh toán** với số tiền thực nhận, ngày và người xác nhận. Một phiếu có thể có nhiều bản ghi **điều chỉnh hoặc đối soát**, gồm loại thao tác, lý do, người và thời điểm. Khi sửa hoặc hủy, lưu thêm trường đổi và giá trị trước/sau. **Lần sinh** và chi tiết lỗi lưu kỳ, nguồn tay/lịch, hộ, loại phí, kết quả, nguyên nhân và phiếu nếu có. |
+| Thanh toán, điều chỉnh, lần sinh | Một phiếu có thể có nhiều **ghi nhận thanh toán** với số tiền thực nhận, ngày và người xác nhận. Một phiếu có thể có nhiều bản ghi **điều chỉnh hoặc đối soát**, gồm loại thao tác, lý do, người và thời điểm. Khi sửa hoặc hủy, lưu thêm trường đổi và giá trị trước/sau. **Lần sinh** và chi tiết lỗi lưu kỳ, nguồn tay/lịch, hộ, loại phí, kết quả, nguyên nhân và phiếu nếu có. |
 | Đăng ký, tài khoản, hồ sơ cá nhân | **Yêu cầu đăng ký** có trạng thái duyệt và thông tin người xử lý, có thể dẫn đến một tài khoản. **Tài khoản BQT** có tên đăng nhập duy nhất, mật khẩu băm, trạng thái, quyền và hồ sơ cá nhân có thể chỉnh sửa. Các lần lập, thu và điều chỉnh tham chiếu tài khoản thực hiện. |
 | Đăng ký xe và thông báo nhà cung cấp — v2.0 | Xe liên kết hộ qua các lần đăng ký có ngày bắt đầu/ngừng. Giữ loại xe cùng hiệu lực của đăng ký để tính lại theo tháng. **Thông báo nhà cung cấp** gắn dịch vụ và kỳ, có chi tiết hộ, mã đối chiếu và số tiền nguồn. Mỗi phiếu thu hộ tham chiếu chi tiết thông báo đã dùng và vẫn tra được nguồn gốc khi có bản đính chính. |
 

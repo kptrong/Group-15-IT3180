@@ -11,15 +11,13 @@
     <header th:replace="~{payment-fragments :: topbar}"></header>
     <main class="workspace-content">
         <h1 th:text="${pageTitle}">Phiếu thu</h1>
-        <nav th:replace="~{payment-fragments :: tabs('phieu')}"></nav>
+        <nav th:replace="~{payment-fragments :: tabs(${canAdjust ? 'quan-ly' : 'phieu'})}"></nav>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-        <p class="notice success" role="status" th:if="${param.daThu != null}">Đã ghi nhận thu đủ.</p>
-        <p class="notice success" role="status" th:if="${param.daThuTruoc != null}">Phiếu đã được thu trước đó. Không ghi thêm lần thu mới.</p>
         <p class="notice success" role="status" th:if="${param.daSua != null}">Đã lưu chỉnh sửa và lịch sử.</p>
         <p class="notice success" role="status" th:if="${param.daHuy != null}">Đã hủy phiếu.</p>
         <p class="notice success" role="status" th:if="${param.daGhiSaiLech != null}">Đã ghi nhận sai lệch để đối soát.</p>
 
-        <div class="resident-layout">
+        <div th:class="${canAdjust ? 'resident-layout' : null}">
             <section class="panel" aria-labelledby="info-title">
                 <h2 id="info-title">Thông tin phiếu</h2>
                 <dl class="facts">
@@ -45,20 +43,12 @@
                 </th:block>
             </section>
 
-            <section class="panel" aria-labelledby="action-title">
+            <section class="panel" th:if="${canAdjust}" aria-labelledby="action-title">
                 <h2 id="action-title">Thao tác</h2>
                 <p th:if="${slip.status.name() == 'DA_HUY'}">Phiếu đã hủy: chỉ xem, không thu hoặc sửa.</p>
 
-                <form class="fields" method="post" th:if="${slip.open()}" th:action="@{/thu-phi/{id}/thu(id=${slip.id})}">
-                    <h3>Xác nhận thu phần còn thiếu</h3>
-                    <p class="form-hint">Ghi nhận đúng số còn thiếu
-                        <strong th:text="|${#numbers.formatDecimal(slip.remainingAmount(), 1, 'POINT', 0, 'COMMA')} đ|"></strong>.</p>
-                    <label for="ngayThu">Ngày thu</label>
-                    <input id="ngayThu" name="ngayThu" type="date" th:value="${today}" th:max="${today}" required>
-                    <button class="button primary" type="submit">Xác nhận đã thu</button>
-                </form>
-
-                <th:block th:if="${canAdjust and slip.open()}">
+                <p class="notice" th:if="${slip.pending}">Đang chờ duyệt nộp tiền. Chưa thể sửa hoặc hủy phiếu.</p>
+                <th:block th:if="${slip.open() and !slip.pending}">
                     <form class="fields" method="post" th:action="@{/thu-phi/{id}/sua(id=${slip.id})}">
                         <h3>Sửa phiếu chưa thu</h3>
                         <p class="form-hint">Sai hộ, loại phí hoặc kỳ thì hủy phiếu thay vì sửa. Số tiền gốc luôn được giữ.</p>
@@ -81,7 +71,7 @@
                     </form>
                 </th:block>
 
-                <form class="fields" method="post" th:if="${canAdjust and slip.status.name() == 'DA_THU'}"
+                <form class="fields" method="post" th:if="${slip.status.name() == 'DA_THU'}"
                       th:action="@{/thu-phi/{id}/sai-lech(id=${slip.id})}">
                     <h3>Ghi nhận sai lệch sau thu</h3>
                     <p class="form-hint">Giữ nguyên số tiền, trạng thái và lần thu gốc; chỉ ghi lại để đối soát.</p>
@@ -90,7 +80,6 @@
                     <button class="button outline" type="submit">Ghi nhận sai lệch</button>
                 </form>
 
-                <p class="form-hint" th:if="${!canAdjust and slip.status.name() != 'DA_HUY'}">Sửa, hủy và ghi sai lệch cần tài khoản có quyền cấp tài khoản.</p>
             </section>
         </div>
 
@@ -112,7 +101,7 @@
                 </table>
             </div>
         </section>
-        <a class="back-link" th:href="@{/thu-phi}">← Về danh sách phiếu</a>
+        <a class="back-link" th:href="${canAdjust} ? @{/thu-phi/quan-ly} : @{/thu-phi(ho=${slip.householdCode})}">← Về danh sách phiếu</a>
     </main>
 </div>
 </body></html>

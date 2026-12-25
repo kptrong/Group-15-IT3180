@@ -12,7 +12,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
-import vn.edu.hust.it3180.bluemoon.payment.PaymentActions;
+import vn.edu.hust.it3180.bluemoon.payment.PaymentDeclarations;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,7 +44,7 @@ class ParkingDatabaseTest {
             var db = new BillingSql(connection);
             actor = db.insert("""
                     INSERT INTO tai_khoan(ten_dang_nhap,mat_khau_bam,quyen,trang_thai,ho_ten,tao_luc)
-                    VALUES ('tv07-test','fixture','CAP_TAI_KHOAN','HOAT_DONG','TV07',UTC_TIMESTAMP(3))
+                    VALUES ('tv07-test','fixture','NGHIEP_VU','HOAT_DONG','TV07',UTC_TIMESTAMP(3))
                     """);
             var residents = db.rows("SELECT id FROM nhan_khau ORDER BY id LIMIT 2", row -> row.getLong(1));
             firstHead = residents.get(0);
@@ -114,12 +114,28 @@ class ParkingDatabaseTest {
         assertThat(retry.count("DA_CO")).isEqualTo(3);
         assertThat(slips.find(parkingItem.id(), firstDay)).contains(original);
         long electricSlip = retry.items().stream().filter(item -> item.fee().equals("DIEN")).findFirst().orElseThrow().id();
-        new PaymentActions(source).confirm(electricSlip, firstDay, actor);
+        long owner;
+        try (var connection = source.getConnection()) {
+            owner = new BillingSql(connection).insert("""
+                    INSERT INTO tai_khoan(ten_dang_nhap,mat_khau_bam,quyen,trang_thai,ho_ten,tao_luc,nhan_khau_id)
+                    VALUES ('home-a','fixture','RESIDENT','HOAT_DONG','Chủ hộ A',UTC_TIMESTAMP(3),?)
+                    """, firstHead);
+        }
+        var payments = new PaymentDeclarations(source);
+        long request = payments.submit(owner, firstDay, electricSlip, java.math.BigDecimal.valueOf(450000), "TIEN_MAT", null);
+        assertThat(payments.review(request, actor, firstDay, true, null)).isTrue();
         var comparison = slips.compareMonth(month, firstDay);
         assertThat(comparison.totals().matches(comparison.listed())).isTrue();
         assertThat(comparison.totals().onBehalfCollected()).isEqualByComparingTo("450000");
         assertThat(comparison.totals().onBehalfOutstanding()).isEqualByComparingTo("320000");
         assertThat(comparison.totals().parkingOutstanding()).isEqualByComparingTo("1340000");
+        assertThat(comparison.totals().collectionRate()).isEqualByComparingTo("21");
+        assertThat(slips.populationAt(firstDay)).isEqualTo(new PaymentSlips.Population(2, 2));
+        assertThat(slips.populationAt(novemberStart.minusDays(1))).isEqualTo(new PaymentSlips.Population(0, 0));
+        var debts = slips.search(PaymentSlips.Filter.parse(null, "2026-12", "TONG_CON_PHAI_THU"), firstDay);
+        assertThat(debts).hasSize(3);
+        assertThat(debts.stream().map(PaymentSlips.Slip::remainingAmount).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .isEqualByComparingTo(comparison.totals().totalOutstanding());
 
         // A transition can be recorded, while billing asks for review if both ranges qualify in one month.
         var next = month.plusMonths(1);

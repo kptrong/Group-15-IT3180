@@ -15,6 +15,7 @@ import javax.sql.DataSource;
 import org.springframework.stereotype.Service;
 import vn.edu.hust.it3180.bluemoon.billing.BillingSql;
 import vn.edu.hust.it3180.bluemoon.household.ResidentPortal;
+import vn.edu.hust.it3180.bluemoon.resident.ResidentNotifications;
 
 @Service
 public class PaymentDeclarations {
@@ -29,7 +30,7 @@ public class PaymentDeclarations {
                    g.trang_thai, g.tao_luc, g.ngay_thu, g.ly_do,
                    CASE WHEN p.trang_thai = 'CHUA_THU'
                         THEN GREATEST(p.so_tien_hien_hanh - COALESCE(t.so_tien_thuc_nhan, 0), 0)
-                        ELSE 0 END AS con_thieu, g.ma_vietqr, q.bin_ngan_hang, g.noi_dung_chuyen_khoan
+                        ELSE 0 END AS con_thieu, g.ma_vietqr, q.bin_ngan_hang, g.noi_dung_chuyen_khoan, g.nguoi_khai_id
             FROM giao_dich_nop_tien g
             JOIN phieu_thu p ON p.id = g.phieu_thu_id
             JOIN ho_khau h ON h.id = p.ho_khau_id
@@ -58,6 +59,9 @@ public class PaymentDeclarations {
                        String reference, String transferContent) throws SQLException {
         PaymentActions.validateAmount(amount);
         Method selected = Method.forResident(method);
+        if (selected == Method.CHUYEN_KHOAN && reference == null) {
+            throw new IllegalArgumentException("Hãy tạo mã QR mô phỏng trước khi gửi.");
+        }
         if (reference != null && selected != Method.CHUYEN_KHOAN) {
             throw new IllegalArgumentException("Mã QR chỉ dùng cho chuyển khoản.");
         }
@@ -85,6 +89,7 @@ public class PaymentDeclarations {
                         row -> row.getLong(1), reference);
                 if (!existing.isEmpty()) return existing.get(0);
             }
+            PaymentActions.requireNoPending(db.connection(), slipId);
             checkBalance(db.connection(), slipId, slip, amount);
             return db.insert("""
                     INSERT INTO giao_dich_nop_tien
@@ -103,6 +108,7 @@ public class PaymentDeclarations {
         }
         return BillingSql.transaction(source, db -> {
             var slip = lockResidentSlip(db, accountId, day, slipId);
+            PaymentActions.requireNoPending(db.connection(), slipId);
             checkBalance(db.connection(), slipId, slip, amount);
             String reference = "BM" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase(Locale.ROOT);
             db.execute("""
@@ -120,6 +126,7 @@ public class PaymentDeclarations {
             var slip = lockResidentSlip(db, accountId, day, slipId);
             var draft = findDraft(db, accountId, slipId, reference).orElseThrow(TransferNotFoundException::new);
             if (draft.submitted()) return draft;
+            PaymentActions.requireNoPending(db.connection(), slipId);
             checkBalance(db.connection(), slipId, slip, draft.amount());
             return draft;
         });
@@ -145,19 +152,45 @@ public class PaymentDeclarations {
         return PaymentActions.lock(db.connection(), slipId, householdId);
     }
 
+    public boolean withdraw(long account, LocalDate day, long slipId, long id) throws SQLException {
+        return BillingSql.transaction(source, db -> {
+            lockResidentSlip(db, account, day, slipId);
+            try (var statement = db.connection().prepareStatement("""
+                    UPDATE giao_dich_nop_tien SET trang_thai='DA_HUY', xu_ly_boi=?, xu_ly_luc=UTC_TIMESTAMP(3)
+                    WHERE id=? AND phieu_thu_id=? AND nguoi_khai_id=? AND trang_thai='CHO_DUYET'
+                    """)) {
+                statement.setLong(1, account);
+                statement.setLong(2, id);
+                statement.setLong(3, slipId);
+                statement.setLong(4, account);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
+
+    static void requireManager(BillingSql db, long operator) throws SQLException {
+        if (db.rows("""
+                SELECT id FROM tai_khoan WHERE id=? AND quyen='NGHIEP_VU' AND trang_thai='HOAT_DONG' FOR SHARE
+                """, r -> r.getLong(1), operator).isEmpty()) throw new SecurityException("Chỉ Ban quản lý được duyệt.");
+    }
+
     public boolean review(long id, long operatorId, LocalDate day, boolean approve, String reason) throws SQLException {
         return BillingSql.transaction(source, db -> {
+            requireManager(db, operatorId);
             long slipId = db.rows("SELECT phieu_thu_id FROM giao_dich_nop_tien WHERE id = ?",
                             row -> row.getLong(1), id).stream().findFirst()
                     .orElseThrow(DeclarationNotFoundException::new);
-            // All changes to a slip balance take the slip lock first, including internal collection.
+            // Lock the slip before the declaration, in the same order as withdrawal.
             var slip = PaymentActions.lock(db.connection(), slipId, null);
+            record Pending(BigDecimal amount, long account, long home) {}
             var pending = db.rows("""
-                    SELECT so_tien FROM giao_dich_nop_tien
-                    WHERE id = ? AND trang_thai = 'CHO_DUYET' FOR UPDATE
-                    """, row -> row.getBigDecimal(1), id);
+                    SELECT g.so_tien, g.nguoi_khai_id, p.ho_khau_id FROM giao_dich_nop_tien g
+                    JOIN phieu_thu p ON p.id=g.phieu_thu_id
+                    WHERE g.id = ? AND g.trang_thai = 'CHO_DUYET' AND g.nguoi_khai_id IS NOT NULL FOR UPDATE OF g
+                    """, row -> new Pending(row.getBigDecimal(1), row.getLong(2), row.getLong(3)), id);
             if (pending.isEmpty()) return false;
-            var amount = pending.get(0);
+            var entry = pending.get(0);
+            var amount = entry.amount();
             if (approve) {
                 var remaining = checkBalance(db.connection(), slipId, slip, amount);
                 db.execute("""
@@ -177,14 +210,16 @@ public class PaymentDeclarations {
                         WHERE id = ?
                         """, operatorId, why, id);
             }
+            ResidentNotifications.publish(db, entry.account(), entry.home(), "NOP_TIEN", id, 1,
+                    "Yêu cầu NT-" + id + (approve ? " đã được duyệt." : " bị từ chối. Xem lý do trong lịch sử nộp tiền."));
             return true;
         });
     }
 
     private static BigDecimal checkBalance(Connection connection, long slipId, PaymentActions.Locked slip,
                                            BigDecimal amount) throws SQLException {
-        if (!"BAT_BUOC".equals(slip.group())) {
-            throw new IllegalArgumentException("Chỉ khai nộp tiền cho phiếu phí bắt buộc.");
+        if (!"BAT_BUOC".equals(slip.group()) && !"THU_HO".equals(slip.group())) {
+            throw new IllegalArgumentException("Loại khoản thu không hợp lệ.");
         }
         if (!"CHUA_THU".equals(slip.status())) {
             throw new IllegalStateException("Phiếu đã thu đủ hoặc đã hủy.");
@@ -199,7 +234,7 @@ public class PaymentDeclarations {
     public List<Entry> reviewQueue() throws SQLException {
         try (var connection = source.getConnection()) {
             return new BillingSql(connection).rows(ENTRIES + """
-                    WHERE g.trang_thai = 'CHO_DUYET' ORDER BY g.id LIMIT 100
+                    WHERE g.trang_thai = 'CHO_DUYET' AND g.nguoi_khai_id IS NOT NULL ORDER BY g.id LIMIT 100
                     """, PaymentDeclarations::read);
         }
     }
@@ -210,7 +245,7 @@ public class PaymentDeclarations {
                 PaymentDeclarations::read, slipId);
         items.addAll(db.rows("""
                 SELECT 0, phieu_thu_id, NULL, NULL, so_tien_thuc_nhan, 'NOI_BO', NULL, 'DA_DUYET',
-                       ghi_luc, ngay_thu, NULL, 0, NULL, NULL, NULL
+                       ghi_luc, ngay_thu, NULL, 0, NULL, NULL, NULL, NULL
                 FROM thanh_toan_phieu WHERE phieu_thu_id = ?
                 """, PaymentDeclarations::read, slipId));
         return items;
@@ -220,7 +255,7 @@ public class PaymentDeclarations {
         return new Entry(row.getLong(1), row.getLong(2), row.getString(3), row.getString(4), row.getBigDecimal(5),
                 Method.valueOf(row.getString(6)), row.getString(7), Status.valueOf(row.getString(8)),
                 row.getObject(9, LocalDateTime.class), row.getObject(10, LocalDate.class), row.getString(11),
-                row.getBigDecimal(12), row.getString(13), DEMO_BIN.equals(row.getString(14)), row.getString(15));
+                row.getBigDecimal(12), row.getString(13), DEMO_BIN.equals(row.getString(14)), row.getString(15), row.getLong(16));
     }
 
     public enum Method {
@@ -232,7 +267,7 @@ public class PaymentDeclarations {
 
         public String label() { return label; }
 
-        private static Method forResident(String value) {
+        static Method forResident(String value) {
             return switch (value == null ? "" : value) {
                 case "TIEN_MAT" -> TIEN_MAT;
                 case "CHUYEN_KHOAN" -> CHUYEN_KHOAN;
@@ -242,7 +277,7 @@ public class PaymentDeclarations {
     }
 
     public enum Status {
-        CHO_DUYET("Chờ duyệt"), DA_DUYET("Đã thu"), TU_CHOI("Từ chối");
+        CHO_DUYET("Chờ duyệt"), DA_DUYET("Đã thu"), TU_CHOI("Từ chối"), DA_HUY("Đã hủy");
 
         private final String label;
 
@@ -254,7 +289,7 @@ public class PaymentDeclarations {
     public record Entry(long id, long slipId, String household, String fee, BigDecimal amount, Method method,
                         String note, Status status, LocalDateTime created, LocalDate paidOn, String reason,
                         BigDecimal remaining, String transferReference, boolean simulatedTransfer,
-                        String transferContent) {
+                        String transferContent, long submitterId) {
         public String reference() { return id == 0 ? "PT-" + slipId : "NT-" + id; }
         public String methodLabel() { return simulatedTransfer ? "Chuyển khoản" : method.label(); }
     }

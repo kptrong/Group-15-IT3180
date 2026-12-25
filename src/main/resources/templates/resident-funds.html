@@ -1,0 +1,51 @@
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+    <p class="intro">Mỗi hộ góp một lần mỗi đợt. Khoản tự nguyện không phát sinh công nợ. Ban quản lý sẽ xác nhận sau khi nhận tiền.</p>
+    <section class="panel" th:if="${draft != null}">
+        <h2>Chuyển khoản mô phỏng</h2>
+        <p>BlueMoon Bank · BLUE-MOON · Ban quản lý BlueMoon</p>
+        <p>QR chỉ dùng để minh họa. Không chuyển tiền thật.</p>
+        <img width="200" height="200" alt="QR góp quỹ mô phỏng" th:src="@{/cu-dan/dong-gop/{id}/qr.png(id=${draft.id})}">
+        <p th:text="|${draft.reference} · ${#numbers.formatInteger(draft.amount,1,'POINT')} đ|"></p>
+        <form class="fields" method="post" th:action="@{/cu-dan/dong-gop/{id}/gui(id=${draft.batch})}">
+            <input type="hidden" name="method" value="CHUYEN_KHOAN">
+            <input type="hidden" name="amount" th:value="${draft.amount}">
+            <input type="hidden" name="reference" th:value="${draft.reference}">
+            <label>Nội dung chuyển khoản<input name="content" required maxlength="255"></label>
+            <button class="button primary">Gửi yêu cầu duyệt</button>
+            <a class="button outline" th:href="@{/cu-dan/dong-gop}">Quay lại</a>
+        </form>
+    </section>
+    <section class="panel" th:unless="${draft != null}">
+        <h2>Đợt có thể tham gia</h2>
+        <p th:if="${#lists.isEmpty(funds.batches)}">Chưa có đợt để góp thêm.</p>
+        <ul class="request-list"><li th:each="batch : ${funds.batches}">
+            <div class="request-details">
+                <strong th:text="|${batch.name} · ${batch.code}|"></strong>
+                <span th:text="|Đến ${#temporals.format(batch.end,'dd/MM/yyyy')}|"></span>
+                <span th:if="${batch.suggested != null}" th:text="|Gợi ý ${#numbers.formatInteger(batch.suggested,1,'POINT')} đ|"></span>
+            </div>
+            <form class="filter-form" method="post" th:action="@{/cu-dan/dong-gop/{id}/gui(id=${batch.id})}">
+                <label>Số tiền (đồng)<input inputmode="numeric" name="amount" required pattern="[0-9]{1,16}" th:value="${batch.suggested}"></label>
+                <label>Phương thức<select name="method"><option value="TIEN_MAT">Tiền mặt</option>
+                    <option value="CHUYEN_KHOAN">Chuyển khoản mô phỏng</option></select></label>
+                <button class="button primary">Góp quỹ</button>
+            </form>
+        </li></ul>
+    </section>
+    <section class="panel">
+        <h2>Lịch sử góp quỹ</h2>
+        <p th:if="${#lists.isEmpty(funds.history)}">Chưa có yêu cầu.</p>
+        <ul class="request-list"><li th:each="item : ${funds.history}">
+            <div class="request-details">
+                <strong th:text="|GQ-${item.id} · ${item.code} · ${item.status.label()}|"></strong>
+                <span th:text="|${#numbers.formatInteger(item.amount,1,'POINT')} đ · ${item.method.label()}|"></span>
+                <span th:if="${item.reference != null}" th:text="|${item.reference} · ${item.content}|"></span>
+                <span th:if="${item.reason != null}" th:text="${item.reason}"></span>
+                <span th:if="${item.receipt != null}" th:text="|Biên lai DG-${item.receipt} · ${item.home} · ${#temporals.format(item.receivedOn,'dd/MM/yyyy')}|"></span>
+            </div>
+            <form th:if="${item.status.name() == 'CHO_DUYET'}" method="post" th:action="@{/cu-dan/dong-gop/{id}/huy(id=${item.id})}">
+                <button class="button outline">Hủy yêu cầu</button>
+            </form>
+        </li></ul>
+    </section>
+</div>

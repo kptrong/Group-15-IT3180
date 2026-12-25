@@ -14,6 +14,7 @@
             <a th:href="@{/cu-dan}" th:aria-current="${section == 'home' ? 'page' : null}">Trang chủ</a>
             <a th:href="@{/cu-dan/ho-cua-toi}" th:aria-current="${section == 'household' ? 'page' : null}">Hộ của tôi</a>
             <a th:href="@{/cu-dan/phieu-phi}" th:aria-current="${section == 'slips' or section == 'slip' ? 'page' : null}">Phiếu phí của tôi</a>
+            <a th:href="@{/cu-dan/dong-gop}" th:aria-current="${section == 'funds' ? 'page' : null}">Góp quỹ</a>
             <a th:href="@{/cu-dan/gui-xe}" th:aria-current="${section == 'parking' ? 'page' : null}">Gửi xe</a>
             <a th:href="@{/cu-dan/phan-anh}" th:aria-current="${section == 'feedback' ? 'page' : null}">Phản ánh</a>
             <a th:href="@{/cu-dan/thong-bao}" th:aria-current="${section == 'notifications' ? 'page' : null}">
@@ -38,6 +39,7 @@
                        or ((section == 'home' or section == 'parking' or section == 'feedback') and !hasHome)}">
                 Chưa xác định được hộ hiện tại. Vui lòng liên hệ Ban quản lý để kiểm tra thông tin.
             </p>
+            <div th:if="${section == 'funds' and funds != null}" th:insert="~{resident-funds :: content}"></div>
             <div th:if="${section == 'profile'}" th:insert="~{personal-account :: content}"></div>
             <th:block th:if="${section == 'feedback' and hasHome}">
                 <div th:replace="~{resident-support :: feedback}"></div>
@@ -161,7 +163,7 @@
                                     <td th:text="|${#numbers.formatInteger(bill.remainingAmount(), 1, 'POINT')} đ|"></td>
                                     <td th:text="${#temporals.format(bill.dueDate, 'dd/MM/yyyy')}"></td>
                                     <td><span class="status-tag" th:classappend="${'status-' + bill.status.name()}"
-                                              th:text="${bill.status.label()}"></span></td>
+                                              th:text="${bill.pending ? 'Chờ duyệt' : (bill.canDeclare() and bill.paidAmount != null ? 'Đã thu một phần' : bill.status.label())}"></span></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -182,7 +184,7 @@
                     <dt>Hạn nộp</dt><dd th:text="${#temporals.format(slip.dueDate, 'dd/MM/yyyy')}"></dd>
                     <dt>Trạng thái</dt>
                     <dd><span class="status-tag" th:classappend="${'status-' + slip.status.name()}"
-                              th:text="${slip.status.label()}"></span></dd>
+                              th:text="${slip.pending ? 'Chờ duyệt' : (slip.canDeclare() and slip.paidAmount != null ? 'Đã thu một phần' : slip.status.label())}"></span></dd>
                 </dl>
                 <p><a th:href="@{/cu-dan/phieu-phi}">Về danh sách phiếu</a></p>
             </section>

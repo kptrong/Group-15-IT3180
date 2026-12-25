@@ -1,4 +1,5 @@
 <th:block th:fragment="content" xmlns:th="http://www.thymeleaf.org">
+    <p class="panel" th:if="${slip.pending}">Đang chờ duyệt. Bạn có thể hủy yêu cầu của mình trong lịch sử bên dưới trước khi Ban quản lý xử lý.</p>
     <section class="panel" th:if="${slip.canDeclare() and (transfer == null or transfer.submitted)}">
         <h2>Khai báo nộp tiền</h2>
         <p class="form-hint">Số dư cập nhật sau khi Ban quản lý duyệt khoản nộp.</p>

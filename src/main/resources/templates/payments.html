@@ -10,14 +10,16 @@
 <div class="workspace-body">
     <header th:replace="~{payment-fragments :: topbar}"></header>
     <main class="workspace-content">
-        <h1>Tra cứu phiếu thu</h1>
-        <nav th:replace="~{payment-fragments :: tabs('phieu')}"></nav>
+        <h1 th:text="${pageTitle}"></h1>
+        <a class="button outline" th:if="${!manage and account.role.name() == 'NGHIEP_VU'}"
+           th:href="@{/thu-phi(ky=${ky})}">← Danh sách hộ</a>
+        <nav th:replace="~{payment-fragments :: tabs(${manage ? 'quan-ly' : 'phieu'})}"></nav>
         <p class="intro">Lọc phiếu theo hộ, kỳ tháng, loại khoản thu và tình trạng. Phiếu bắt buộc chưa thu có hạn trước ngày
             <span th:text="${#temporals.format(asOf, 'dd/MM/yyyy')}"></span> được hiển thị là quá hạn.</p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 
         <section class="panel">
-            <form class="filter-form" method="get" th:action="@{/thu-phi}">
+            <form class="filter-form" method="get" th:action="${manage} ? @{/thu-phi/quan-ly} : @{/thu-phi}">
                 <div><label for="ho">Mã hộ</label><input id="ho" name="ho" th:value="${ho}" maxlength="32" autocomplete="off"></div>
                 <div><label for="ky">Kỳ tháng</label><input id="ky" name="ky" type="month" th:value="${ky}"></div>
                 <div><label for="loai">Loại khoản thu</label>
@@ -32,10 +34,11 @@
                         <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label()}"
                                 th:selected="${s.name() == trangThai}"></option>
                         <option value="CON_PHAI_THU" th:selected="${trangThai == 'CON_PHAI_THU'}">Còn phải thu (phí bắt buộc)</option>
+                        <option value="TONG_CON_PHAI_THU" th:selected="${trangThai == 'TONG_CON_PHAI_THU'}">Còn phải thu (gồm thu hộ)</option>
                         <option value="CO_TIEN_THU" th:selected="${trangThai == 'CO_TIEN_THU'}">Có tiền đã thu</option>
                     </select></div>
                 <div class="filter-actions"><button class="button primary" type="submit">Lọc</button>
-                    <a class="button outline" th:href="@{/thu-phi}">Bỏ lọc</a></div>
+                    <a class="button outline" th:href="${manage} ? @{/thu-phi/quan-ly} : @{/thu-phi}">Bỏ lọc</a></div>
             </form>
         </section>
 
@@ -63,12 +66,18 @@
                         <td th:text="${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:text="${#temporals.format(slip.dueDate, 'dd/MM/yyyy')}"></td>
                         <td><span class="status-tag" th:classappend="${'status-' + slip.status.name()}"
-                                  th:text="${slip.status.label()}"></span></td>
+                                  th:text="${slip.pending ? 'Chờ duyệt' : (slip.open() and slip.paidAmount != null ? 'Đã thu một phần' : slip.status.label())}"></span></td>
                         <td th:text="${slip.paidAmount == null ? '—' : #numbers.formatDecimal(slip.paidAmount, 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:text="${#numbers.formatDecimal(slip.remainingAmount(), 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:text="${slip.paidOn == null ? '—' : #temporals.format(slip.paidOn, 'dd/MM/yyyy')}"></td>
                         <td th:text="${slip.collector ?: '—'}"></td>
-                        <td><a th:href="@{/thu-phi/{id}(id=${slip.id})}" th:text="${slip.open() ? 'Thu / xử lý' : 'Mở'}">Mở</a></td>
+                        <td>
+                            <a class="button outline" th:if="${manage}" th:href="@{/thu-phi/quan-ly/{id}(id=${slip.id})}">Chi tiết</a>
+                            <a class="button outline" th:if="${!manage and (slip.paidAmount != null or slip.status.name() == 'DA_THU')}"
+                               th:href="@{/thu-phi/{id}#bien-lai(id=${slip.id})}">Biên lai</a>
+                            <a th:if="${!manage and slip.paidAmount == null and account.role.name() == 'CAP_TAI_KHOAN'}"
+                               th:href="@{/thu-phi/{id}(id=${slip.id})}">Chi tiết</a>
+                        </td>
                     </tr></tbody>
                 </table>
             </div>

@@ -30,17 +30,21 @@ public class PublicAccountController {
     }
 
     @PostMapping("/dang-ky")
-    String requestAccount(@RequestParam(defaultValue = "") String username,
+    String requestAccount(@RequestParam(defaultValue = "") String identityNumber,
                           @RequestParam(defaultValue = "") String displayName,
                           @RequestParam(defaultValue = "") String email,
-                          @RequestParam(defaultValue = "") String phone, Model model) throws SQLException {
+                          @RequestParam(defaultValue = "") String phone,
+                          @RequestParam AccountService.RequestGroup group, Model model) throws SQLException {
         try {
-            if (accounts.requestAccount(username, displayName, email, phone)) {
-                return "redirect:/dang-ky?daGui";
-            }
-            model.addAttribute("error", "Tên đăng nhập đã được dùng hoặc đang chờ duyệt.");
+            accounts.requestAccount(identityNumber, displayName, email, phone, group);
+            return "redirect:/dang-ky?daGui";
         } catch (IllegalArgumentException failure) {
             model.addAttribute("error", failure.getMessage());
+            model.addAttribute("selectedGroup", group.name());
+            model.addAttribute("identityNumber", identityNumber);
+            model.addAttribute("displayName", displayName);
+            model.addAttribute("email", email);
+            model.addAttribute("phone", phone);
         }
         return "register";
     }

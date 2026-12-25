@@ -5,7 +5,6 @@ import java.sql.Connection;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import javax.sql.DataSource;
 
 import org.springframework.stereotype.Service;
@@ -18,7 +17,6 @@ import vn.edu.hust.it3180.bluemoon.billing.BillingSql;
  */
 @Service
 public class PaymentActions {
-    static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final DataSource dataSource;
 
@@ -26,42 +24,17 @@ public class PaymentActions {
         this.dataSource = dataSource;
     }
 
-    public enum ConfirmResult { DA_GHI_NHAN, DA_THU_TRUOC_DO }
-
-    /** Xác nhận thu đủ theo số phải thu hiện hành (QD-07). Xác nhận lặp không ghi thêm. */
-    public ConfirmResult confirm(long slipId, LocalDate paidOn, long operatorId) throws SQLException {
-        LocalDate today = LocalDate.now(VIETNAM);
-        if (paidOn == null) throw new IllegalArgumentException("Chọn ngày thu.");
-        if (paidOn.isAfter(today)) throw new IllegalArgumentException("Ngày thu không được sau hôm nay.");
-        return inTransaction(connection -> {
-            Locked slip = lock(connection, slipId);
-            switch (slip.status) {
-                case "DA_THU" -> {
-                    return ConfirmResult.DA_THU_TRUOC_DO;
-                }
-                case "DA_HUY" -> throw new IllegalStateException("Phiếu đã hủy, không thể thu.");
-                default -> { }
+    // Người gọi đã khóa phiếu. Mọi luồng tạo, rút, duyệt, sửa và hủy dùng cùng khóa.
+    static void requireNoPending(Connection connection, long slipId) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                SELECT id FROM giao_dich_nop_tien WHERE phieu_thu_id = ? AND trang_thai = 'CHO_DUYET'
+                LIMIT 1 FOR UPDATE
+                """)) {
+            statement.setLong(1, slipId);
+            try (var rows = statement.executeQuery()) {
+                if (rows.next()) throw new IllegalStateException("Phiếu đang có yêu cầu nộp tiền chờ duyệt.");
             }
-            var paid = paid(connection, slipId);
-            var remaining = slip.currentAmount.subtract(paid);
-            if (remaining.signum() <= 0) {
-                throw new IllegalStateException("Số tiền trên phiếu không khớp với lịch sử thu.");
-            }
-            if (paid.signum() > 0) {
-                new BillingSql(connection).execute("""
-                        INSERT INTO giao_dich_nop_tien
-                            (phieu_thu_id, so_tien, phuong_thuc, trang_thai, tao_luc, xu_ly_boi, xu_ly_luc, ngay_thu)
-                        VALUES (?, ?, 'NOI_BO', 'DA_DUYET', UTC_TIMESTAMP(3), ?, UTC_TIMESTAMP(3), ?)
-                        """, slipId, remaining, operatorId, paidOn);
-            } else {
-                new BillingSql(connection).execute("""
-                        INSERT INTO thanh_toan_phieu (phieu_thu_id, so_tien_thuc_nhan, ngay_thu, xac_nhan_boi_id, ghi_luc)
-                        VALUES (?, ?, ?, ?, UTC_TIMESTAMP(3))
-                        """, slipId, remaining, paidOn, operatorId);
-            }
-            settle(connection, slipId);
-            return ConfirmResult.DA_GHI_NHAN;
-        });
+        }
     }
 
     /**
@@ -77,6 +50,7 @@ public class PaymentActions {
         if (note != null && note.length() > 255) throw new IllegalArgumentException("Ghi chú dài tối đa 255 ký tự.");
         inTransaction(connection -> {
             Locked slip = lock(connection, slipId);
+            requireNoPending(connection, slipId);
             requireOpen(slip, "sửa");
             if (newAmount.compareTo(paid(connection, slipId)) <= 0) {
                 throw new IllegalArgumentException("Số phải thu mới phải lớn hơn số tiền đã nhận.");
@@ -122,6 +96,7 @@ public class PaymentActions {
         String why = requireReason(reason);
         inTransaction(connection -> {
             Locked slip = lock(connection, slipId);
+            requireNoPending(connection, slipId);
             requireOpen(slip, "hủy");
             if (paid(connection, slipId).signum() > 0) {
                 throw new IllegalStateException("Phiếu đã thu một phần, không thể hủy.");

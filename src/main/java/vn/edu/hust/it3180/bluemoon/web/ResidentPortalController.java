@@ -147,6 +147,7 @@ public class ResidentPortalController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu."));
         model.addAttribute("slip", detail.slip());
         model.addAttribute("paymentEntries", detail.entries());
+        model.addAttribute("residentAccountId", account.id());
         model.addAttribute("receiptBase", HOME + "/phieu-phi/" + id + "/bien-lai/");
         if (qrDemo != null) {
             try {
@@ -220,7 +221,22 @@ public class ResidentPortalController {
         return "redirect:/cu-dan/phieu-phi/" + id;
     }
 
-    private static BigDecimal parseAmount(String raw) {
+    @PostMapping("/phieu-phi/{id}/nop-tien/{requestId}/huy")
+    String withdraw(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
+                    @PathVariable long requestId, RedirectAttributes redirect) throws SQLException {
+        try {
+            if (declarations.withdraw(account.id(), HouseholdService.today(), id, requestId)) {
+                redirect.addFlashAttribute("success", "Đã hủy yêu cầu NT-" + requestId + ".");
+            } else {
+                redirect.addFlashAttribute("error", "Không thể hủy yêu cầu đã xử lý hoặc không thuộc về bạn.");
+            }
+        } catch (PaymentActions.SlipNotFoundException missing) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return "redirect:/cu-dan/phieu-phi/" + id;
+    }
+
+    static BigDecimal parseAmount(String raw) {
         String amount = raw.strip();
         if (!amount.matches("[0-9]{1,16}")) {
             throw new IllegalArgumentException("Nhập số tiền nguyên bằng chữ số, ví dụ 30000.");

@@ -101,31 +101,51 @@ public final class AccountService {
         return accounts.createFirstAdmin(requireUsername(username), displayName, hashNewPassword(password));
     }
 
-    public boolean requestAccount(String username, String displayName, String email, String phone) throws SQLException {
+    public enum RequestGroup { BAN_QUAN_LY, CU_DAN, KY_THUAT_VIEN }
+
+    public record Employee(long id, String username, String name, AccountIdentity.Role role, String status) {}
+
+    public List<Employee> employees(AccountIdentity admin) throws SQLException {
+        return accounts.employees(admin.id());
+    }
+
+    public void setLocked(AccountIdentity admin, long employeeId, boolean locked) throws SQLException {
+        accounts.setLocked(admin.id(), employeeId, locked);
+    }
+
+    public void classify(AccountIdentity admin, long requestId, RequestGroup group) throws SQLException {
+        accounts.classify(admin.id(), requestId, group);
+    }
+
+    public void requestAccount(String identityNumber, String displayName, String email, String phone, RequestGroup group) throws SQLException {
         String name = clean(displayName, 120);
         String contactEmail = clean(email, 254);
         String contactPhone = clean(phone, 20);
         if (name == null || (contactEmail == null && contactPhone == null)) {
             throw new IllegalArgumentException("Nhập họ tên và ít nhất một thông tin liên hệ.");
         }
-        return accounts.requestAccount(requireUsername(username), name, contactEmail, contactPhone);
+        String number = identityNumber == null ? "" : identityNumber.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        if ((group != RequestGroup.BAN_QUAN_LY || !number.isEmpty()) && !number.matches("[A-Z0-9-]{6,20}")) {
+            throw new IllegalArgumentException("Số định danh phải có 6–20 ký tự gồm chữ, số hoặc dấu gạch nối.");
+        }
+        accounts.requestAccount(number.isEmpty() ? null : number, name, contactEmail, contactPhone, group);
     }
 
     public List<PendingRequest> pendingRequests(AccountIdentity reviewer) throws SQLException {
         return accounts.pendingRequests(reviewer.id());
     }
 
-    public String approve(AccountIdentity reviewer, long requestId) throws SQLException {
-        return approve(reviewer, requestId, null, null, AccountIdentity.Role.NGHIEP_VU);
+    public String approve(AccountIdentity reviewer, long requestId, String username) throws SQLException {
+        return approve(reviewer, requestId, username, null, null, AccountIdentity.Role.NGHIEP_VU);
     }
 
-    public String approveTechnician(AccountIdentity reviewer, long requestId) throws SQLException {
-        return approve(reviewer, requestId, null, null, AccountIdentity.Role.KY_THUAT_VIEN);
+    public String approveTechnician(AccountIdentity reviewer, long requestId, String username) throws SQLException {
+        return approve(reviewer, requestId, username, null, null, AccountIdentity.Role.KY_THUAT_VIEN);
     }
 
-    public String approveResident(AccountIdentity reviewer, long requestId, long membershipId, LocalDate asOf)
+    public String approveResident(AccountIdentity reviewer, long requestId, String username, long membershipId, LocalDate asOf)
             throws SQLException {
-        return approve(reviewer, requestId, membershipId, Objects.requireNonNull(asOf), AccountIdentity.Role.RESIDENT);
+        return approve(reviewer, requestId, username, membershipId, Objects.requireNonNull(asOf), AccountIdentity.Role.RESIDENT);
     }
 
     public List<ResidentCandidate> residentCandidates(AccountIdentity reviewer, String query, LocalDate asOf)
@@ -133,12 +153,13 @@ public final class AccountService {
         return accounts.residentCandidates(reviewer.id(), clean(query, 120), asOf);
     }
 
-    private String approve(AccountIdentity reviewer, long requestId, Long membershipId, LocalDate asOf, AccountIdentity.Role role)
+    private String approve(AccountIdentity reviewer, long requestId, String username, Long membershipId, LocalDate asOf, AccountIdentity.Role role)
             throws SQLException {
+        String login = requireUsername(username);
         byte[] randomBytes = new byte[24];
         RANDOM.nextBytes(randomBytes);
         String code = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
-        accounts.approve(reviewer.id(), requestId, passwords.encode(code), membershipId, asOf, role.name());
+        accounts.approve(reviewer.id(), requestId, login, passwords.encode(code), membershipId, asOf, role.name());
         return code;
     }
 
@@ -168,7 +189,7 @@ public final class AccountService {
         return accounts.activate(account.get().identity().id(), expected, hashNewPassword(newPassword));
     }
 
-    public record PendingRequest(long id, String username, String displayName, String email, String phone) {
+    public record PendingRequest(long id, String identityNumber, String displayName, String email, String phone, String group) {
     }
 
     public record ResidentCandidate(long id, String name, String householdCode, long membershipId) {

@@ -66,7 +66,7 @@ class ParkingRequestsMySqlTest {
     @Autowired HouseholdService households;
     LocalDate today;
     String suffix;
-    long residentA, residentB, homeA, homeB, accountA, accountB, operator, admin, type;
+    long residentA, residentB, homeA, homeB, accountA, accountB, operator, otherManager, admin, type;
 
     @BeforeEach
     void fixture() throws Exception {
@@ -76,19 +76,20 @@ class ParkingRequestsMySqlTest {
             long a = db.insert("INSERT INTO nhan_khau(ho_ten) VALUES (?)", "Người gửi A " + suffix);
             long b = db.insert("INSERT INTO nhan_khau(ho_ten) VALUES (?)", "Người gửi B " + suffix);
             long staff = account(db, "staff-" + suffix, "NGHIEP_VU", null);
-            long manager = account(db, "admin-" + suffix, "CAP_TAI_KHOAN", null);
+            long manager = account(db, "manager-" + suffix, "NGHIEP_VU", null);
+            long registrar = account(db, "admin-" + suffix, "CAP_TAI_KHOAN", null);
             long aa = account(db, "a-" + suffix, "RESIDENT", a);
             long ab = account(db, "b-" + suffix, "RESIDENT", b);
             long vehicleType = db.insert("INSERT INTO loai_xe(ma_loai,ten) VALUES (?, 'Xe máy')", "M-" + suffix);
-            return new long[]{a, b, staff, manager, aa, ab, vehicleType};
+            return new long[]{a, b, staff, manager, aa, ab, vehicleType, registrar};
         });
-        residentA = ids[0]; residentB = ids[1]; operator = ids[2]; admin = ids[3];
+        residentA = ids[0]; residentB = ids[1]; operator = ids[2]; otherManager = ids[3]; admin = ids[7];
         accountA = ids[4]; accountB = ids[5]; type = ids[6];
         LocalDate since = today.minusMonths(3);
         long roomA = households.createApartment("A-" + suffix, null, null, BigDecimal.valueOf(50), since);
         long roomB = households.createApartment("B-" + suffix, null, null, BigDecimal.valueOf(50), since);
-        homeA = households.createHousehold("A-" + suffix, roomA, residentA, since, null, admin);
-        homeB = households.createHousehold("B-" + suffix, roomB, residentB, since, null, admin);
+        homeA = households.createHousehold("A-" + suffix, roomA, residentA, since, null, otherManager);
+        homeB = households.createHousehold("B-" + suffix, roomB, residentB, since, null, otherManager);
     }
 
     @Test
@@ -135,7 +136,7 @@ class ParkingRequestsMySqlTest {
         mvc.perform(post(PAGE).with(as(operator, "NGHIEP_VU")).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(post(QUEUE + "/1/duyet").with(as(operator, "NGHIEP_VU")).with(csrf()).param("start", "bad"))
                 .andExpect(redirectedUrl(QUEUE)).andExpect(flash().attribute("error", containsString("ngày bắt đầu thực tế")));
-        mvc.perform(get(QUEUE).with(as(admin, "CAP_TAI_KHOAN"))).andExpect(status().isOk());
+        mvc.perform(get(QUEUE).with(as(admin, "CAP_TAI_KHOAN"))).andExpect(status().isForbidden());
     }
 
     @Test
@@ -155,7 +156,7 @@ class ParkingRequestsMySqlTest {
         assertThat(item.reviewedAt()).isNotNull();
         mvc.perform(get(PAGE).with(as(accountA, "RESIDENT"))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Thiếu giấy tờ &lt;xe&gt;")));
-        assertThatThrownBy(() -> requests.review(id, admin, today, today, null)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> requests.review(id, otherManager, today, today, null)).isInstanceOf(IllegalStateException.class);
         assertThat(parking.search(plate("DENIED"), null, null, null)).isEmpty();
     }
 
@@ -171,7 +172,7 @@ class ParkingRequestsMySqlTest {
         assertThat(item.reviewedAt()).isNotNull();
         assertThat(this.<List<Long>>write(db -> db.rows("SELECT xu_ly_boi FROM yeu_cau_gui_xe WHERE id=? AND dang_ky_id IS NOT NULL",
                 r -> r.getLong(1), id))).containsExactly(operator);
-        assertThatThrownBy(() -> requests.review(id, admin, today, actual, null)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> requests.review(id, otherManager, today, actual, null)).isInstanceOf(IllegalStateException.class);
         assertThat(parking.search(plate("APPROVE"), null, null, null)).hasSize(1);
         mvc.perform(get(PAGE).with(as(accountA, "RESIDENT")))
                 .andExpect(content().string(containsString("Bắt đầu gửi " + actual.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))));
@@ -181,7 +182,7 @@ class ParkingRequestsMySqlTest {
     void departedResidentCannotReadSubmitOrBeApprovedAndRelinkedIdentityCannotApproveOldRequest() throws Exception {
         long id = submit("LEFT");
         long replacement = write(db -> db.insert("INSERT INTO nhan_khau(ho_ten) VALUES ('Nhân khẩu thay thế')"));
-        households.addMember(homeA, replacement, "Thành viên", today.minusDays(2), admin);
+        households.addMember(homeA, replacement, "Thành viên", today.minusDays(2), otherManager);
         write(db -> { db.execute("UPDATE tai_khoan SET nhan_khau_id=? WHERE id=?", replacement, accountA); return null; });
         assertThatThrownBy(() -> requests.review(id, operator, today, today, null))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("liên kết nhân khẩu đã thay đổi");
@@ -276,16 +277,16 @@ class ParkingRequestsMySqlTest {
         long rejected = submit("NOFEE");
         var charges = new MonthlyCharges(source, new ObjectMapper());
         String fee = "XE-" + suffix.toUpperCase(java.util.Locale.ROOT);
-        assertThat(charges.generate(YearMonth.from(desired), fee, admin).items())
+        assertThat(charges.generate(YearMonth.from(desired), fee, otherManager).items())
                 .noneMatch(i -> i.household().equals("A-" + suffix));
-        assertThat(charges.generate(month, fee, admin).items())
+        assertThat(charges.generate(month, fee, otherManager).items())
                 .noneMatch(i -> i.household().equals("A-" + suffix));
         requests.review(rejected, operator, today, null, "Không đủ điều kiện");
         assertThat(parking.search(plate("NOFEE"), null, null, null)).isEmpty();
         requests.review(id, operator, today, actual, null);
-        assertThat(charges.generate(YearMonth.from(desired), fee, admin).items())
+        assertThat(charges.generate(YearMonth.from(desired), fee, otherManager).items())
                 .noneMatch(i -> i.household().equals("A-" + suffix));
-        var result = charges.generate(month, fee, admin);
+        var result = charges.generate(month, fee, otherManager);
         var bill = result.items().stream().filter(i -> i.household().equals("A-" + suffix)).findFirst().orElseThrow();
         assertThat(bill.amount()).isEqualByComparingTo("70000");
         assertThat(this.<List<String>>write(db -> db.rows("""
@@ -296,15 +297,15 @@ class ParkingRequestsMySqlTest {
                 .containsExactly(actual + ":" + plate("BILL"));
         // A later approval in a period already billed must not rewrite the original slip.
         long late = submit("LATE");
-        requests.review(late, admin, today, month.atDay(20), null);
-        var rerun = charges.generate(month, fee, admin).items().stream()
+        requests.review(late, otherManager, today, month.atDay(20), null);
+        var rerun = charges.generate(month, fee, otherManager).items().stream()
                 .filter(i -> i.household().equals("A-" + suffix)).findFirst().orElseThrow();
         assertThat(rerun.status()).isEqualTo("DA_CO");
         assertThat(rerun.id()).isEqualTo(bill.id());
         assertThat(rerun.amount()).isEqualByComparingTo("70000");
         assertThat(this.<List<Integer>>write(db -> db.rows("SELECT COUNT(*) FROM chi_tiet_phi_gui_xe WHERE phieu_thu_id=?",
                 r -> r.getInt(1), bill.id()))).containsExactly(1);
-        var next = charges.generate(month.plusMonths(1), fee, admin).items().stream()
+        var next = charges.generate(month.plusMonths(1), fee, otherManager).items().stream()
                 .filter(i -> i.household().equals("A-" + suffix)).findFirst().orElseThrow();
         assertThat(next.amount()).isEqualByComparingTo("140000");
     }
@@ -317,7 +318,7 @@ class ParkingRequestsMySqlTest {
             var results = new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();
             for (int i = 0; i < 2; i++) {
                 long id = i == 0 ? first : second;
-                long actor = i == 0 ? operator : admin;
+                long actor = i == 0 ? operator : otherManager;
                 results.add(executor.submit(() -> {
                     ready.countDown();
                     if (!start.await(15, TimeUnit.SECONDS)) throw new IllegalStateException("Timed out at barrier");

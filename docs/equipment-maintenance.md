@@ -4,9 +4,9 @@
 
 | Người dùng | Màn hình / đường dẫn |
 | --- | --- |
-| `CAP_TAI_KHOAN`, `NGHIEP_VU` | `/thiet-bi`: tìm mã/tên, lọc loại/trạng thái; `/thiet-bi/them`: thêm; `/thiet-bi/{id}`: chi tiết, lịch sắp tới và lịch sử; `/thiet-bi/{id}/sua`: sửa. |
+| Ban quản lý (`NGHIEP_VU`) | `/thiet-bi`: tìm mã/tên, lọc loại/trạng thái; `/thiet-bi/them`: thêm; `/thiet-bi/{id}`: chi tiết, lịch sắp tới và lịch sử; `/thiet-bi/{id}/sua`: sửa. |
 | Ban quản lý | `/thiet-bi/lich-bao-tri`: danh sách lịch; `/thiet-bi/cong-viec`: danh sách công việc; `/thiet-bi/cong-viec/them`: lập lịch; `/thiet-bi/cong-viec/{id}`: chi tiết/nhật ký/hủy; thêm `/sua` để đổi lịch, phân công. |
-| `CAP_TAI_KHOAN` | `/tai-khoan`: duyệt yêu cầu bằng nút **Duyệt làm kỹ thuật viên**. |
+| `NGHIEP_VU` | **Duyệt tài khoản** tại `/cu-tru/tai-khoan-cu-dan`. Kiểm tra định danh và duyệt kỹ thuật viên. |
 | `KY_THUAT_VIEN` | Sau đăng nhập vào `/ky-thuat/cong-viec`; `/ky-thuat/cong-viec/{id}` chỉ cho công việc hiện giao cho mình; `/ky-thuat/thiet-bi/{id}` chỉ thiết bị liên quan, lịch sử cũng chỉ gồm công việc của mình; `/ca-nhan` giữ hồ sơ/đổi mật khẩu. |
 | `RESIDENT` | Giữ `/cu-dan`; không truy cập quản lý thiết bị hay công việc kỹ thuật. |
 
@@ -14,12 +14,12 @@ Các thao tác ghi dùng POST có CSRF, ID người thao tác lấy từ princip
 
 ## Chuẩn bị và demo từ đầu
 
-1. Chọn schema **demo/thử riêng**, giữ nguyên `bluemoon_dev`. Chạy ứng dụng bằng JDK 17 theo README để Flyway áp dụng V1–V12. V11 bổ sung tài khoản kỹ thuật viên và ba bảng bảo trì. V12 bổ sung liên kết đến phản ánh.
-2. Dùng tài khoản quản trị. Người đăng ký gửi hai yêu cầu tại `/dang-ky` với tên đăng nhập `KT01`, `KT02` và thông tin liên hệ giả. Tên đăng nhập được chuẩn hóa thành `kt01`, `kt02` theo quy tắc cũ. Trong **Cấp tài khoản**, chọn **Duyệt làm kỹ thuật viên**, chuyển mã được hiện một lần cho đúng người. Mỗi người mở `/kich-hoat`, nhập tên, mã và mật khẩu của mình; mã có hiệu lực 24 giờ như cũ. Tài khoản chưa kích hoạt hoặc đã khóa không thể nhận lịch mới.
+1. Chọn schema **demo/thử riêng**, giữ nguyên `bluemoon_dev`. Chạy ứng dụng bằng JDK 17 theo README để Flyway áp dụng V1–V15. V11 bổ sung tài khoản kỹ thuật viên và ba bảng bảo trì. V12 bổ sung liên kết đến phản ánh.
+2. Gửi hai yêu cầu **Kỹ thuật viên** tại `/dang-ky` với số định danh và thông tin liên hệ. Ban quản lý kiểm tra, đặt tên đăng nhập `kt01`, `kt02` rồi chọn **Duyệt làm kỹ thuật viên**. Gửi tên và mã kích hoạt cho từng người qua kênh riêng. Mỗi người vào `/kich-hoat` để đặt mật khẩu trong 24 giờ. Tài khoản chưa kích hoạt hoặc đã khóa không thể nhận lịch mới.
 3. Mở **Thiết bị & bảo trì → Thiết bị → Thêm thiết bị**. Tạo `TB-TM-01`, **Thang máy số 1**, loại **Thang máy**, vị trí **Sảnh A**, ngày sử dụng 01/01/2026. Tạo `TB-BOM-01`, **Máy bơm nước**, loại **Máy bơm**, vị trí **Tầng hầm B1**, cùng ngày. Thử mã ` tb-tm-01 `: bị từ chối vì trùng sau chuẩn hóa. Thử thiếu tên/vị trí hoặc ngày sai: báo lỗi và giữ form.
 4. Từ chi tiết thang máy chọn **Lập lịch bảo trì**, nhập nội dung kiểm tra, 28/12/2026 **08:00–10:00**, giao KT01. Có thể để người phụ trách trống để lưu **Chờ phân công**, rồi mở chi tiết → **Đổi lịch / Phân công** để giao sau.
 5. Tạo lịch máy bơm 28/12/2026 **09:00–11:00**, chọn KT01: bị chặn vì trùng người. Đổi sang **10:00–11:00**: được phép. Tạo lịch khác cho chính thang máy **09:00–10:00**, chọn KT02: bị chặn vì trùng thiết bị. Thử đổi lịch/đổi người để tạo xung đột: cũng bị từ chối.
-6. Đổi người của lịch thang máy sang KT02. Trong phiên KT01, tải lại danh sách: việc đã chuyển không còn xuất hiện; URL chi tiết hoặc POST form cũ trả 404. Trong phiên KT02, mở việc → **Bắt đầu công việc**: có giờ thực tế, thiết bị chuyển **Đang bảo trì**. Nhập **Đã kiểm tra và vệ sinh cảm biến cửa** rồi **Xác nhận hoàn thành**: thiết bị về **Đang hoạt động**. Gửi lại thao tác hoàn thành giữ nguyên lần ghi đầu, không thêm nhật ký hoàn thành thứ hai.
+6. Đổi người của lịch thang máy sang KT02. Trong phiên KT01, tải lại danh sách. URL chi tiết hoặc POST form cũ của công việc đã chuyển trả 404. Trong phiên KT02, vào **Công việc của tôi** và bấm **Xác nhận đang làm việc** trên dòng tương ứng. Công việc có giờ bắt đầu thực tế và thiết bị chuyển **Đang bảo trì**. Chọn **Xác nhận hoàn thành**, nhập kết quả **Đã kiểm tra và vệ sinh cảm biến cửa** rồi gửi. Thiết bị về **Đang hoạt động**. Ban quản lý thấy giờ thực tế trong danh sách **Công việc** và kết quả trong chi tiết. Gửi lại thao tác hoàn thành giữ nguyên lần ghi đầu.
 7. Ban quản lý mở lại thiết bị → **Lịch sử bảo trì** → công việc: thấy người cũ/người mới, mốc dự kiến trước/sau, người thao tác, thời điểm, kết quả và giờ thực tế. Lập một việc có giờ kết thúc dự kiến đã qua để xem **Quá hạn**. Thử hủy với lý do trống: bị chặn; hủy có lý do giữ dòng lịch và giải phóng khung giờ. Hủy khi đang thực hiện ghi giờ kết thúc thực tế và đưa thiết bị về hoạt động trong cùng transaction.
 8. Thử **Ngừng sử dụng** khi thiết bị còn việc mở: bị chặn. Kết thúc hoặc hủy hết việc rồi ngừng: vẫn xem lịch sử, không nhận lịch mới. Đăng nhập cư dân để xác nhận không thấy menu và GET/POST đường dẫn nội bộ trả 403.
 

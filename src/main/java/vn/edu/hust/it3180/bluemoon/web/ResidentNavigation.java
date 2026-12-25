@@ -11,7 +11,7 @@ import vn.edu.hust.it3180.bluemoon.account.AccountService;
 import vn.edu.hust.it3180.bluemoon.household.HouseholdService;
 import vn.edu.hust.it3180.bluemoon.resident.ResidentNotifications;
 
-@ControllerAdvice(assignableTypes = {ResidentPortalController.class, ResidentSupportController.class, PersonalAccountController.class})
+@ControllerAdvice(assignableTypes = {ResidentPortalController.class, ResidentContributionController.class, ResidentSupportController.class, PersonalAccountController.class})
 public class ResidentNavigation {
     private final AccountService accounts;
     private final ObjectProvider<ResidentNotifications> notifications;

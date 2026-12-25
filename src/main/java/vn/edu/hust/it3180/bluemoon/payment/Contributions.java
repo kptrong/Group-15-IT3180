@@ -1,7 +1,6 @@
 package vn.edu.hust.it3180.bluemoon.payment;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.sql.Date;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -23,8 +22,6 @@ public class Contributions {
     public Contributions(DataSource dataSource) {
         this.dataSource = dataSource;
     }
-
-    public enum RecordResult { DA_GHI_NHAN, DA_CO_TRUOC_DO }
 
     public List<Batch> batches() throws SQLException {
         String sql = """
@@ -70,74 +67,6 @@ public class Contributions {
                             rows.getString("ho_ten")));
                 }
                 return result;
-            }
-        }
-    }
-
-    /** Ghi một khoản thực góp cho hộ–đợt. Gửi lặp không tạo bản ghi thứ hai. */
-    public RecordResult record(String householdCode, long batchId, BigDecimal amount, LocalDate receivedOn,
-                               long operatorId) throws SQLException {
-        if (householdCode == null || householdCode.isBlank()) throw new IllegalArgumentException("Nhập mã hộ.");
-        String code = householdCode.strip().toUpperCase(Locale.ROOT);
-        PaymentActions.validateAmount(amount);
-        if (receivedOn == null) throw new IllegalArgumentException("Chọn ngày nhận.");
-        if (receivedOn.isAfter(LocalDate.now(PaymentActions.VIETNAM))) {
-            throw new IllegalArgumentException("Ngày nhận không được sau hôm nay.");
-        }
-        try (var connection = dataSource.getConnection()) {
-            // The pair check must see contributions committed while waiting for the batch lock.
-            connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
-            connection.setAutoCommit(false);
-            try {
-                long household;
-                try (var find = connection.prepareStatement("SELECT id FROM ho_khau WHERE ma_ho = ?")) {
-                    find.setString(1, code);
-                    try (var row = find.executeQuery()) {
-                        if (!row.next()) throw new IllegalArgumentException("Không có hộ mã " + code + ".");
-                        household = row.getLong(1);
-                    }
-                }
-                try (var batch = connection.prepareStatement(
-                        "SELECT trang_thai, ngay_mo, ngay_ket_thuc FROM dot_dong_gop WHERE ky_thu_id = ? FOR UPDATE")) {
-                    batch.setLong(1, batchId);
-                    try (var row = batch.executeQuery()) {
-                        if (!row.next()) throw new IllegalArgumentException("Không tìm thấy đợt đóng góp.");
-                        if (!"MO".equals(row.getString(1))) throw new IllegalStateException("Đợt đã đóng, không ghi nhận thêm.");
-                        LocalDate open = row.getDate(2).toLocalDate();
-                        LocalDate close = row.getDate(3).toLocalDate();
-                        if (receivedOn.isBefore(open) || receivedOn.isAfter(close)) {
-                            throw new IllegalArgumentException("Ngày nhận phải nằm trong thời gian của đợt (" + open
-                                    + " đến " + close + ").");
-                        }
-                    }
-                }
-                try (var exists = connection.prepareStatement(
-                        "SELECT 1 FROM dong_gop WHERE ho_khau_id = ? AND dot_id = ?")) {
-                    exists.setLong(1, household);
-                    exists.setLong(2, batchId);
-                    try (var row = exists.executeQuery()) {
-                        if (row.next()) {
-                            connection.rollback();
-                            return RecordResult.DA_CO_TRUOC_DO;
-                        }
-                    }
-                }
-                try (var insert = connection.prepareStatement("""
-                        INSERT INTO dong_gop (ho_khau_id, dot_id, so_tien, ngay_thu, ghi_boi_id, ghi_luc)
-                        VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(3))
-                        """)) {
-                    insert.setLong(1, household);
-                    insert.setLong(2, batchId);
-                    insert.setBigDecimal(3, amount);
-                    insert.setDate(4, Date.valueOf(receivedOn));
-                    insert.setLong(5, operatorId);
-                    insert.executeUpdate();
-                }
-                connection.commit();
-                return RecordResult.DA_GHI_NHAN;
-            } catch (RuntimeException | SQLException failure) {
-                connection.rollback();
-                throw failure;
             }
         }
     }

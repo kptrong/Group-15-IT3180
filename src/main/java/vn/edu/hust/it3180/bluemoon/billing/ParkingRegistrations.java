@@ -122,8 +122,7 @@ public class ParkingRegistrations {
 
     public void changeCard(long registration, long expectedCard, CardAction action, String reason,
                            AccountIdentity actor) throws SQLException {
-        if (actor == null || (actor.role() != AccountIdentity.Role.CAP_TAI_KHOAN
-                && actor.role() != AccountIdentity.Role.NGHIEP_VU)) throw new SecurityException("Không có quyền quản lý thẻ.");
+        if (actor == null || actor.role() != AccountIdentity.Role.NGHIEP_VU) throw new SecurityException("Không có quyền quản lý thẻ.");
         String note = reason == null ? "" : reason.strip();
         if (action == CardAction.KHOA && (note.isBlank() || note.length() > 255))
             throw new IllegalArgumentException("Nhập lý do khóa thẻ từ 1 đến 255 ký tự.");

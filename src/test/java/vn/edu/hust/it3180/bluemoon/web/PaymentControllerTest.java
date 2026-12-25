@@ -84,7 +84,6 @@ class PaymentControllerTest {
         }
         mvc.perform(post("/thu-phi/1/thu").with(csrf()).param("ngayThu", "2026-12-05"))
                 .andExpect(redirectedUrlPattern("**/dang-nhap"));
-        verify(actions, never()).confirm(anyLong(), any(), anyLong());
     }
 
     @Test
@@ -135,55 +134,32 @@ class PaymentControllerTest {
     // ---- Tuần 2 ----
 
     @Test
-    void operatorConfirmsCollectionWithOwnAccount() throws Exception {
-        when(actions.confirm(1L, LocalDate.of(2026, 12, 5), 7L)).thenReturn(PaymentActions.ConfirmResult.DA_GHI_NHAN);
-        mvc.perform(post("/thu-phi/1/thu").with(csrf()).with(as(OPERATOR)).param("ngayThu", "2026-12-05"))
-                .andExpect(redirectedUrl("/thu-phi/1?daThu"));
-        verify(actions).confirm(1L, LocalDate.of(2026, 12, 5), 7L);
+    void managerCannotRecordDirectly() throws Exception {
+        for (String route : List.of("/thu-phi/1/thu", "/thu-phi/dong-gop")) {
+            mvc.perform(post(route).with(csrf()).with(as(OPERATOR))).andExpect(status().isForbidden());
+        }
+        org.mockito.Mockito.verifyNoInteractions(actions, contributions);
     }
 
     @Test
-    void repeatedConfirmationIsReportedNotRecorded() throws Exception {
-        when(actions.confirm(eq(1L), any(), eq(7L))).thenReturn(PaymentActions.ConfirmResult.DA_THU_TRUOC_DO);
-        mvc.perform(post("/thu-phi/1/thu").with(csrf()).with(as(OPERATOR)).param("ngayThu", "2026-12-05"))
-                .andExpect(redirectedUrl("/thu-phi/1?daThuTruoc"));
+    void managerStartsWithHouseholdProgress() throws Exception {
+        when(slips.households(java.time.YearMonth.of(2026,12), "BM")).thenReturn(List.of(
+                new PaymentSlips.HouseholdTotal("BM-H01", "302", new BigDecimal("1275000"), new BigDecimal("525000")),
+                new PaymentSlips.HouseholdTotal("BM-H02", "303", BigDecimal.ZERO, BigDecimal.ZERO)));
+        mvc.perform(get("/thu-phi").param("ky","2026-12").param("q","BM").with(as(OPERATOR)))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("ho=BM-H01&amp;ky=2026-12")))
+                .andExpect(content().string(containsString("41,18%")))
+                .andExpect(content().string(containsString("Chưa phát sinh")));
     }
 
     @Test
-    void confirmationWithoutCsrfIsRejected() throws Exception {
-        mvc.perform(post("/thu-phi/1/thu").with(as(OPERATOR)).param("ngayThu", "2026-12-05"))
+    void adminCannotEditCancelOrFlag() throws Exception {
+        mvc.perform(post("/thu-phi/1/huy").with(csrf()).with(as(ADMIN)).param("lyDo", "Lập nhầm"))
                 .andExpect(status().isForbidden());
-        verify(actions, never()).confirm(anyLong(), any(), anyLong());
-    }
-
-    @Test
-    void cancelledSlipCannotBeCollected() throws Exception {
-        when(actions.confirm(eq(1L), any(), anyLong())).thenThrow(new IllegalStateException("Phiếu đã hủy, không thể thu."));
-        mvc.perform(post("/thu-phi/1/thu").with(csrf()).with(as(OPERATOR)).param("ngayThu", "2026-12-05"))
-                .andExpect(status().isConflict())
-                .andExpect(content().string(containsString("Phiếu đã hủy, không thể thu.")));
-    }
-
-    @Test
-    void contributionIsRecordedForSelectedBatch() throws Exception {
-        when(contributions.record(eq("tv06-h01"), eq(5L), eq(new BigDecimal("100000")), any(), eq(7L)))
-                .thenReturn(Contributions.RecordResult.DA_GHI_NHAN);
-        mvc.perform(post("/thu-phi/dong-gop").with(csrf()).with(as(OPERATOR))
-                        .param("dot", "5").param("ho", "tv06-h01").param("soTien", "100.000")
-                        .param("ngayNhan", "2026-12-03"))
-                .andExpect(redirectedUrl("/thu-phi/dong-gop?dot=5&daGhi"));
-    }
-
-    // ---- Tuần 3 ----
-
-    @Test
-    void operatorWithoutAdjustRightCannotEditCancelOrFlag() throws Exception {
-        mvc.perform(post("/thu-phi/1/huy").with(csrf()).with(as(OPERATOR)).param("lyDo", "Lập nhầm"))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/thu-phi/1/sua").with(csrf()).with(as(OPERATOR)).param("soTien", "1")
+        mvc.perform(post("/thu-phi/1/sua").with(csrf()).with(as(ADMIN)).param("soTien", "1")
                         .param("hanNop", "2026-12-31").param("lyDo", "x"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/thu-phi/1/sai-lech").with(csrf()).with(as(OPERATOR)).param("lyDo", "x"))
+        mvc.perform(post("/thu-phi/1/sai-lech").with(csrf()).with(as(ADMIN)).param("lyDo", "x"))
                 .andExpect(status().isForbidden());
         verify(actions, never()).cancel(anyLong(), anyString(), anyLong());
         verify(actions, never()).edit(anyLong(), any(), any(), any(), any(), anyLong());
@@ -191,30 +167,39 @@ class PaymentControllerTest {
     }
 
     @Test
-    void operatorDoesNotSeeAdjustmentForms() throws Exception {
-        mvc.perform(get("/thu-phi/1").with(as(OPERATOR)))
+    void adminOnlySeesReportDetails() throws Exception {
+        mvc.perform(get("/thu-phi/1").with(as(ADMIN)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Xác nhận đã thu")))
+                .andExpect(content().string(not(containsString("Xác nhận đã thu"))))
                 .andExpect(content().string(not(containsString("Hủy phiếu</button>"))));
     }
 
     @Test
-    void adminCancelsAndEditsWithReason() throws Exception {
-        mvc.perform(post("/thu-phi/1/huy").with(csrf()).with(as(ADMIN)).param("lyDo", "Lập nhầm hộ"))
-                .andExpect(redirectedUrl("/thu-phi/1?daHuy"));
-        verify(actions).cancel(1L, "Lập nhầm hộ", 1L);
+    void adjustmentsOnlyAppearUnderManagement() throws Exception {
+        mvc.perform(get("/thu-phi/1").with(as(OPERATOR))).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("/thu-phi/1/sua"))));
+        mvc.perform(get("/thu-phi/quan-ly/1").with(as(OPERATOR))).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/thu-phi/1/sua")));
+        mvc.perform(get("/thu-phi/quan-ly/1").with(as(ADMIN))).andExpect(status().isForbidden());
+    }
 
-        mvc.perform(post("/thu-phi/1/sua").with(csrf()).with(as(ADMIN)).param("soTien", "550.000")
+    @Test
+    void managerCancelsAndEditsWithReason() throws Exception {
+        mvc.perform(post("/thu-phi/1/huy").with(csrf()).with(as(OPERATOR)).param("lyDo", "Lập nhầm hộ"))
+                .andExpect(redirectedUrl("/thu-phi/quan-ly/1?daHuy"));
+        verify(actions).cancel(1L, "Lập nhầm hộ", 7L);
+
+        mvc.perform(post("/thu-phi/1/sua").with(csrf()).with(as(OPERATOR)).param("soTien", "550.000")
                         .param("hanNop", "2026-12-25").param("ghiChu", "").param("lyDo", "Đính chính"))
-                .andExpect(redirectedUrl("/thu-phi/1?daSua"));
-        verify(actions).edit(1L, new BigDecimal("550000"), LocalDate.of(2026, 12, 25), "", "Đính chính", 1L);
+                .andExpect(redirectedUrl("/thu-phi/quan-ly/1?daSua"));
+        verify(actions).edit(1L, new BigDecimal("550000"), LocalDate.of(2026, 12, 25), "", "Đính chính", 7L);
     }
 
     @Test
     void paidSlipCannotBeCancelled() throws Exception {
         doThrow(new IllegalStateException("Phiếu đã thu, không thể hủy."))
                 .when(actions).cancel(eq(1L), anyString(), anyLong());
-        mvc.perform(post("/thu-phi/1/huy").with(csrf()).with(as(ADMIN)).param("lyDo", "x"))
+        mvc.perform(post("/thu-phi/1/huy").with(csrf()).with(as(OPERATOR)).param("lyDo", "x"))
                 .andExpect(status().isConflict())
                 .andExpect(content().string(containsString("Phiếu đã thu, không thể hủy.")));
     }
@@ -245,8 +230,6 @@ class PaymentControllerTest {
         mvc.perform(post("/thu-phi/dong-gop").cookie(staleCookie).with(csrf()).param("dot", "5")
                         .param("ho", "TV06-H01").param("soTien", "1000").param("ngayNhan", "2026-12-03"))
                 .andExpect(redirectedUrlPattern("**/dang-nhap"));
-        verify(actions, never()).confirm(anyLong(), any(), anyLong());
-        verify(contributions, never()).record(any(), anyLong(), any(), any(), anyLong());
     }
 
     @Test
@@ -295,7 +278,7 @@ class PaymentControllerTest {
     private static PaymentSlips.Slip openSlip() {
         return new PaymentSlips.Slip(1, "TV06-H01", "TV06_QL", "Phí quản lý", "BAT_BUOC", "DIEN_TICH", "12/2026",
                 new BigDecimal("525000"), new BigDecimal("525000"), LocalDate.of(2026, 12, 31),
-                PaymentSlips.Status.CHUA_THU, null, null, null, null, null, "{\"nguon\": \"test\"}");
+                PaymentSlips.Status.CHUA_THU, null, null, null, null, null, "{\"nguon\": \"test\"}", false);
     }
 
     private static RequestPostProcessor as(AccountIdentity identity) {

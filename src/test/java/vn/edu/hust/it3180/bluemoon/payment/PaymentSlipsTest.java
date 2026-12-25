@@ -98,6 +98,6 @@ class PaymentSlipsTest {
         return new Slip(1, household, "TV06_QL", "Phí quản lý", group, "DIEN_TICH", "12/2026", BigDecimal.valueOf(amount),
                 BigDecimal.valueOf(amount), LocalDate.of(2026, 12, 31), status, null,
                 paid == null ? null : BigDecimal.valueOf(paid), paid == null ? null : LocalDate.of(2026, 11, 20),
-                null, paid == null ? null : "Thu ngân", "{}");
+                null, paid == null ? null : "Thu ngân", "{}", false);
     }
 }

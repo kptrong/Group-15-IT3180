@@ -144,7 +144,7 @@ class HouseholdDayFiveDatabaseTest {
         try (var connection = dataSource.getConnection()) {
             new BillingSql(connection).execute("""
                     INSERT INTO tai_khoan(ten_dang_nhap,mat_khau_bam,quyen,trang_thai,ho_ten,tao_luc)
-                    VALUES ('tv03_day5',?,'CAP_TAI_KHOAN','HOAT_DONG','TV03 kiểm thử',UTC_TIMESTAMP(3))
+                    VALUES ('tv03_day5',?,'NGHIEP_VU','HOAT_DONG','TV03 kiểm thử',UTC_TIMESTAMP(3))
                     """, new BCryptPasswordEncoder().encode(password));
         }
         return (MockHttpSession) mvc.perform(post("/dang-nhap").with(csrf())

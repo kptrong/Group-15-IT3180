@@ -31,7 +31,7 @@ public class MaintenanceService {
     public MaintenanceService(DataSource source, Clock clock) { this.source = source; this.clock = clock.withZone(VIETNAM); }
     public LocalDateTime now() { return LocalDateTime.now(clock).truncatedTo(ChronoUnit.MILLIS); }
     public static boolean manager(AccountIdentity actor) {
-        return actor.role() == Role.CAP_TAI_KHOAN || actor.role() == Role.NGHIEP_VU;
+        return actor.role() == Role.NGHIEP_VU;
     }
 
     public enum DeviceStatus {

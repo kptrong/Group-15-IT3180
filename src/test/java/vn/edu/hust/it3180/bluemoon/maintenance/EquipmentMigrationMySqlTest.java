@@ -3,6 +3,9 @@ package vn.edu.hust.it3180.bluemoon.maintenance;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import vn.edu.hust.it3180.bluemoon.account.AccountService;
+import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
+import vn.edu.hust.it3180.bluemoon.billing.ScheduleSettings;
 import vn.edu.hust.it3180.bluemoon.billing.BillingSql;
 import static org.assertj.core.api.Assertions.*;
 
@@ -45,6 +48,29 @@ class EquipmentMigrationMySqlTest {
             assertThat(db.rows("SELECT thiet_bi_id FROM cong_viec_bao_tri WHERE id=? AND phan_anh_id IS NULL",
                     r -> r.getLong(1), job)).containsExactly(device);
             assertThat(db.rows("SELECT COUNT(*) FROM the_gui_xe", r -> r.getInt(1))).containsExactly(0);
+            long pending = db.insert("""
+                    INSERT INTO yeu_cau_dang_ky(ten_dang_nhap, ho_ten, email, trang_thai, gui_luc)
+                    VALUES ('old-request','Đơn cũ','test@example.test','CHO_DUYET', UTC_TIMESTAMP(3))
+                    """);
+            var roles = config.target("13").load();
+            assertThat(roles.migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(roles.migrate().migrationsExecuted).isZero();
+            assertThat(config.target("15").load().migrate().migrationsExecuted).isEqualTo(2);
+            var source = roles.getConfiguration().getDataSource();
+            var accounts = new AccountService(source);
+            var admin = new AccountIdentity(
+                    db.rows("SELECT id FROM tai_khoan WHERE ten_dang_nhap='old-admin'", r -> r.getLong(1)).get(0),
+                    "old-admin", "Quản trị", AccountIdentity.Role.CAP_TAI_KHOAN);
+            assertThat(accounts.pendingRequests(admin)).singleElement().satisfies(item -> assertThat(item.group()).isNull());
+            accounts.classify(admin, pending, AccountService.RequestGroup.CU_DAN);
+            assertThat(accounts.pendingRequests(admin)).isEmpty();
+            var settings = new ScheduleSettings(source, false, true);
+            assertThat(settings.current().monthlyEnabled()).isFalse();
+            assertThat(settings.current().annualEnabled()).isTrue();
+            settings.save(admin, ScheduleSettings.Mode.ON,
+                    ScheduleSettings.Mode.OFF);
+            assertThat(settings.current().monthlyEnabled()).isTrue();
+            assertThat(settings.current().annualEnabled()).isFalse();
         }
     }
 }

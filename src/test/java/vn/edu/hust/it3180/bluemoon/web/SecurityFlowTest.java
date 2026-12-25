@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
 import vn.edu.hust.it3180.bluemoon.billing.MonthlyCharges;
+import vn.edu.hust.it3180.bluemoon.billing.ScheduleSettings;
 import vn.edu.hust.it3180.bluemoon.payment.PaymentSlips;
 import vn.edu.hust.it3180.bluemoon.resident.ResidentService;
 
@@ -35,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({PublicAccountController.class, WorkspaceController.class, ResidentController.class, MonthlyChargeController.class})
+@WebMvcTest({PublicAccountController.class, WorkspaceController.class, ResidentController.class, MonthlyChargeController.class, ScheduleController.class})
 @Import(SecurityConfiguration.class)
 class SecurityFlowTest {
     @Autowired
@@ -52,6 +53,9 @@ class SecurityFlowTest {
 
     @MockitoBean
     MonthlyCharges charges;
+
+    @MockitoBean
+    ScheduleSettings settings;
 
     @org.junit.jupiter.api.BeforeEach
     void residentPageDefaults() throws Exception {
@@ -115,7 +119,7 @@ class SecurityFlowTest {
                 .andExpect(content().string(containsString("id=\"charge-month\"")))
                 .andExpect(content().string(containsString("label=\"Phí quản lý\"")))
                 .andExpect(content().string(not(containsString("id=\"charge-year\""))))
-                .andExpect(content().string(not(containsString("href=\"/khoan-thu/thiet-lap\""))));
+                .andExpect(content().string(containsString("href=\"/khoan-thu/thiet-lap\"")));
         mvc.perform(post(route).session(session)).andExpect(status().isForbidden());
         var firstItem = new MonthlyCharges.Item("BM-H01", "QL", 1L, "TAO_MOI",
                 "{\"ma_can\":\"302\",\"dien_tich_m2\":75.00,\"don_gia_vnd_m2\":7000,\"so_tien\":525000}",
@@ -187,11 +191,55 @@ class SecurityFlowTest {
     }
 
     @Test
+    void adminConfiguresSchedulesAndReadsReportsWithoutOperationalAccess() throws Exception {
+        var admin = new AccountIdentity(2, "admin", "Quản trị viên", AccountIdentity.Role.CAP_TAI_KHOAN);
+        when(accounts.authenticate("admin", "fixture-password")).thenReturn(Optional.of(admin));
+        var session = (MockHttpSession) mvc.perform(post("/dang-nhap").with(csrf())
+                .param("username", "admin").param("password", "fixture-password"))
+                .andExpect(redirectedUrl("/")).andReturn().getRequest().getSession(false);
+        mvc.perform(get("/").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Quản lý tài khoản")))
+                .andExpect(content().string(not(containsString("href=\"/cu-tru"))))
+                .andExpect(content().string(not(containsString("href=\"/khoan-thu\""))));
+        mvc.perform(get("/thong-ke").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Thống kê đóng góp")));
+        for (String path : List.of("/cu-tru", "/api/cu-tru/nhan-khau", "/cu-tru/tai-khoan-cu-dan",
+                "/khoan-thu", "/khoan-thu/thiet-lap", "/thu-phi/nop-tien", "/thu-phi/dong-gop")) {
+            mvc.perform(get(path).session(session)).andExpect(status().isForbidden());
+        }
+        for (String path : List.of("/cu-tru/ho-khau", "/cu-tru/phuong-tien", "/khoan-thu/sinh-phieu",
+                "/thu-phi/1/thu", "/thu-phi/nop-tien/1", "/thu-phi/dong-gop", "/khoan-thu/thiet-lap/don-gia")) {
+            mvc.perform(post(path).session(session).with(csrf())).andExpect(status().isForbidden());
+        }
+        when(settings.current()).thenReturn(new ScheduleSettings.Schedule(ScheduleSettings.Mode.DEFAULT,
+                ScheduleSettings.Mode.OFF, true, false));
+        mvc.perform(get("/cau-hinh").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"monthly\"")))
+                .andExpect(content().string(containsString("name=\"annual\"")));
+        mvc.perform(post("/cau-hinh").session(session)).andExpect(status().isForbidden());
+        mvc.perform(post("/cau-hinh").session(session).with(csrf()).param("monthly", "ON").param("annual", "OFF"))
+                .andExpect(redirectedUrl("/cau-hinh?daLuu"));
+        verify(settings).save(admin, ScheduleSettings.Mode.ON, ScheduleSettings.Mode.OFF);
+        verifyNoInteractions(charges);
+    }
+
+    @Test
+    void managerCannotManageStaffOrSchedules() throws Exception {
+        var session = loginAsOperator();
+        mvc.perform(get("/cu-tru/tai-khoan-cu-dan").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Quản lý tài khoản"))));
+        for (String path : List.of("/tai-khoan/3/duyet", "/tai-khoan/3/khoa", "/tai-khoan/3/phan-loai", "/cau-hinh")) {
+            mvc.perform(post(path).session(session).with(csrf())).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(settings);
+    }
+
+    @Test
     void registrarCanOpenTheRejectionFormAndSubmitAReason() throws Exception {
         var registrar = new AccountIdentity(2, "admin", "Quản trị viên", AccountIdentity.Role.CAP_TAI_KHOAN);
         when(accounts.authenticate("admin", "fixture-password")).thenReturn(Optional.of(registrar));
         when(accounts.pendingRequests(registrar)).thenReturn(List.of(
-                new AccountService.PendingRequest(42, "resident-test", "Người dùng thử", "test@example.test", null)));
+                new AccountService.PendingRequest(42, "resident-test", "Người dùng thử", "test@example.test", null, "BAN_QUAN_LY")));
         var login = mvc.perform(post("/dang-nhap").with(csrf())
                         .param("username", "admin").param("password", "fixture-password"))
                 .andExpect(redirectedUrl("/")).andReturn();
@@ -212,6 +260,7 @@ class SecurityFlowTest {
     void reportingRendersSelectedMonthAndTotals() throws Exception {
         var session = loginAsOperator();
         var month = YearMonth.of(2026, 12);
+        when(slips.populationAt(month.atDay(1))).thenReturn(new PaymentSlips.Population(8, 13));
         when(slips.reconcile(eq(month), any(LocalDate.class)))
                 .thenReturn(new PaymentSlips.Reconciliation(month, 3,
                         new BigDecimal("525000"), new BigDecimal("750000"), BigDecimal.ZERO, BigDecimal.ZERO,
@@ -220,10 +269,39 @@ class SecurityFlowTest {
 
         mvc.perform(get("/thong-ke").session(session).param("ky", "2026-12")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("value=\"2026-12\"")))
+                .andExpect(content().string(containsString("Tổng đã thu")))
+                .andExpect(content().string(containsString("1 phiếu chưa thu đủ")))
+                .andExpect(content().string(containsString("41%")))
+                .andExpect(content().string(containsString("1.275.000 đồng phải thu")))
+                .andExpect(content().string(containsString("Hộ gia đình")))
+                .andExpect(content().string(containsString("<strong>8</strong>")))
+                .andExpect(content().string(containsString("13 nhân khẩu đầu kỳ")))
                 .andExpect(content().string(containsString("525.000 đồng")))
                 .andExpect(content().string(containsString("750.000 đồng")))
                 .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=CO_TIEN_THU")))
                 .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=CON_PHAI_THU")));
+    }
+
+    @Test
+    void reportIncludesUtilitiesAndHandlesEmptyMonths() throws Exception {
+        var session = loginAsOperator();
+        var month = YearMonth.of(2026, 12);
+        var zero = BigDecimal.ZERO;
+        when(slips.populationAt(any(LocalDate.class))).thenReturn(new PaymentSlips.Population(0, 0));
+        when(slips.reconcile(eq(month), any(LocalDate.class))).thenReturn(new PaymentSlips.Reconciliation(month,
+                4, new BigDecimal("450000"), new BigDecimal("1340000"), zero, new BigDecimal("320000"),
+                new BigDecimal("450000"), new BigDecimal("1340000"), 1, 3, 0, 0, 0, 0));
+        mvc.perform(get("/thong-ke").session(session).param("ky", "2026-12")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("21%")))
+                .andExpect(content().string(containsString("2.110.000 đồng phải thu")))
+                .andExpect(content().string(containsString("1.660.000 đồng")))
+                .andExpect(content().string(containsString("Gồm 320.000 đồng thu hộ")))
+                .andExpect(content().string(containsString("/thu-phi?ky=2026-12&amp;trangThai=TONG_CON_PHAI_THU")));
+        var empty = month.plusMonths(1);
+        when(slips.reconcile(eq(empty), any(LocalDate.class))).thenReturn(new PaymentSlips.Reconciliation(empty,
+                0, zero, zero, zero, zero, zero, zero, 0, 0, 0, 0, 0, 0));
+        mvc.perform(get("/thong-ke").session(session).param("ky", "2027-01")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Chưa phát sinh phí")));
     }
 
     @Test

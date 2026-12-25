@@ -14,7 +14,10 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import vn.edu.hust.it3180.bluemoon.account.AccountIdentity;
 import vn.edu.hust.it3180.bluemoon.account.AccountService;
 
@@ -26,27 +29,36 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain webSecurity(HttpSecurity http) throws Exception {
+    SessionRegistry sessions() {
+        return new SessionRegistryImpl();
+    }
+
+    @Bean
+    HttpSessionEventPublisher sessionEvents() {
+        return new HttpSessionEventPublisher();
+    }
+
+    @Bean
+    SecurityFilterChain webSecurity(HttpSecurity http, SessionRegistry sessions) throws Exception {
         return http.authorizeHttpRequests(rules -> rules
                         .requestMatchers("/css/**", "/dang-nhap", "/dang-ky", "/kich-hoat", "/error").permitAll()
-                        .requestMatchers("/tai-khoan", "/tai-khoan/**").hasRole("CAP_TAI_KHOAN")
-                        .requestMatchers("/thiet-bi", "/thiet-bi/**").hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU")
+                        .requestMatchers("/tai-khoan", "/tai-khoan/**", "/cau-hinh").hasRole("CAP_TAI_KHOAN")
                         .requestMatchers("/ky-thuat", "/ky-thuat/**").hasRole("KY_THUAT_VIEN")
                         .requestMatchers("/ca-nhan", "/ca-nhan/**").hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU", "KY_THUAT_VIEN")
-                        .requestMatchers("/thu-phi/nop-tien", "/thu-phi/nop-tien/**").hasRole("CAP_TAI_KHOAN")
-                        .requestMatchers("/khoan-thu/thiet-lap", "/khoan-thu/thiet-lap/**").hasRole("CAP_TAI_KHOAN")
-                        .requestMatchers(HttpMethod.POST, "/cu-tru/can-ho/*/doi-ma", "/cu-tru/ho-khau/*/doi-ma")
-                        .hasRole("CAP_TAI_KHOAN")
-                        // TV06: sửa, hủy và ghi sai lệch phiếu chỉ dành cho người có quyền cấp tài khoản.
-                        .requestMatchers(HttpMethod.POST, "/thu-phi/*/sua", "/thu-phi/*/huy", "/thu-phi/*/sai-lech")
-                        .hasRole("CAP_TAI_KHOAN")
+                        // Chỉ chia sẻ các báo cáo và đường dẫn đọc chi tiết của báo cáo.
+                        .requestMatchers(HttpMethod.GET, "/", "/thong-ke", "/thu-phi", "/thu-phi/doi-soat",
+                                "/thu-phi/dong-gop/thong-ke", "/thu-phi/{id:\\d+}", "/thu-phi/{id:\\d+}/bien-lai/{reference}",
+                                "/khoan-thu/lich-su-sinh-phieu", "/khoan-thu/lich-su-sinh-phieu/{id:\\d+}")
+                        .hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU")
+                        .requestMatchers(HttpMethod.POST, "/thu-phi/*/thu", "/thu-phi/dong-gop").denyAll()
+                        .requestMatchers("/cu-tru", "/cu-tru/**", "/api/cu-tru/**", "/js/resident-picker.js",
+                                "/thiet-bi", "/thiet-bi/**", "/khoan-thu", "/khoan-thu/**", "/thu-phi", "/thu-phi/**")
+                        .hasRole("NGHIEP_VU")
                         .requestMatchers(HttpMethod.GET, "/cu-dan", "/cu-dan/**", "/js/resident-payment.js").hasRole("RESIDENT")
                         .requestMatchers(HttpMethod.POST, "/cu-dan/gui-xe", "/cu-dan/ho-so/thong-tin",
                                 "/cu-dan/ho-so/doi-mat-khau", "/cu-dan/phan-anh", "/cu-dan/thong-bao/*/doc",
+                                "/cu-dan/phieu-phi/*/nop-tien/*/huy", "/cu-dan/dong-gop/*/gui", "/cu-dan/dong-gop/*/huy",
                                 "/cu-dan/phieu-phi/*/nop-tien", "/cu-dan/phieu-phi/*/qr-demo").hasRole("RESIDENT")
-                        .requestMatchers("/", "/cu-tru", "/cu-tru/**", "/api/cu-tru/**", "/khoan-thu", "/khoan-thu/**",
-                                "/thu-phi", "/thu-phi/**", "/thong-ke", "/ca-nhan", "/ca-nhan/**", "/js/resident-picker.js")
-                        .hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU")
                         .anyRequest().denyAll())
                 .formLogin(form -> form.loginPage("/dang-nhap").loginProcessingUrl("/dang-nhap")
                         .successHandler((request, response, authentication) -> {
@@ -55,6 +67,8 @@ public class SecurityConfiguration {
                         }).failureUrl("/dang-nhap?loi"))
                 .logout(logout -> logout.logoutUrl("/dang-xuat").logoutSuccessUrl("/dang-nhap?daThoat")
                         .invalidateHttpSession(true).clearAuthentication(true).deleteCookies("JSESSIONID"))
+                .sessionManagement(session -> session.maximumSessions(-1).sessionRegistry(sessions)
+                        .expiredUrl("/dang-nhap?daThoat"))
                 .csrf(Customizer.withDefaults())
                 .build();
     }

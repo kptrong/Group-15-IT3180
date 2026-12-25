@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|${pageTitle} · BlueMoon|">Thu phí</title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+</head>
+<body class="workspace">
+<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{payment-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1 th:text="${pageTitle}"></h1>
+        <nav th:replace="~{payment-fragments :: tabs('phieu')}"></nav>
+        <p class="notice error" role="alert" th:if="${error}" th:text="${error}"></p>
+        <section class="panel">
+            <form method="get" class="filter-form" th:action="@{/thu-phi}">
+                <div><label for="ky">Kỳ tháng</label><input id="ky" name="ky" type="month" required th:value="${ky}"></div>
+                <div><label for="q">Mã hộ</label><input id="q" name="q" maxlength="32" placeholder="Tất cả hộ" th:value="${q}"></div>
+                <button class="button primary">Tra cứu</button>
+            </form>
+        </section>
+        <section class="panel">
+            <h2>Tiến độ theo hộ</h2>
+            <p class="form-hint">Chọn mã hộ để xem phiếu. Tỷ lệ tính theo số tiền đã nhận trên tổng phí và thu hộ trong tháng, gồm cả gửi xe. Phiếu hủy và góp quỹ được loại trừ.</p>
+            <p th:if="${#lists.isEmpty(homes)}">Không có hộ phù hợp.</p>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(homes)}">
+                <table>
+                    <thead><tr><th>Mã hộ</th><th>Căn đầu kỳ</th><th>Tổng phải nộp</th><th>Đã nhận</th><th>Còn lại</th><th>Hoàn thành</th></tr></thead>
+                    <tbody><tr th:each="home : ${homes}">
+                        <td><a class="button outline" th:href="@{/thu-phi(ho=${home.code},ky=${ky})}" th:text="${home.code}"></a></td>
+                        <td th:text="${home.apartment ?: '—'}"></td>
+                        <td th:text="|${#numbers.formatDecimal(home.due,1,'POINT',0,'COMMA')} đ|"></td>
+                        <td th:text="|${#numbers.formatDecimal(home.received,1,'POINT',0,'COMMA')} đ|"></td>
+                        <td th:text="|${#numbers.formatDecimal(home.due - home.received,1,'POINT',0,'COMMA')} đ|"></td>
+                        <td th:with="pct=${home.percent()}">
+                            <span class="form-hint" th:if="${pct == null}">Chưa phát sinh</span>
+                            <div class="fee-progress" th:unless="${pct == null}" th:classappend="${home.progressClass()}">
+                                <progress max="100" th:value="${pct}" th:attr="aria-label=|Tiến độ hộ ${home.code}|"></progress>
+                                <strong th:text="|${#numbers.formatDecimal(pct,1,2,'COMMA')}%|"></strong>
+                            </div>
+                        </td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+</body></html>

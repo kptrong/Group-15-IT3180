@@ -1,0 +1,23 @@
+<aside class="sidebar" xmlns:th="http://www.thymeleaf.org" th:fragment="sidebar(active)"
+       th:with="role=${account.role.name()},tech=${role == 'KY_THUAT_VIEN'}">
+    <a class="brand" th:href="${tech} ? @{/ky-thuat/cong-viec} : @{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
+    <nav class="sidebar-nav" aria-label="Điều hướng chính">
+        <a th:unless="${tech}" th:href="@{/}" th:aria-current="${active == 'tong-quan' ? 'page' : null}">Tổng quan</a>
+        <th:block th:if="${role == 'CAP_TAI_KHOAN'}">
+            <a th:href="@{/tai-khoan}" th:aria-current="${active == 'tai-khoan' ? 'page' : null}">Quản lý tài khoản</a>
+            <a th:href="@{/cau-hinh}" th:aria-current="${active == 'cau-hinh' ? 'page' : null}">Cấu hình hệ thống</a>
+            <a th:href="@{/khoan-thu/lich-su-sinh-phieu}" th:aria-current="${active == 'khoan-thu' ? 'page' : null}">Lịch sử sinh phiếu</a>
+            <a th:href="@{/thu-phi}" th:aria-current="${active == 'thu-phi' ? 'page' : null}">Tra cứu phiếu thu</a>
+        </th:block>
+        <th:block th:if="${role == 'NGHIEP_VU'}">
+            <a th:href="@{/cu-tru}" th:aria-current="${active == 'cu-tru' ? 'page' : null}">Cư trú</a>
+            <a th:href="@{/cu-tru/tai-khoan-cu-dan}" th:aria-current="${active == 'tai-khoan' or active == 'duyet-cu-dan' ? 'page' : null}">Duyệt tài khoản</a>
+            <a th:href="@{/thiet-bi}" th:aria-current="${active == 'thiet-bi' ? 'page' : null}">Thiết bị &amp; bảo trì</a>
+            <a th:href="@{/khoan-thu}" th:aria-current="${active == 'khoan-thu' ? 'page' : null}">Khoản thu</a>
+            <a th:href="@{/thu-phi}" th:aria-current="${active == 'thu-phi' ? 'page' : null}">Thu phí</a>
+        </th:block>
+        <a th:unless="${tech}" th:href="@{/thong-ke}" th:aria-current="${active == 'thong-ke' ? 'page' : null}">Thống kê</a>
+        <a th:if="${tech}" th:href="@{/ky-thuat/cong-viec}" th:aria-current="${active == 'thiet-bi' ? 'page' : null}">Công việc của tôi</a>
+        <a th:if="${tech or active == 'thiet-bi'}" th:href="@{/ca-nhan}" th:aria-current="${active == 'ca-nhan' ? 'page' : null}">Hồ sơ cá nhân</a>
+    </nav>
+</aside>

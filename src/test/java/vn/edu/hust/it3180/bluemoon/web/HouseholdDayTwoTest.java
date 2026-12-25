@@ -177,7 +177,7 @@ class HouseholdDayTwoTest {
     private void createOperator(String username, String password) throws SQLException {
         try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement("""
                 INSERT INTO tai_khoan (ten_dang_nhap, mat_khau_bam, quyen, trang_thai, ho_ten, tao_luc)
-                VALUES (?, ?, 'CAP_TAI_KHOAN', 'HOAT_DONG', 'TV03 kiểm thử', UTC_TIMESTAMP(3))
+                VALUES (?, ?, 'NGHIEP_VU', 'HOAT_DONG', 'TV03 kiểm thử', UTC_TIMESTAMP(3))
                 """)) {
             statement.setString(1, username);
             statement.setString(2, new BCryptPasswordEncoder().encode(password));

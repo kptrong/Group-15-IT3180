@@ -26,6 +26,8 @@ public class PaymentSlips {
     public static final int LIMIT = 500;
 
     private static final String DISPLAY_STATUS = """
+            EXISTS (SELECT 1 FROM giao_dich_nop_tien g WHERE g.phieu_thu_id = p.id
+                    AND g.trang_thai = 'CHO_DUYET') AS dang_cho,
             CASE WHEN p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC' AND p.han_nop < ?
                  THEN 'QUA_HAN' ELSE p.trang_thai END AS tinh_trang
             """;
@@ -48,6 +50,8 @@ public class PaymentSlips {
                   AND (? IS NULL OR (k.loai_ky = 'THANG' AND k.nam = ? AND k.thang = ?))
                   AND (? IS NULL OR l.ma_loai = ?)
                   AND (? = FALSE OR (p.trang_thai = 'CHUA_THU' AND l.nhom = 'BAT_BUOC'))
+                  AND (? = FALSE OR (p.trang_thai = 'CHUA_THU' AND l.nhom IN ('BAT_BUOC','THU_HO')
+                                     AND p.so_tien_hien_hanh > COALESCE(t.so_tien_thuc_nhan, 0)))
                   AND (? = FALSE OR (p.trang_thai <> 'DA_HUY' AND t.so_tien_thuc_nhan > 0))
             ) x
             WHERE (? IS NULL OR x.tinh_trang = ?)
@@ -79,6 +83,70 @@ public class PaymentSlips {
 
     public PaymentSlips(DataSource dataSource) {
         this.dataSource = dataSource;
+    }
+
+    public record HouseholdTotal(String code, String apartment, BigDecimal due, BigDecimal received) {
+        public BigDecimal percent() {
+            if (due.signum() == 0) return null;
+            var result = received.movePointRight(2).divide(due, 2, java.math.RoundingMode.HALF_UP);
+            return received.compareTo(due) < 0 ? result.min(new BigDecimal("99.99")) : result;
+        }
+        public String progressClass() {
+            if (due.signum() == 0) return "empty";
+            if (received.signum() == 0) return "unpaid";
+            return received.compareTo(due) >= 0 ? "complete" : "partial";
+        }
+    }
+
+    // Aggregate before joining the point-in-time apartment. No detail-page LIMIT on these totals.
+    public List<HouseholdTotal> households(YearMonth month, String query) throws SQLException {
+        String sql = """
+                SELECT h.ma_ho, a.ma_can, COALESCE(f.due,0), COALESCE(f.received,0)
+                FROM ho_khau h
+                LEFT JOIN (
+                    SELECT o.ho_khau_id, MIN(c.ma_can) AS ma_can
+                    FROM khoang_o o JOIN can_ho c ON c.id=o.can_ho_id
+                    WHERE o.tu_ngay<=? AND (o.den_ngay IS NULL OR o.den_ngay>?)
+                    GROUP BY o.ho_khau_id
+                ) a ON a.ho_khau_id=h.id
+                LEFT JOIN (
+                    SELECT p.ho_khau_id, SUM(p.so_tien_hien_hanh) AS due,
+                           SUM(COALESCE(t.so_tien_thuc_nhan,0)) AS received
+                    FROM phieu_thu p JOIN ky_thu k ON k.id=p.ky_thu_id
+                    JOIN loai_khoan_thu l ON l.id=p.loai_khoan_thu_id
+                    LEFT JOIN tong_thanh_toan_phieu t ON t.phieu_thu_id=p.id
+                    WHERE k.loai_ky='THANG' AND k.nam=? AND k.thang=? AND p.trang_thai<>'DA_HUY'
+                        AND l.nhom IN ('BAT_BUOC','THU_HO')
+                    GROUP BY p.ho_khau_id
+                ) f ON f.ho_khau_id=h.id
+                WHERE (a.ho_khau_id IS NOT NULL OR f.ho_khau_id IS NOT NULL)
+                    AND LOCATE(?, UPPER(h.ma_ho))>0 ORDER BY h.ma_ho
+                """;
+        try (var connection = dataSource.getConnection()) {
+            return new vn.edu.hust.it3180.bluemoon.billing.BillingSql(connection).rows(sql,
+                    r -> new HouseholdTotal(r.getString(1), r.getString(2), r.getBigDecimal(3), r.getBigDecimal(4)),
+                    month.atDay(1), month.atDay(1), month.getYear(), month.getMonthValue(),
+                    query == null ? "" : query.strip().toUpperCase(Locale.ROOT));
+        }
+    }
+
+    public record Population(int households, int residents) {}
+
+    /** Cùng mốc đầu tháng với danh sách hộ, tính cả hộ chưa có phiếu. */
+    public Population populationAt(LocalDate day) throws SQLException {
+        String sql = """
+                SELECT COUNT(DISTINCT o.ho_khau_id), COUNT(DISTINCT v.nhan_khau_id)
+                FROM khoang_o o LEFT JOIN thanh_vien_ho v ON v.ho_khau_id = o.ho_khau_id
+                    AND v.tu_ngay <= ? AND (v.den_ngay IS NULL OR v.den_ngay > ?)
+                WHERE o.tu_ngay <= ? AND (o.den_ngay IS NULL OR o.den_ngay > ?)
+                """;
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            for (int i = 1; i <= 4; i++) statement.setObject(i, day);
+            try (var rows = statement.executeQuery()) {
+                rows.next();
+                return new Population(rows.getInt(1), rows.getInt(2));
+            }
+        }
     }
 
     public List<Slip> search(Filter filter, LocalDate asOf) throws SQLException {
@@ -129,7 +197,7 @@ public class PaymentSlips {
                     result.add(new ResidentSlip(rows.getLong("id"), rows.getString("ten_loai"), rows.getString("nhom"),
                             periodLabel(rows),
                             rows.getBigDecimal("so_tien_hien_hanh"), rows.getBigDecimal("so_tien_thuc_nhan"),
-                            rows.getObject("han_nop", LocalDate.class), Status.valueOf(rows.getString("tinh_trang"))));
+                            rows.getObject("han_nop", LocalDate.class), Status.valueOf(rows.getString("tinh_trang")), rows.getBoolean("dang_cho")));
                 }
                 return result;
             }
@@ -167,6 +235,7 @@ public class PaymentSlips {
             setNullable(statement, i++, filter.typeCode());
             setNullable(statement, i++, filter.typeCode());
             statement.setBoolean(i++, filter.mandatoryOutstanding());
+            statement.setBoolean(i++, filter.allOutstanding());
             statement.setBoolean(i++, filter.received());
             String status = filter.status() == null ? null : filter.status().name();
             setNullable(statement, i++, status);
@@ -321,7 +390,7 @@ public class PaymentSlips {
                 rows.getDate("han_nop").toLocalDate(), Status.valueOf(rows.getString("tinh_trang")),
                 rows.getString("ghi_chu"), rows.getBigDecimal("so_tien_thuc_nhan"),
                 paidOn == null ? null : paidOn.toLocalDate(), paidAt == null ? null : paidAt.toLocalDateTime(),
-                rows.getString("nguoi_thu"), rows.getString("can_cu"));
+                rows.getString("nguoi_thu"), rows.getString("can_cu"), rows.getBoolean("dang_cho"));
     }
 
     /** Tổng của đúng danh sách đang hiển thị, để đối chiếu với TV07. */
@@ -403,13 +472,13 @@ public class PaymentSlips {
     }
 
     public record ResidentSlip(long id, String typeName, String group, String period, BigDecimal currentAmount,
-                               BigDecimal paidAmount, LocalDate dueDate, Status status) {
+                               BigDecimal paidAmount, LocalDate dueDate, Status status, boolean pending) {
         public BigDecimal remainingAmount() {
             return currentAmount == null || status == Status.DA_THU ? BigDecimal.ZERO : balance(currentAmount, paidAmount);
         }
 
         public boolean canDeclare() {
-            return "BAT_BUOC".equals(group) && remainingAmount().signum() > 0;
+            return !pending && ("BAT_BUOC".equals(group) || "THU_HO".equals(group)) && remainingAmount().signum() > 0;
         }
     }
 
@@ -420,7 +489,12 @@ public class PaymentSlips {
      * Mã loại khoản thu (UC-03) được chuẩn hóa chữ hoa như mã TV04 lưu.
      */
     public record Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding,
-                         String typeCode, boolean received) {
+                         String typeCode, boolean received, boolean allOutstanding) {
+        public Filter(String householdCode, YearMonth month, Status status, boolean mandatoryOutstanding,
+                      String typeCode, boolean received) {
+            this(householdCode, month, status, mandatoryOutstanding, typeCode, received, false);
+        }
+
         public Filter(String householdCode, YearMonth month, Status status) {
             this(householdCode, month, status, false, null, false);
         }
@@ -459,6 +533,9 @@ public class PaymentSlips {
             if ("CON_PHAI_THU".equals(selected)) {
                 return new Filter(code, period, null, true, typeCode, false);
             }
+            if ("TONG_CON_PHAI_THU".equals(selected)) {
+                return new Filter(code, period, null, false, typeCode, false, true);
+            }
             if ("CO_TIEN_THU".equals(selected)) {
                 return new Filter(code, period, null, false, typeCode, true);
             }
@@ -480,7 +557,7 @@ public class PaymentSlips {
     public record Slip(long id, String householdCode, String typeCode, String typeName, String group, String method,
                        String period, BigDecimal originalAmount, BigDecimal currentAmount, LocalDate dueDate,
                        Status status, String note, BigDecimal paidAmount, LocalDate paidOn,
-                       java.time.LocalDateTime recordedAt, String collector, String basis) {
+                       java.time.LocalDateTime recordedAt, String collector, String basis, boolean pending) {
         public boolean open() {
             return status == Status.CHUA_THU || status == Status.QUA_HAN;
         }
@@ -507,6 +584,21 @@ public class PaymentSlips {
                                  BigDecimal parkingOutstanding, int paidCount, int openCount,
                                  int overdueCount, int cancelledCount, int paidWithoutPayment,
                                  int paymentOnUnpaidSlip) {
+        public BigDecimal totalOutstanding() {
+            return outstanding.add(onBehalfOutstanding);
+        }
+
+        public BigDecimal totalDue() {
+            return collected.add(totalOutstanding());
+        }
+
+        public BigDecimal collectionRate() {
+            if (totalDue().signum() == 0) return null;
+            BigDecimal percent = collected.movePointRight(2).divide(totalDue(), 0, java.math.RoundingMode.HALF_UP);
+            // Chỉ hiển thị 100% khi không còn dư nợ.
+            return totalOutstanding().signum() > 0 ? percent.min(BigDecimal.valueOf(99)) : percent;
+        }
+
         public boolean consistent() {
             return paidWithoutPayment == 0 && paymentOnUnpaidSlip == 0;
         }

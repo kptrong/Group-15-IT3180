@@ -1,14 +1,6 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
-<aside class="sidebar" th:fragment="sidebar">
-    <a class="brand" th:href="@{/}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
-    <nav class="sidebar-nav" aria-label="Điều hướng chính">
-        <a th:href="@{/}">Tổng quan</a><a th:href="@{/cu-tru}" aria-current="page">Cư trú</a>
-        <a th:href="@{/thiet-bi}">Thiết bị &amp; bảo trì</a>
-        <a th:href="@{/khoan-thu}">Khoản thu</a><a th:href="@{/thu-phi}">Thu phí</a><a th:href="@{/thong-ke}">Thống kê</a>
-        <a th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:href="@{/tai-khoan}">Cấp tài khoản</a>
-    </nav>
-</aside>
+<th:block th:fragment="sidebar"><aside th:replace="~{staff-sidebar :: sidebar('cu-tru')}"></aside></th:block>
 <header class="topbar" th:fragment="topbar">
     <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
     <a class="button outline" th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
@@ -27,7 +19,7 @@
     <p class="notice success" role="status" th:if="${success != null}" th:text="${success}"></p>
 </div>
 <details class="residence-code-editor" th:fragment="renameCode(title, label, currentCode, action)"
-         th:if="${account.role.name() == 'CAP_TAI_KHOAN'}" th:open="${renameError != null}">
+         th:if="${account.role.name() == 'NGHIEP_VU'}" th:open="${renameError != null}">
     <summary class="button outline" th:text="${title}"></summary>
     <form class="search-form" method="post" th:action="${action}">
         <input type="hidden" name="asOf" th:value="${asOf}">

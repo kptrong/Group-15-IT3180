@@ -91,17 +91,18 @@ class ResidentPortalMySqlTest {
         try (var connection = dataSource.getConnection()) {
             var db = new BillingSql(connection);
             long adminId = staff(db, "portal-admin", "CAP_TAI_KHOAN");
-            staff(db, "portal-operator", "NGHIEP_VU");
+            long operatorId = staff(db, "portal-operator", "NGHIEP_VU");
             long residentA = resident(db, "Cư dân Alpha", "TEST-A-SECRET");
             long residentB = resident(db, "Cư dân Beta", "TEST-B-SECRET");
             long dormant = resident(db, "Cư dân hết hiệu lực", "TEST-OLD-SECRET");
             long expired = resident(db, "Cư dân hết hạn kích hoạt", "TEST-EXPIRE-SECRET");
             long roomA = households.createApartment("AP-A", null, null, BigDecimal.valueOf(75), start);
             long roomB = households.createApartment("AP-B", null, null, BigDecimal.valueOf(50), start);
-            long homeA = households.createHousehold("PORTAL-A", roomA, residentA, start, null, adminId);
-            long homeB = households.createHousehold("PORTAL-B", roomB, residentB, start, null, adminId);
-            households.addMember(homeA, dormant, "Thành viên thử", start, adminId);
-            households.addMember(homeB, expired, "Thành viên thử", start, adminId);
+            long homeA = households.createHousehold("PORTAL-A", roomA, residentA, start, null, operatorId);
+            long homeB = households.createHousehold("PORTAL-B", roomB, residentB, start, null, operatorId);
+            households.addMember(homeA, dormant, "Thành viên thử", start, operatorId);
+            long roomC = households.createApartment("AP-C", null, null, BigDecimal.valueOf(60), start);
+            households.createHousehold("PORTAL-C", roomC, expired, start, null, operatorId);
             long membershipA = membership(db, residentA);
             long membershipB = membership(db, residentB);
             long dormantMembership = membership(db, dormant);
@@ -125,45 +126,61 @@ class ResidentPortalMySqlTest {
             long bBill = slip(db, homeB, first, beta, 822000, "CHUA_THU", today.plusDays(2));
             db.execute("""
                     INSERT INTO thanh_toan_phieu VALUES (?, 750000, ?, ?, UTC_TIMESTAMP(3))
-                    """, aPaid, today, adminId);
+                    """, aPaid, today, operatorId);
 
             var admin = login("portal-admin", "/");
             var operator = login("portal-operator", "/");
-            long requestA = request(db, "resident-alpha", residentB);
-            long requestB = request(db, "resident-beta", residentA);
-            mvc.perform(get("/tai-khoan/" + requestA + "/duyet-cu-dan").session(admin).param("q", "TEST-A-SECRET"))
+            mvc.perform(get("/dang-ky")).andExpect(content().string(not(containsString("name=\"username\""))));
+            for (String group : java.util.List.of("CU_DAN","KY_THUAT_VIEN")) {
+                mvc.perform(post("/dang-ky").with(csrf()).param("group", group).param("displayName", "Test")
+                        .param("email", "test@example.test")).andExpect(status().isOk())
+                        .andExpect(content().string(containsString("Số định danh phải có")));
+            }
+            long requestA = request(db, "resident-alpha", residentA);
+            long requestB = request(db, "resident-beta", residentB);
+            mvc.perform(get("/cu-tru/tai-khoan-cu-dan/" + requestA + "/duyet").session(operator).param("q", "TEST-A-SECRET"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("Cư dân Alpha")))
                     .andExpect(content().string(containsString("PORTAL-A")))
                     .andExpect(content().string(containsString("name=\"membershipId\"")))
                     .andExpect(content().string(containsString("value=\"" + membershipA + "\"")))
                     .andExpect(content().string(not(containsString("Cư dân Beta"))));
-            mvc.perform(post("/tai-khoan/" + requestA + "/duyet-cu-dan").session(operator).with(csrf())
+            mvc.perform(post("/cu-tru/tai-khoan-cu-dan/" + requestA + "/duyet").session(admin).with(csrf())
                             .param("membershipId", Long.toString(membershipA))).andExpect(status().isForbidden());
-            mvc.perform(post("/tai-khoan/" + requestA + "/duyet-cu-dan").session(admin)
+            mvc.perform(post("/cu-tru/tai-khoan-cu-dan/" + requestA + "/duyet").session(operator)
                             .param("membershipId", Long.toString(membershipA))).andExpect(status().isForbidden());
-            String codeA = issue(admin, requestA, membershipA);
-            String codeB = issue(admin, requestB, membershipB);
-            long staffRequest = request(db, "pending-staff", residentB);
-            mvc.perform(post("/tai-khoan/" + staffRequest + "/duyet").session(admin).with(csrf()))
+            mvc.perform(post("/tai-khoan/" + requestA + "/duyet").session(admin).with(csrf()).param("username","aaa"))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get("/tai-khoan").session(admin)).andExpect(status().isOk())
+                    .andExpect(content().string(not(containsString("resident-alpha"))));
+            mvc.perform(get("/cu-tru/tai-khoan-cu-dan").session(operator)).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("resident-alpha")))
+                    .andExpect(content().string(not(containsString("Duyệt vào Ban quản lý"))));
+            invalidIssue(operator, requestA, membershipB, "Số định danh không khớp");
+            String codeA = issue(operator, requestA, membershipA);
+            String codeB = issue(operator, requestB, membershipB);
+            long staffRequest = request(db, "pending-staff", residentB, "BAN_QUAN_LY");
+            mvc.perform(post("/cu-tru/tai-khoan-cu-dan/" + staffRequest + "/tu-choi")
+                    .session(operator).with(csrf()).param("reason", "Sai nhóm")).andExpect(status().isForbidden());
+            mvc.perform(post("/tai-khoan/" + staffRequest + "/duyet").session(admin).with(csrf()).param("username","pending-staff"))
                     .andExpect(status().isOk()).andExpect(content().string(containsString("activation-code")));
             assertThat(db.rows("SELECT quyen FROM tai_khoan WHERE yeu_cau_id=? AND nhan_khau_id IS NULL",
                     row -> row.getString(1), staffRequest)).containsExactly("NGHIEP_VU");
             assertThat(db.rows("SELECT quyen, trang_thai, nhan_khau_id FROM tai_khoan WHERE yeu_cau_id=?",
                     row -> row.getString(1) + ":" + row.getString(2) + ":" + row.getLong(3), requestA))
                     .containsExactly("RESIDENT:CHO_KICH_HOAT:" + residentA);
-            invalidIssue(admin, requestA, membershipA, "Yêu cầu đã được xử lý");
+            invalidIssue(operator, requestA, membershipA, "Yêu cầu đã được xử lý");
             long duplicate = request(db, "duplicate-resident", residentA);
-            invalidIssue(admin, duplicate, membershipA, "Nhân khẩu đã được cấp tài khoản");
+            invalidIssue(operator, duplicate, membershipA, "Nhân khẩu đã được cấp tài khoản");
             long duplicateName = request(db, "existing-login", dormant);
             staff(db, "existing-login", "NGHIEP_VU");
-            invalidIssue(admin, duplicateName, dormantMembership, "Tên đăng nhập đã được sử dụng");
+            invalidIssue(operator, duplicateName, dormantMembership, "Tên đăng nhập đã được sử dụng");
 
             long stale = request(db, "stale-resident", dormant);
-            households.removeMember(homeA, dormantMembership, today, adminId);
-            invalidIssue(admin, stale, dormantMembership, "Liên kết hộ đã thay đổi hoặc hết hiệu lực");
-            households.addMember(homeB, dormant, "Thành viên chuyển hộ", today, adminId);
-            invalidIssue(admin, stale, dormantMembership, "Liên kết hộ đã thay đổi hoặc hết hiệu lực");
+            households.removeMember(homeA, dormantMembership, today, operatorId);
+            invalidIssue(operator, stale, dormantMembership, "Liên kết hộ đã thay đổi hoặc hết hiệu lực");
+            households.addMember(homeB, dormant, "Thành viên chuyển hộ", today, operatorId);
+            invalidIssue(operator, stale, dormantMembership, "Liên kết hộ đã thay đổi hoặc hết hiệu lực");
             for (long failedRequest : new long[]{duplicate, duplicateName, stale}) {
                 assertThat(db.rows("SELECT trang_thai FROM yeu_cau_dang_ky WHERE id=?",
                         row -> row.getString(1), failedRequest)).containsExactly("CHO_DUYET");
@@ -171,7 +188,7 @@ class ResidentPortalMySqlTest {
             }
 
             long expiredRequest = request(db, "expired-resident", expired);
-            String expiredCode = issue(admin, expiredRequest, expiredMembership);
+            String expiredCode = issue(operator, expiredRequest, expiredMembership);
             db.execute("UPDATE tai_khoan SET tao_luc = UTC_TIMESTAMP(3) - INTERVAL 25 HOUR WHERE yeu_cau_id=?",
                     expiredRequest);
             activation("expired-resident", expiredCode, false);
@@ -184,7 +201,7 @@ class ResidentPortalMySqlTest {
             mvc.perform(get(HOME).session(operator)).andExpect(status().isForbidden());
             mvc.perform(get(HOME).session(admin)).andExpect(status().isForbidden());
             mvc.perform(get("/dang-nhap").session(sessionA)).andExpect(redirectedUrl("/cu-dan"));
-            verifyParking(db, sessionA, sessionB, operator, homeA, adminId, today);
+            verifyParking(db, sessionA, sessionB, operator, homeA, operatorId, today);
             verifySupport(db, sessionA, sessionB, operator);
             sessionA = verifyResidentProfile(db, sessionA, residentA);
 
@@ -240,9 +257,10 @@ class ResidentPortalMySqlTest {
                 mvc.perform(post(write).session(sessionA).with(csrf())).andExpect(status().isForbidden());
             }
 
-            long partial = verifyPayment(db, sessionA, sessionB, operator, admin, homeA, adminId, today);
-            households.move(homeA, null, today, adminId);
-            households.move(homeB, roomA, today, adminId);
+            long partial = verifyPayment(db, sessionA, sessionB, operator, admin, homeA, operatorId, today);
+            verifyFunds(db, sessionA, sessionB, operator, admin, homeA, operatorId, today);
+            households.move(homeA, null, today, operatorId);
+            households.move(homeB, roomA, today, operatorId);
             mvc.perform(get(HOME).session(sessionA)).andExpect(status().isOk())
                     .andExpect(content().string(containsString("Vui lòng liên hệ Ban quản lý")))
                     .andExpect(content().string(not(containsString("PORTAL-A"))));
@@ -261,11 +279,66 @@ class ResidentPortalMySqlTest {
                     .andExpect(content().string(containsString("Vui lòng liên hệ Ban quản lý")))
                     .andExpect(content().string(not(containsString("Chỉ hộ Beta"))));
             mvc.perform(get(BILLS + "/" + bBill).session(sessionB)).andExpect(status().isNotFound());
+
+            mvc.perform(post("/tai-khoan/" + adminId + "/khoa").session(admin).with(csrf()).param("locked", "true"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attributeExists("error"));
+            String lock = "/tai-khoan/" + operatorId + "/khoa";
+            mvc.perform(post(lock).session(admin).with(csrf()).param("locked", "true"))
+                    .andExpect(redirectedUrl("/tai-khoan"));
+            mvc.perform(get("/").session(operator)).andExpect(redirectedUrl("/dang-nhap?daThoat"));
+            mvc.perform(post(lock).session(admin).with(csrf()).param("locked", "false"))
+                    .andExpect(redirectedUrl("/tai-khoan"));
+            login("portal-operator", "/");
         }
     }
 
+    private void verifyFunds(BillingSql db, MockHttpSession a, MockHttpSession b, MockHttpSession manager,
+                             MockHttpSession admin, long home, long operator, LocalDate day) throws Exception {
+        long fund = db.insert("""
+                INSERT INTO loai_khoan_thu(ma_loai,ten,nhom,chu_ky,cach_tinh,tu_ngay)
+                VALUES ('PORTAL-QUY','Quỹ thử','TU_NGUYEN','DOT','THUC_GOP',?)
+                """, day);
+        long batch = db.insert("INSERT INTO ky_thu(loai_ky,ma_dot) VALUES ('DOT','TEST-GOP')");
+        db.execute("""
+                INSERT INTO dot_dong_gop(ky_thu_id,loai_khoan_thu_id,ten_dot,ngay_mo,ngay_ket_thuc,
+                        muc_goi_y,trang_thai,tao_boi_id,tao_luc) VALUES (?,?,'Đợt thử',?,?,50000,'MO',?,UTC_TIMESTAMP(3))
+                """, batch, fund, day, day, operator);
+        String page = "/cu-dan/dong-gop";
+        String send = page + "/" + batch + "/gui";
+        String queue = "/thu-phi/nop-tien";
+        mvc.perform(get(page).session(a)).andExpect(status().isOk()).andExpect(content().string(containsString("TEST-GOP")));
+        mvc.perform(post(send).session(a).with(csrf()).param("method","CHUYEN_KHOAN").param("amount","50000"))
+                .andExpect(redirectedUrlPattern(page + "?draft=*"));
+        long id = db.rows("SELECT id FROM yeu_cau_gop_quy WHERE trang_thai='NHAP'", r -> r.getLong(1)).get(0);
+        String ref = db.rows("SELECT ma_tham_chieu FROM yeu_cau_gop_quy WHERE id=?", r -> r.getString(1), id).get(0);
+        mvc.perform(get(page).session(a).param("draft", Long.toString(id))).andExpect(content().string(containsString(ref)));
+        mvc.perform(get(page + "/" + id + "/qr.png").session(b)).andExpect(status().isNotFound());
+        mvc.perform(get(page + "/" + id + "/qr.png").session(a)).andExpect(status().isOk());
+        mvc.perform(post(send).session(a).with(csrf()).param("method","CHUYEN_KHOAN").param("amount","50000")
+                .param("reference",ref).param("content","Góp tự nguyện")).andExpect(redirectedUrl(page));
+        mvc.perform(get(queue).session(manager)).andExpect(content().string(containsString("Góp tự nguyện")));
+        mvc.perform(post(page + "/" + id + "/huy").session(b).with(csrf())).andExpect(redirectedUrl(page));
+        mvc.perform(post(send).session(a).with(csrf()).param("method","TIEN_MAT").param("amount","50000"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attributeExists("error"));
+        assertThat(db.rows("SELECT id FROM dong_gop WHERE dot_id=?", r -> r.getLong(1), batch)).isEmpty();
+        String review = queue + "/dong-gop/" + id;
+        mvc.perform(post(review).session(admin).with(csrf()).param("decision","approve")).andExpect(status().isForbidden());
+        db.execute("UPDATE dot_dong_gop SET trang_thai='DONG' WHERE ky_thu_id=?", batch);
+        mvc.perform(post(review).session(manager).with(csrf()).param("decision","approve"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash().attributeExists("error"));
+        assertThat(db.rows("SELECT id FROM dong_gop WHERE dot_id=?", r -> r.getLong(1), batch)).isEmpty();
+        db.execute("UPDATE dot_dong_gop SET trang_thai='MO' WHERE ky_thu_id=?", batch);
+        for (int repeat=0; repeat<2; repeat++) {
+            mvc.perform(post(review).session(manager).with(csrf()).param("decision","approve")).andExpect(redirectedUrl(queue));
+        }
+        assertThat(db.rows("SELECT so_tien FROM dong_gop WHERE dot_id=? AND ho_khau_id=?",
+                r -> r.getLong(1), batch, home)).containsExactly(50000L);
+        mvc.perform(get(page).session(a)).andExpect(content().string(containsString("Biên lai DG-")));
+        mvc.perform(get("/cu-dan/thong-bao").session(a)).andExpect(content().string(containsString("Góp quỹ GQ-")));
+    }
+
     private long verifyPayment(BillingSql db, MockHttpSession a, MockHttpSession b, MockHttpSession operator,
-                               MockHttpSession admin, long home, long adminId, LocalDate today) throws Exception {
+                               MockHttpSession admin, long home, long operatorId, LocalDate today) throws Exception {
         var month = YearMonth.from(today).minusMonths(8);
         long period = period(db, month);
         long fee = fee(db, "PO-PARTIAL", "Phí thử nộp một phần", "THANG", today.minusYears(1));
@@ -289,7 +362,6 @@ class ResidentPortalMySqlTest {
         mvc.perform(declare(a, bill, "1.5")).andExpect(redirectedUrl(detail));
         mvc.perform(declare(a, bill, "100001")).andExpect(redirectedUrl(detail));
         mvc.perform(declare(a, cancelled, "30000")).andExpect(redirectedUrl(BILLS + "/" + cancelled));
-        mvc.perform(declare(a, utility, "30000")).andExpect(redirectedUrl(BILLS + "/" + utility));
         assertThat(db.rows("SELECT id FROM giao_dich_nop_tien", r -> r.getLong(1))).isEmpty();
         String reference = verifyTransferDraft(db, a, b, bill, utility, cancelled);
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -300,25 +372,36 @@ class ResidentPortalMySqlTest {
         mvc.perform(get(detail).session(a)).andExpect(content().string(containsString("NT-" + id)))
                 .andExpect(content().string(containsString(TRANSFER_CONTENT)))
                 .andExpect(content().string(containsString("Chờ duyệt")));
-        mvc.perform(get(queue).session(operator)).andExpect(status().isForbidden());
+        mvc.perform(declare(a, utility, "30000")).andExpect(redirectedUrl(BILLS + "/" + utility));
+        var slips = new PaymentSlips(dataSource);
+        long utilityId = slips.paymentHistory(utility).get(0).id();
+        assertThat(slips.find(utility,today).orElseThrow().pending()).isTrue();
+        assertThat(slips.find(utility,today).orElseThrow().remainingAmount()).isEqualByComparingTo("80000");
+        var lockedActions = new PaymentActions(dataSource);
+        assertThatThrownBy(() -> lockedActions.cancel(utility, "Thử", operatorId)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> lockedActions.edit(utility, BigDecimal.TEN, today, null, "Thử", operatorId))
+                .isInstanceOf(IllegalStateException.class);
+        mvc.perform(post(BILLS + "/" + utility + "/nop-tien/" + utilityId + "/huy").session(a).with(csrf()))
+                .andExpect(redirectedUrl(BILLS + "/" + utility));
+        assertThat(slips.paymentHistory(utility).get(0).status()).isEqualTo(PaymentDeclarations.Status.DA_HUY);
+        mvc.perform(get(queue).session(admin)).andExpect(status().isForbidden());
         mvc.perform(get(queue).session(a)).andExpect(status().isForbidden());
-        mvc.perform(get(queue).session(admin)).andExpect(status().isOk())
+        mvc.perform(get(queue).session(operator)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("NT-" + id)))
                 .andExpect(content().string(containsString("name=\"decision\" value=\"approve\">Duyệt</button>")))
                 .andExpect(content().string(containsString("Mã tham chiếu <code>" + reference + "</code>")))
                 .andExpect(content().string(containsString("Nội dung chuyển khoản <span class=\"portal-text\">"
                         + TRANSFER_CONTENT + "</span>")));
         mvc.perform(get(detail + "/qr-demo/" + reference + ".png").session(a)).andExpect(status().isNotFound());
-        mvc.perform(post(queue + "/" + id).session(operator).with(csrf()).param("decision", "approve"))
+        mvc.perform(post(queue + "/" + id).session(admin).with(csrf()).param("decision", "approve"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post(queue + "/" + id).session(admin).param("decision", "approve"))
+        mvc.perform(post(queue + "/" + id).session(operator).param("decision", "approve"))
                 .andExpect(status().isForbidden());
         String receipt = detail + "/bien-lai/NT-" + id;
         mvc.perform(get(receipt).session(a)).andExpect(status().isNotFound());
-        var slips = new PaymentSlips(dataSource);
         assertPaymentTotals(slips, month, today, "0", "100000", "100000");
         for (int i = 0; i < 2; i++) {
-            mvc.perform(post(queue + "/" + id).session(admin).with(csrf()).param("decision", "approve"))
+            mvc.perform(post(queue + "/" + id).session(operator).with(csrf()).param("decision", "approve"))
                     .andExpect(redirectedUrl(queue));
         }
         mvc.perform(get(receipt).session(a)).andExpect(status().isOk())
@@ -328,6 +411,16 @@ class ResidentPortalMySqlTest {
         mvc.perform(get(detail + "/bien-lai/PT-" + bill).session(a)).andExpect(status().isNotFound());
         mvc.perform(get("/thu-phi/" + bill + "/bien-lai/NT-" + id).session(operator)).andExpect(status().isOk());
         assertPaymentTotals(slips, month, today, "30000", "70000", "70000");
+        assertThat(slips.households(month,"PORTAL-A")).singleElement().satisfies(total -> {
+            assertThat(total.due()).isEqualByComparingTo("180000");
+            assertThat(total.received()).isEqualByComparingTo("30000");
+            assertThat(total.percent()).isEqualByComparingTo("16.67");
+        });
+        mvc.perform(get("/thu-phi").session(operator).param("ky",month.toString()))
+                .andExpect(content().string(containsString("16,67%")));
+        mvc.perform(get("/thu-phi").session(operator).param("ky",month.toString()).param("ho","PORTAL-A"))
+                .andExpect(content().string(containsString("/thu-phi/" + bill + "#bien-lai")))
+                .andExpect(content().string(not(containsString("Thu/xử lý"))));
         assertThat(slips.find(bill, today)).hasValueSatisfying(item -> {
             assertThat(item.status()).isEqualTo(PaymentSlips.Status.QUA_HAN);
             assertThat(item.paidAmount()).isEqualByComparingTo("30000");
@@ -342,14 +435,14 @@ class ResidentPortalMySqlTest {
                 .andExpect(content().string(containsString("30.000")));
         mvc.perform(declare(a, bill, "70001")).andExpect(redirectedUrl(detail));
         var actions = new PaymentActions(dataSource);
-        assertThatThrownBy(() -> actions.cancel(bill, "Đã thu", adminId)).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> actions.edit(bill, BigDecimal.valueOf(29000), today, null, "Đã thu", adminId))
+        assertThatThrownBy(() -> actions.cancel(bill, "Đã thu", operatorId)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> actions.edit(bill, BigDecimal.valueOf(29000), today, null, "Đã thu", operatorId))
                 .isInstanceOf(IllegalArgumentException.class);
-        String collect = "/thu-phi/" + bill + "/thu";
-        mvc.perform(post(collect).session(operator).with(csrf()).param("ngayThu", today.toString()))
-                .andExpect(redirectedUrl("/thu-phi/" + bill + "?daThu"));
-        mvc.perform(post(collect).session(operator).with(csrf()).param("ngayThu", today.toString()))
-                .andExpect(redirectedUrl("/thu-phi/" + bill + "?daThuTruoc"));
+        mvc.perform(post("/thu-phi/" + bill + "/thu").session(operator).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(declare(a, bill, "70000")).andExpect(redirectedUrl(detail));
+        long balance = slips.paymentHistory(bill).get(0).id();
+        mvc.perform(post(queue + "/" + balance).session(operator).with(csrf()).param("decision", "approve"))
+                .andExpect(redirectedUrl(queue));
         assertPaymentTotals(slips, month, today, "100000", "0", "0");
         String balanceReference = slips.paymentHistory(bill).get(0).reference();
         assertThat(balanceReference).startsWith("NT-").isNotEqualTo("NT-" + id);
@@ -365,34 +458,56 @@ class ResidentPortalMySqlTest {
         long raceBill = slip(db, home, otherPeriod, fee, 100000, "CHUA_THU", today.plusDays(1));
         long account = db.rows("SELECT id FROM tai_khoan WHERE ten_dang_nhap = 'resident-alpha'", r -> r.getLong(1)).get(0);
         var declarations = new PaymentDeclarations(dataSource);
-        long first = declarations.submit(account, today, raceBill, BigDecimal.valueOf(70000), "TIEN_MAT", null);
-        long second = declarations.submit(account, today, raceBill, BigDecimal.valueOf(60000), "CHUYEN_KHOAN", null);
+        var pool = Executors.newFixedThreadPool(2);
+        var gate = new CountDownLatch(1);
+        java.util.concurrent.Callable<Boolean> submit = () -> {
+            gate.await();
+            try {
+                declarations.submit(account, today, raceBill, BigDecimal.valueOf(70000), "TIEN_MAT", null);
+                return true;
+            } catch (IllegalStateException pending) {
+                assertThat(pending).hasMessageContaining("chờ duyệt");
+                return false;
+            }
+        };
+        try {
+            var firstTry = pool.submit(submit);
+            var retry = pool.submit(submit);
+            gate.countDown();
+            assertThat(java.util.List.of(firstTry.get(15, TimeUnit.SECONDS), retry.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true,false);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(slips.paymentHistory(raceBill)).hasSize(1);
+        long first = slips.paymentHistory(raceBill).get(0).id();
         var start = new CountDownLatch(1);
         var executor = Executors.newFixedThreadPool(2);
         try {
-            var one = executor.submit(() -> tryReview(declarations, first, adminId, today, start));
-            var two = executor.submit(() -> tryReview(declarations, second, adminId, today, start));
+            var one = executor.submit(() -> tryReview(declarations, first, operatorId, today, start));
+            var two = executor.submit(() -> tryReview(declarations, first, operatorId, today, start));
             start.countDown();
             assertThat(java.util.List.of(one.get(15, TimeUnit.SECONDS), two.get(15, TimeUnit.SECONDS)))
                     .containsExactlyInAnyOrder(true, false);
         } finally {
             executor.shutdownNow();
         }
+        declarations.submit(account, today, raceBill, BigDecimal.valueOf(10000), "TIEN_MAT", null);
         var entries = slips.paymentHistory(raceBill);
         assertThat(entries).extracting(PaymentDeclarations.Entry::status)
                 .containsExactlyInAnyOrder(PaymentDeclarations.Status.DA_DUYET, PaymentDeclarations.Status.CHO_DUYET);
         long pending = entries.stream().filter(e -> e.status() == PaymentDeclarations.Status.CHO_DUYET).findFirst().orElseThrow().id();
-        mvc.perform(post(queue + "/" + pending).session(admin).with(csrf()).param("decision", "reject"))
+        mvc.perform(post(queue + "/" + pending).session(operator).with(csrf()).param("decision", "reject"))
                 .andExpect(redirectedUrl(queue));
         assertThat(slips.paymentHistory(raceBill)).anyMatch(e -> e.id() == pending
                 && e.status() == PaymentDeclarations.Status.CHO_DUYET);
-        mvc.perform(post(queue + "/" + pending).session(admin).with(csrf()).param("decision", "reject")
+        mvc.perform(post(queue + "/" + pending).session(operator).with(csrf()).param("decision", "reject")
                         .param("reason", "Vượt số còn thiếu")).andExpect(redirectedUrl(queue));
         mvc.perform(get(BILLS + "/" + raceBill).session(a))
                 .andExpect(content().string(containsString("Vượt số còn thiếu")));
         var remaining = slips.find(raceBill, today).orElseThrow().remainingAmount();
         long finalPayment = declarations.submit(account, today, raceBill, remaining, "TIEN_MAT", null);
-        assertThat(declarations.review(finalPayment, adminId, today, true, null)).isTrue();
+        assertThat(declarations.review(finalPayment, operatorId, today, true, null)).isTrue();
         assertThat(slips.find(raceBill, today)).hasValueSatisfying(item -> {
             assertThat(item.status()).isEqualTo(PaymentSlips.Status.DA_THU);
             assertThat(item.paidAmount()).isEqualByComparingTo("100000");
@@ -410,7 +525,6 @@ class ResidentPortalMySqlTest {
                 .andExpect(redirectedUrl(detail));
         mvc.perform(prepareTransfer(b, bill, "30000")).andExpect(status().isNotFound());
         mvc.perform(prepareTransfer(a, bill, "100001")).andExpect(redirectedUrl(detail));
-        mvc.perform(prepareTransfer(a, utility, "30000")).andExpect(redirectedUrl(BILLS + "/" + utility));
         mvc.perform(prepareTransfer(a, cancelled, "30000")).andExpect(redirectedUrl(BILLS + "/" + cancelled));
         assertThat(db.rows("SELECT ma_tham_chieu FROM yeu_cau_vietqr", r -> r.getString(1))).isEmpty();
         String location = mvc.perform(prepareTransfer(a, bill, "30000"))
@@ -587,7 +701,7 @@ class ResidentPortalMySqlTest {
     }
 
     private void verifyParking(BillingSql db, MockHttpSession a, MockHttpSession b, MockHttpSession operator,
-                               long home, long admin, LocalDate today) throws Exception {
+                               long home, long operatorId, LocalDate today) throws Exception {
         long type = db.insert("INSERT INTO loai_xe(ma_loai,ten) VALUES ('MAY','Xe máy')");
         db.execute("INSERT INTO don_gia_gui_xe(loai_xe_id,gia_thang,tu_ngay) VALUES (?,70000,?)", type, today.minusMonths(1));
         db.execute("""
@@ -608,8 +722,6 @@ class ResidentPortalMySqlTest {
                 .andExpect(content().string(containsString("30A-TEST")));
         var charges = new MonthlyCharges(dataSource, new ObjectMapper());
         assertThat(charges.previewMonthly(YearMonth.from(today), "XE")).isEmpty();
-        long operatorId = db.rows("SELECT id FROM tai_khoan WHERE ten_dang_nhap = 'portal-operator'",
-                r -> r.getLong(1)).get(0);
         var reviews = new ParkingRequests(dataSource, new ParkingRegistrations(dataSource));
         var start = new CountDownLatch(1);
         var executor = Executors.newFixedThreadPool(2);
@@ -643,7 +755,7 @@ class ResidentPortalMySqlTest {
         assertThat(db.rows("SELECT trang_thai FROM yeu_cau_gui_xe ORDER BY id", r -> r.getString(1)))
                 .containsExactly("DA_DUYET", "CHO_DUYET", "TU_CHOI");
         assertThat(db.rows("SELECT ho_khau_id FROM dang_ky_gui_xe", r -> r.getLong(1))).containsExactly(home);
-        assertThat(charges.generate(YearMonth.from(today), "XE", admin).items()).singleElement()
+        assertThat(charges.generate(YearMonth.from(today), "XE", operatorId).items()).singleElement()
                 .satisfies(item -> assertThat(item.amount()).isEqualByComparingTo("70000"));
     }
 
@@ -653,32 +765,44 @@ class ResidentPortalMySqlTest {
                 .andExpect(redirectedUrl(target)).andReturn().getRequest().getSession(false);
     }
 
-    private long request(BillingSql db, String username, long unrelatedId) throws Exception {
-        mvc.perform(post("/dang-ky").with(csrf()).param("username", username).param("displayName", username)
-                        .param("email", username + "@example.test")
-                        .param("role", "RESIDENT").param("residentId", Long.toString(unrelatedId)))
-                .andExpect(redirectedUrl("/dang-ky?daGui"));
-        assertThat(db.rows("SELECT id FROM tai_khoan WHERE ten_dang_nhap=?", row -> row.getLong(1), username)).isEmpty();
-        return db.rows("SELECT id FROM yeu_cau_dang_ky WHERE ten_dang_nhap=?", row -> row.getLong(1), username).get(0);
+    private final java.util.Map<Long,String> logins = new java.util.HashMap<>();
+
+    private long request(BillingSql db, String username, long residentId) throws Exception {
+        return request(db, username, residentId, "CU_DAN");
     }
 
-    private String issue(MockHttpSession admin, long request, long membership) throws Exception {
-        String view = approval(admin, request, membership).andReturn().getResponse()
+    private long request(BillingSql db, String username, long residentId, String group) throws Exception {
+        String identity = group.equals("CU_DAN") ? db.rows("SELECT so_dinh_danh FROM nhan_khau WHERE id=?",
+                r -> r.getString(1), residentId).get(0) : "";
+        mvc.perform(post("/dang-ky").with(csrf()).param("group", group).param("identityNumber",identity)
+                        .param("username", "ignored").param("displayName", username)
+                        .param("email", username + "@example.test")
+                        .param("role", "RESIDENT").param("residentId", Long.toString(residentId)))
+                .andExpect(redirectedUrl("/dang-ky?daGui"));
+        assertThat(db.rows("SELECT id FROM tai_khoan WHERE ten_dang_nhap=?", row -> row.getLong(1), username)).isEmpty();
+        long request = db.rows("SELECT id FROM yeu_cau_dang_ky WHERE ho_ten=? AND ten_dang_nhap IS NULL",
+                row -> row.getLong(1), username).get(0);
+        logins.put(request, username);
+        return request;
+    }
+
+    private String issue(MockHttpSession manager, long request, long membership) throws Exception {
+        String view = approval(manager, request, membership).andReturn().getResponse()
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         var matcher = ACTIVATION.matcher(view);
         assertThat(matcher.find()).isTrue();
         return matcher.group(1);
     }
 
-    private void invalidIssue(MockHttpSession admin, long request, long membership, String message) throws Exception {
-        approval(admin, request, membership).andExpect(content().string(containsString(message)))
+    private void invalidIssue(MockHttpSession manager, long request, long membership, String message) throws Exception {
+        approval(manager, request, membership).andExpect(content().string(containsString(message)))
                 .andExpect(content().string(not(containsString("class=\"activation-code\""))));
     }
 
-    private org.springframework.test.web.servlet.ResultActions approval(MockHttpSession admin, long request, long membership)
+    private org.springframework.test.web.servlet.ResultActions approval(MockHttpSession manager, long request, long membership)
             throws Exception {
-        return mvc.perform(post("/tai-khoan/" + request + "/duyet-cu-dan").session(admin).with(csrf())
-                .param("membershipId", Long.toString(membership))).andExpect(status().isOk());
+        return mvc.perform(post("/cu-tru/tai-khoan-cu-dan/" + request + "/duyet").session(manager).with(csrf())
+                .param("username",logins.get(request)).param("membershipId", Long.toString(membership))).andExpect(status().isOk());
     }
 
     private void activation(String username, String code, boolean success) throws Exception {
@@ -730,7 +854,8 @@ class ResidentPortalMySqlTest {
     @EnableAutoConfiguration
     @Import({SecurityConfiguration.class, PublicAccountController.class, WorkspaceController.class,
             MaintenanceController.class, MaintenanceService.class,
-            ResidentPortalController.class, ResidentPortal.class, HouseholdService.class, PaymentSlips.class,
+            vn.edu.hust.it3180.bluemoon.web.ResidentContributionController.class,
+            vn.edu.hust.it3180.bluemoon.payment.ContributionRequests.class, ResidentPortalController.class, ResidentPortal.class, HouseholdService.class, PaymentSlips.class,
             ParkingRegistrations.class, ParkingRequests.class, ParkingRequestReviewController.class,
             ResidentFeedback.class, ResidentNotifications.class, ResidentSupportController.class,
             PersonalAccountController.class, ResidentNavigation.class, PaymentDeclarations.class,

@@ -11,11 +11,18 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.*;
 
 class ChargeGenerationSchedulerTest {
+    private ScheduleSettings settings(boolean monthly, boolean annual) throws SQLException {
+        var settings = mock(ScheduleSettings.class);
+        when(settings.current()).thenReturn(new ScheduleSettings.Schedule(
+                ScheduleSettings.Mode.DEFAULT, ScheduleSettings.Mode.DEFAULT, monthly, annual));
+        return settings;
+    }
+
     @Test
     void doesNothingWhenSchedulesAreDisabled() throws Exception {
         var charges = mock(MonthlyCharges.class);
         var clock = Clock.fixed(Instant.parse("2026-11-30T17:05:00Z"), ChargeGenerationScheduler.VIETNAM_ZONE);
-        var scheduler = new ChargeGenerationScheduler(charges, false, false, clock);
+        var scheduler = new ChargeGenerationScheduler(charges, settings(false, false), clock);
 
         scheduler.runMonthly();
         scheduler.runAnnual();
@@ -35,7 +42,7 @@ class ChargeGenerationSchedulerTest {
                 .thenThrow(new SQLException("Simulated DB error"));
         // 2026-11-30 17:05 UTC == 2026-12-01 00:05 Asia/Ho_Chi_Minh
         var clock = Clock.fixed(Instant.parse("2026-11-30T17:05:00Z"), ChargeGenerationScheduler.VIETNAM_ZONE);
-        var scheduler = new ChargeGenerationScheduler(charges, true, false, clock);
+        var scheduler = new ChargeGenerationScheduler(charges, settings(true, false), clock);
 
         scheduler.runMonthly();
         scheduler.runMonthly();
@@ -52,7 +59,7 @@ class ChargeGenerationSchedulerTest {
                 .thenReturn(new MonthlyCharges.Result(3L, List.of()));
         // 2026-12-31 17:10 UTC == 2027-01-01 00:10 Asia/Ho_Chi_Minh
         var clock = Clock.fixed(Instant.parse("2026-12-31T17:10:00Z"), ChargeGenerationScheduler.VIETNAM_ZONE);
-        var scheduler = new ChargeGenerationScheduler(charges, false, true, clock);
+        var scheduler = new ChargeGenerationScheduler(charges, settings(false, true), clock);
 
         scheduler.runAnnual();
 
