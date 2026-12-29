@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">    <script th:src="@{/js/workspace.js}" defer></script>
+</head>
 <body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
 <main class="workspace-content maintenance-content"><h1 th:text="${pageTitle}"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
 <section class="panel maintenance-form"><form class="fields" method="post" th:action="${id == null} ? @{/thiet-bi} : @{/thiet-bi/{id}/sua(id=${id})}">

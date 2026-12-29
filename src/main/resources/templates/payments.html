@@ -4,6 +4,8 @@
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|${pageTitle} · BlueMoon|">Thu phí</title>
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
 <aside th:replace="~{payment-fragments :: sidebar}"></aside>
@@ -63,12 +65,12 @@
                         <td th:text="${slip.householdCode}"></td>
                         <td th:text="${slip.typeName}" th:title="${slip.note}"></td>
                         <td th:text="${slip.period}"></td>
-                        <td th:text="${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td class="numeric" th:text="${#numbers.formatDecimal(slip.currentAmount, 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:text="${#temporals.format(slip.dueDate, 'dd/MM/yyyy')}"></td>
                         <td><span class="status-tag" th:classappend="${'status-' + slip.status.name()}"
                                   th:text="${slip.pending ? 'Chờ duyệt' : (slip.open() and slip.paidAmount != null ? 'Đã thu một phần' : slip.status.label())}"></span></td>
                         <td th:text="${slip.paidAmount == null ? '—' : #numbers.formatDecimal(slip.paidAmount, 1, 'POINT', 0, 'COMMA')}"></td>
-                        <td th:text="${#numbers.formatDecimal(slip.remainingAmount(), 1, 'POINT', 0, 'COMMA')}"></td>
+                        <td class="numeric" th:text="${#numbers.formatDecimal(slip.remainingAmount(), 1, 'POINT', 0, 'COMMA')}"></td>
                         <td th:text="${slip.paidOn == null ? '—' : #temporals.format(slip.paidOn, 'dd/MM/yyyy')}"></td>
                         <td th:text="${slip.collector ?: '—'}"></td>
                         <td>

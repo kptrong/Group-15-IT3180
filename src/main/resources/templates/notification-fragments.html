@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
+<nav class="sub-nav notification-tabs" th:fragment="tabs(current)" aria-label="Điều hướng thông báo"
+     th:with="counts=${managerNotificationCounts}">
+    <a th:href="@{/cu-tru/yeu-cau-gui-xe}" th:attr="aria-current=${current == 'parking' ? 'page' : null}"><span>Duyệt gửi xe</span><span class="notification-count" th:if="${counts != null and counts.parking > 0}" th:text="${counts == null ? 0 : counts.parking}" aria-label="Yêu cầu chờ duyệt">0</span></a>
+    <a th:href="@{/cu-tru/tai-khoan-cu-dan}" th:attr="aria-current=${current == 'accounts' ? 'page' : null}"><span>Duyệt tài khoản</span><span class="notification-count" th:if="${counts != null and counts.accounts > 0}" th:text="${counts == null ? 0 : counts.accounts}" aria-label="Yêu cầu chờ duyệt">0</span></a>
+    <a th:href="@{/thu-phi/nop-tien}" th:attr="aria-current=${current == 'payments' ? 'page' : null}"><span>Duyệt nộp tiền</span><span class="notification-count" th:if="${counts != null and counts.payments > 0}" th:text="${counts == null ? 0 : counts.payments}" aria-label="Yêu cầu nộp phí và góp quỹ chờ duyệt">0</span></a>
+    <a th:href="@{/thong-bao/ky-thuat-vien}" th:attr="aria-current=${current == 'technicians' ? 'page' : null}"><span>Phản hồi kỹ thuật viên</span><span class="notification-count" th:if="${counts != null and counts.technicians > 0}" th:text="${counts == null ? 0 : counts.technicians}" aria-label="Phản hồi chưa đọc">0</span></a>
+    <a th:href="@{/cu-tru/phan-anh}" th:attr="aria-current=${current == 'feedback' ? 'page' : null}"><span>Phản ánh</span><span class="notification-count" th:if="${counts != null and counts.feedback > 0}" th:text="${counts == null ? 0 : counts.feedback}" aria-label="Phản ánh chưa xử lý xong">0</span></a>
+</nav>
+</body></html>

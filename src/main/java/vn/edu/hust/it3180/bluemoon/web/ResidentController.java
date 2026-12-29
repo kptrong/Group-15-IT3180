@@ -53,10 +53,17 @@ public class ResidentController {
                 @RequestParam(required = false) Long daTao,
                 @AuthenticationPrincipal AccountIdentity account,
                 Model model) throws SQLException {
+        model.addAttribute("creating", false);
         if (daTao != null) {
             model.addAttribute("createdId", daTao);
         }
         return renderList(q, account, model, null, Map.of(), "", "", "", "", "");
+    }
+
+    @GetMapping("/cu-tru/nhan-khau/them")
+    String createForm(@AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+        model.addAttribute("creating", true);
+        return renderList("", account, model, null, Map.of(), "", "", "", "", "");
     }
 
     @GetMapping(DETAIL)
@@ -138,6 +145,7 @@ public class ResidentController {
                   @RequestParam(defaultValue = "") String note,
                   @AuthenticationPrincipal AccountIdentity account,
                   Model model) throws SQLException {
+        model.addAttribute("creating", true);
         LocalDate parsedBirthDate;
         try {
             parsedBirthDate = parseOptionalDate(birthDate);
@@ -237,10 +245,10 @@ public class ResidentController {
                               String formBirthDate, String formPhone, String formNote) throws SQLException {
         model.addAttribute("account", account);
         model.addAttribute("section", "cu-tru");
-        model.addAttribute("pageTitle", "Nhân khẩu và cư trú");
+        boolean creating = Boolean.TRUE.equals(model.getAttribute("creating"));
+        model.addAttribute("pageTitle", creating ? "Thêm nhân khẩu" : "Nhân khẩu");
         model.addAttribute("query", query);
-        model.addAttribute("residents", residents.search(query));
-        model.addAttribute("households", residents.households());
+        if (!creating) model.addAttribute("residents", residents.search(query));
         model.addAttribute("error", error);
         model.addAttribute("fieldErrors", fieldErrors);
         model.addAttribute("formName", formName);

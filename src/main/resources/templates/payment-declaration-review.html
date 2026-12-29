@@ -2,14 +2,16 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Duyệt khai báo nộp tiền · BlueMoon</title>
-    <link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">    <script th:src="@{/js/workspace.js}" defer></script>
+</head>
 <body class="workspace">
-<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<aside th:replace="~{staff-sidebar :: sidebar('thong-bao')}"></aside>
 <div class="workspace-body">
     <header th:replace="~{payment-fragments :: topbar}"></header>
     <main class="workspace-content">
         <h1>Duyệt khai báo nộp tiền</h1>
-        <nav th:replace="~{payment-fragments :: tabs('nop-tien')}"></nav>
+        <nav th:replace="~{notification-fragments :: tabs('payments')}"></nav>
         <div th:replace="~{residence-fragments :: messages}"></div>
         <section class="panel">
             <p th:if="${#lists.isEmpty(entries)}">Không có phiếu phí chờ duyệt.</p>

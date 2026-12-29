@@ -86,12 +86,12 @@ class HouseholdDayTwoTest {
                         .param("code", "302").param("floor", "3").param("area", "75.00").param("start", START.toString()))
                 .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
         long apartmentId = idFrom(apartmentLocation, APARTMENTS);
-        mvc.perform(get(HOUSEHOLDS).session(session))
+        mvc.perform(get(HOUSEHOLDS + "/them").session(session))
                 .andExpect(status().isOk()).andExpect(content().string(containsString("data-url=\"" + LOOKUP + "\"")));
 
         mvc.perform(post(HOUSEHOLDS).session(session).with(csrf()).param("code", "BM-H01")
                         .param("apartmentId", Long.toString(apartmentId)).param("start", START.toString()))
-                .andExpect(redirectedUrl(HOUSEHOLDS)).andExpect(flash().attributeExists("error"));
+                .andExpect(redirectedUrl(HOUSEHOLDS + "/them")).andExpect(flash().attributeExists("error"));
         // An invalid audit actor makes the last write fail, after the household, member and occupancy writes.
         assertThatThrownBy(() -> households.createHousehold("BM-H01", apartmentId, residentId, START, null, 0))
                 .isInstanceOf(SQLException.class);

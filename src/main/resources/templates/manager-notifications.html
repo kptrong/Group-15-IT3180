@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${technicianResponses ? 'Phản hồi kỹ thuật viên · BlueMoon' : 'Thông báo · BlueMoon'}"></title>
+    <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
+</head>
+<body class="workspace">
+<aside th:replace="~{staff-sidebar :: sidebar('thong-bao')}"></aside>
+<div class="workspace-body">
+    <header th:replace="~{residence-fragments :: topbar}"></header>
+    <main class="workspace-content">
+        <h1 th:text="${technicianResponses ? 'Phản hồi kỹ thuật viên' : 'Thông báo'}"></h1>
+        <nav th:replace="~{notification-fragments :: tabs(${technicianResponses ? 'technicians' : ''})}"></nav>
+        <th:block th:if="${technicianResponses}">
+            <p class="intro">Các xác nhận bắt đầu và kết quả hoàn thành đã được kỹ thuật viên gửi, mới nhất trước. Thời gian theo giờ Việt Nam (UTC+7).</p>
+            <section class="panel">
+                <p th:if="${#lists.isEmpty(responses)}">Chưa có phản hồi từ kỹ thuật viên.</p>
+                <ul class="request-list" th:unless="${#lists.isEmpty(responses)}">
+                    <li th:each="item : ${responses}">
+                        <div class="request-details">
+                            <strong th:text="|BT-${item.jobId} · ${item.technician}|"></strong>
+                            <span class="status-tag" th:text="${item.action == 'BAT_DAU' ? 'Xác nhận đang làm việc' : 'Báo hoàn thành'}"></span>
+                            <time th:text="${#temporals.format(item.at, 'dd/MM/yyyy HH:mm:ss')}"></time>
+                            <span class="status-tag" th:if="${!readResponseIds.contains(item.eventId)}">Chưa đọc</span>
+                            <p class="maintenance-text" th:text="${item.description}"></p>
+                            <p class="maintenance-text" th:text="${item.detail}"></p>
+                            <small th:text="|Trạng thái công việc hiện tại: ${item.currentStatus.label()}|"></small>
+                        </div>
+                        <div class="request-actions">
+                            <a class="button outline" th:href="@{/thiet-bi/cong-viec/{id}(id=${item.jobId})}">Chi tiết công việc</a>
+                            <form th:if="${!readResponseIds.contains(item.eventId)}" method="post"
+                                  th:action="@{/thong-bao/ky-thuat-vien/{id}/da-doc(id=${item.eventId})}">
+                                <button class="button outline" type="submit">Đánh dấu đã đọc</button>
+                            </form>
+                            <span class="form-hint" th:if="${readResponseIds.contains(item.eventId)}">Đã đọc</span>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+        </th:block>
+    </main>
+</div>
+</body>
+</html>

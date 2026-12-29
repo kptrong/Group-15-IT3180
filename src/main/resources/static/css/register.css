@@ -1,0 +1,49 @@
+/* Account-request page; shared split layout and controls come from login.css. */
+.registration-page .login-content { width: min(100%, 31rem); }
+.registration-page .login-story { margin-top: clamp(8rem, 20vh, 14rem); }
+.registration-page .login-story h2 { font-size: clamp(1.5rem, 2.1vw, 1.9rem); }
+.registration-page .login-brand { margin-bottom: 1.6rem; }
+.registration-page .login-heading { margin-bottom: 1.4rem; }
+.registration-page .login-heading h1 { margin-top: 0; }
+.registration-steps { display: grid; gap: .8rem; list-style: none; padding: 0; margin: 1.6rem 0 0; }
+.registration-steps li { display: flex; align-items: center; gap: .9rem; padding: .95rem; border: 1px solid #ffffff24; border-radius: .85rem; background: #ffffff0d; }
+.registration-step-icon { display: grid; place-items: center; flex: none; width: 2.3rem; height: 2.3rem; color: #7dd3fc; border-radius: .65rem; background: #38bdf81c; border: 1px solid #7dd3fc26; }
+.registration-step-icon svg, .registration-info > svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.registration-steps h3 { margin: 0 0 .3rem; font-size: .87rem; font-weight: 650; line-height: 1.4; }
+.registration-steps p { color: #cbd5e1; font-size: .76rem; line-height: 1.6; }
+.registration-form { display: grid; gap: 1rem; }
+.registration-form .login-input-wrap input { min-height: 3rem; padding-top: .7rem; padding-bottom: .7rem; }
+.registration-role { min-width: 0; margin: 0; padding: 0; border: 0; }
+.registration-role legend { margin-bottom: .5rem; padding: 0; font-size: .87rem; font-weight: 650; color: #334155; }
+.registration-role-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; padding: .3rem; border: 1px solid #dbe3ef; border-radius: .85rem; background: #e5eaf2; }
+.registration-role-options label { position: relative; min-width: 0; cursor: pointer; }
+.registration-role-options input { position: absolute; width: 1px; height: 1px; min-width: 0; margin: 0; padding: 0; border: 0; opacity: 0; }
+.registration-role-options span { display: flex; align-items: center; justify-content: center; min-height: 2.6rem; padding: .5rem .2rem; border-radius: .6rem; color: #52627a; text-align: center; font-size: .83rem; font-weight: 600; line-height: 1.4; }
+.registration-role-options input:checked + span { color: #1d4ed8; background: #fff; box-shadow: 0 1px 4px #0f172a12; }
+.registration-role-options input:focus-visible + span { outline: 3px solid #6b8cff; outline-offset: 1px; }
+.registration-role-options label:hover span { color: #1e40af; }
+.registration-required { color: #b42340; }
+.registration-optional { color: #64748b; font-size: .75rem; font-weight: 400; }
+.registration-contacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.registration-contacts > div { min-width: 0; }
+.registration-info { display: flex; align-items: flex-start; gap: .65rem; padding: .85rem; border: 1px solid #c7dcfc; border-radius: .8rem; background: #eff6ff; color: #284b83; }
+.registration-info > svg { flex: none; margin-top: .12rem; color: #2563eb; }
+.registration-info p { font-size: .76rem; line-height: 1.65; }
+.registration-info p + p { margin-top: .2rem; }
+.registration-links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .6rem; margin-top: 1.3rem; text-align: center; }
+.registration-links p { width: 100%; color: #64748b; font-size: .8rem; }
+.registration-links a { justify-content: center; font-size: .8rem; min-height: 2.6rem; }
+@media (max-width: 61.99rem) {
+    .registration-page .login-visual { min-height: auto; }
+    .registration-page .login-story { margin-top: 4rem; }
+    .registration-steps { gap: .6rem; margin-top: 1rem; }
+    .registration-steps li { padding: .7rem; }
+}
+@media (max-width: 39.99rem) {
+    .registration-page .login-story { margin-top: 2rem; }
+    .registration-steps { display: none; }
+    .registration-contacts { grid-template-columns: minmax(0, 1fr); }
+    .registration-role-options span { font-size: .76rem; }
+    .registration-links { align-items: stretch; }
+    .registration-links a { width: 100%; }
+}

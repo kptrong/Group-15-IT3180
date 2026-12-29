@@ -1,0 +1,70 @@
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="content">
+    <nav th:replace="~{contribution-fragments :: tabs('setup')}"></nav>
+    <p class="intro">Mức gợi ý không phải số tiền bắt buộc; hộ chưa tham gia không phát sinh công nợ.</p>
+    <p class="notice success" role="status" th:if="${campaignSuccess != null}" th:text="${campaignSuccess}"></p>
+    <p class="notice error" role="alert" th:if="${campaignError != null}" th:text="${campaignError}"></p>
+
+    <section class="panel management-form" th:if="${campaignCreating}">
+        <h2>Thông tin quỹ và đợt vận động</h2>
+        <form method="post" class="campaign-form" th:action="@{/dong-gop/thiet-lap/dot}" data-campaign-form>
+            <fieldset>
+                <legend>1. Chọn quỹ</legend>
+                <div class="fields">
+                    <label for="fund-choice">Quỹ đóng góp</label>
+                    <select id="fund-choice" name="fundChoice" required data-fund-choice aria-controls="new-fund-fields">
+                        <option value="">Chọn quỹ</option>
+                        <option th:each="fund : ${funds}" th:value="${fund.code}" th:text="|${fund.code} · ${fund.name}|"
+                                th:selected="${fund.code == campaignForm?.fundChoice}"></option>
+                        <option value="__NEW__" th:selected="${campaignForm?.fundChoice == '__NEW__'}">+ Tạo quỹ mới</option>
+                    </select>
+                </div>
+                <div class="campaign-form-grid" id="new-fund-fields" data-new-fund-fields>
+                    <div class="fields"><label for="fund-code">Mã quỹ mới</label>
+                        <input id="fund-code" name="fundCode" maxlength="32" placeholder="KHUYEN_HOC" th:value="${campaignForm?.fundCode}"></div>
+                    <div class="fields"><label for="fund-name">Tên quỹ mới</label>
+                        <input id="fund-name" name="fundName" maxlength="120" placeholder="Quỹ khuyến học" th:value="${campaignForm?.fundName}"></div>
+                    <p class="form-hint campaign-full-width">Chỉ nhập khi chọn Tạo quỹ mới. Quỹ được lưu cùng lúc với đợt khi mở thành công.</p>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend>2. Thông tin đợt đóng góp</legend>
+                <div class="campaign-form-grid">
+                    <div class="fields"><label for="batch-code">Mã đợt</label>
+                        <input id="batch-code" name="batchCode" maxlength="40" required th:value="${campaignForm?.batchCode}" placeholder="KH-0127"></div>
+                    <div class="fields"><label for="batch-name">Tên đợt</label>
+                        <input id="batch-name" name="batchName" maxlength="120" required th:value="${campaignForm?.batchName}" placeholder="Hỗ trợ học sinh tháng 1"></div>
+                    <div class="fields"><label for="batch-start">Ngày mở</label>
+                        <input id="batch-start" name="start" type="date" min="1000-01-01" max="9999-12-31" required th:value="${campaignForm?.start}"></div>
+                    <div class="fields"><label for="batch-end">Ngày kết thúc</label>
+                        <input id="batch-end" name="end" type="date" min="1000-01-01" max="9999-12-31" required th:value="${campaignForm?.end}"></div>
+                    <div class="fields campaign-full-width"><label for="batch-purpose">Mục đích (tùy chọn)</label>
+                        <input id="batch-purpose" name="purpose" maxlength="255" th:value="${campaignForm?.purpose}"></div>
+                    <div class="fields"><label for="batch-suggested">Mức gợi ý (đồng, tùy chọn)</label>
+                        <input id="batch-suggested" name="suggested" inputmode="numeric" maxlength="16" placeholder="50000" th:value="${campaignForm?.suggested}"></div>
+                </div>
+            </fieldset>
+            <div class="filter-actions"><button type="submit" class="button primary">Lưu và mở đợt</button>
+                <a class="button outline" th:href="@{/dong-gop/thiet-lap}">Hủy</a></div>
+        </form>
+    </section>
+
+    <section class="panel campaign-list list-results" aria-labelledby="campaign-list-title" th:unless="${campaignCreating}">
+        <h2 id="campaign-list-title">Danh sách đợt đóng góp</h2>
+        <p class="form-hint">Tiền thực nhận và danh sách hộ tham gia được xem tại tab Theo dõi đóng góp.</p>
+        <p th:if="${#lists.isEmpty(campaigns)}">Chưa có đợt đóng góp. Bấm Mở đợt đóng góp để bắt đầu.</p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(campaigns)}">
+            <table>
+                <thead><tr><th scope="col">Mã đợt / Tên</th><th scope="col">Quỹ</th><th scope="col">Mục đích</th>
+                    <th scope="col">Thời gian</th><th scope="col">Mức gợi ý</th><th scope="col">Trạng thái</th></tr></thead>
+                <tbody><tr th:each="campaign : ${campaigns}">
+                    <td><strong th:text="${campaign.code}"></strong><br><span th:text="${campaign.name}"></span></td>
+                    <td th:text="${campaign.fund}"></td>
+                    <td th:text="${campaign.purpose ?: '—'}"></td>
+                    <td th:text="|${#temporals.format(campaign.start,'dd/MM/yyyy')} – ${#temporals.format(campaign.end,'dd/MM/yyyy')}|"></td>
+                    <td th:text="${campaign.suggested == null ? '—' : #numbers.formatInteger(campaign.suggested,1,'POINT') + ' đồng'}"></td>
+                    <td><span class="status-tag" th:classappend="${campaign.open ? 'status-success' : 'status-muted'}" th:text="${campaign.open ? 'Mở' : 'Đóng'}"></span></td>
+                </tr></tbody>
+            </table>
+        </div>
+    </section>
+</th:block>

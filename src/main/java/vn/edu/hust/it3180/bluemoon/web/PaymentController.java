@@ -161,13 +161,8 @@ public class PaymentController {
 
     // ---- Tuần 2 · Đóng góp tự nguyện ----
 
-    @GetMapping("/thu-phi/dong-gop")
-    String contributions(@RequestParam(required = false) Long dot, @AuthenticationPrincipal AccountIdentity account,
-                         Model model) throws SQLException {
-        return renderContributions(dot, account, model);
-    }
-
-    @GetMapping("/thu-phi/dong-gop/thong-ke")
+    // Both old URLs remain readable, including their existing filter parameters.
+    @GetMapping({"/dong-gop", "/thu-phi/dong-gop", "/thu-phi/dong-gop/thong-ke"})
     String contributionStats(@RequestParam(required = false) String quy,
                              @RequestParam(required = false) List<Long> dot,
                              @RequestParam(required = false) LocalDate tu,
@@ -175,9 +170,13 @@ public class PaymentController {
                              @RequestParam(required = false) String ho,
                              @AuthenticationPrincipal AccountIdentity account, Model model,
                              HttpServletResponse response) throws SQLException {
-        common(model, account, "Thống kê đóng góp");
+        common(model, account, "Đóng góp tự nguyện");
+        model.addAttribute("section", "dong-gop");
         model.addAttribute("funds", contributions.funds());
-        model.addAttribute("batches", contributions.batches());
+        var batches = contributions.batches();
+        model.addAttribute("batches", batches);
+        model.addAttribute("selectedBatches", dot == null ? List.of()
+                : batches.stream().filter(batch -> dot.contains(batch.id())).toList());
         model.addAttribute("quy", quy == null ? "" : quy.strip().toUpperCase(java.util.Locale.ROOT));
         model.addAttribute("dot", dot == null ? List.of() : dot);
         model.addAttribute("tu", tu);
@@ -190,7 +189,7 @@ public class PaymentController {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             model.addAttribute("error", invalid.getMessage());
         }
-        return "contribution-stats";
+        return "contributions";
     }
 
     // ---- Tuần 4 · Đối soát ----
@@ -200,6 +199,7 @@ public class PaymentController {
                      Model model, HttpServletResponse response) throws SQLException {
         LocalDate today = today();
         common(model, account, "Đối soát thu phí");
+        model.addAttribute("section", "doi-soat");
         model.addAttribute("asOf", today);
         try {
             YearMonth month = ky == null || ky.isBlank() ? YearMonth.from(today)
@@ -259,18 +259,6 @@ public class PaymentController {
         model.addAttribute("canAdjust", manage && account.role() == AccountIdentity.Role.NGHIEP_VU);
         model.addAttribute("error", error);
         return "payment-detail";
-    }
-
-    private String renderContributions(Long dot, AccountIdentity account, Model model)
-            throws SQLException {
-        common(model, account, "Đóng góp tự nguyện");
-        var batches = contributions.batches();
-        var selected = batches.stream().filter(b -> dot == null ? b.open() : b.id() == dot).findFirst()
-                .orElse(batches.isEmpty() || dot != null ? null : batches.get(0));
-        model.addAttribute("batches", batches);
-        model.addAttribute("selected", selected);
-        model.addAttribute("entries", selected == null ? List.of() : contributions.entries(selected.id()));
-        return "contributions";
     }
 
     private static void common(Model model, AccountIdentity account, String title) {

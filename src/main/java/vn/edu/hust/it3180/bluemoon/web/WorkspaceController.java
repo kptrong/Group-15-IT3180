@@ -43,7 +43,10 @@ public class WorkspaceController {
     }
 
     @GetMapping("/")
-    String workspace(@AuthenticationPrincipal AccountIdentity identity, Model model) {
+    String workspace(@RequestParam(required = false) String ky,
+                     @AuthenticationPrincipal AccountIdentity identity, Model model,
+                     HttpServletResponse response) throws SQLException {
+        loadReport(ky, model, response);
         return view(model, identity, "tong-quan", "Tổng quan");
     }
 
@@ -51,6 +54,11 @@ public class WorkspaceController {
     String reporting(@RequestParam(required = false) String ky,
                      @AuthenticationPrincipal AccountIdentity identity,
                      Model model, HttpServletResponse response) throws SQLException {
+        loadReport(ky, model, response);
+        return view(model, identity, "thong-ke", "Thống kê");
+    }
+
+    private void loadReport(String ky, Model model, HttpServletResponse response) throws SQLException {
         try {
             LocalDate today = LocalDate.now(VIETNAM);
             YearMonth month = ky == null ? YearMonth.from(today) : YearMonth.parse(ky);
@@ -64,7 +72,6 @@ public class WorkspaceController {
             response.setStatus(HttpStatus.BAD_REQUEST.value());
             model.addAttribute("reportError", "Chọn kỳ phí theo định dạng YYYY-MM.");
         }
-        return view(model, identity, "thong-ke", "Thống kê");
     }
 
     @GetMapping({"/tai-khoan", RESIDENT_REQUESTS})

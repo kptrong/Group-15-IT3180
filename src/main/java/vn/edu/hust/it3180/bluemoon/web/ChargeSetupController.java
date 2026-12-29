@@ -39,8 +39,6 @@ public class ChargeSetupController {
         model.addAttribute("pageTitle", "Thiết lập khoản thu");
         model.addAttribute("section", "thiet-lap-khoan-thu");
         model.addAttribute("rateOptions", setup.rates());
-        model.addAttribute("funds", setup.funds());
-        model.addAttribute("campaigns", setup.campaigns());
         model.addAttribute("providerNotices", notices.listNotices());
         model.addAttribute("periodMonth", periodMonth);
         try {
@@ -77,21 +75,6 @@ public class ChargeSetupController {
         return REDIRECT + "#ky-thu";
     }
 
-    @PostMapping("/dot-dong-gop")
-    String openCampaign(@ModelAttribute CampaignForm form, @AuthenticationPrincipal AccountIdentity account,
-                        RedirectAttributes redirect) throws SQLException {
-        try {
-            setup.openCampaign(form.fundCode, form.fundName, form.batchCode, form.batchName, form.purpose,
-                    date(form.start, "ngày mở đợt"), date(form.end, "ngày kết thúc đợt"),
-                    amount(form.suggested, "Mức gợi ý", true), account.id());
-            redirect.addFlashAttribute("campaignSuccess", "Đã mở đợt đóng góp tự nguyện.");
-        } catch (IllegalArgumentException invalid) {
-            redirect.addFlashAttribute("campaignError", invalid.getMessage());
-            redirect.addFlashAttribute("campaignForm", form);
-        }
-        return REDIRECT + "#dot-dong-gop";
-    }
-
     private static YearMonth month(String raw) {
         try {
             return YearMonth.parse(raw);
@@ -119,6 +102,4 @@ public class ChargeSetupController {
 
     public record RateForm(String code, String amount, String start) { }
 
-    public record CampaignForm(String fundCode, String fundName, String batchCode, String batchName,
-                               String purpose, String start, String end, String suggested) { }
 }

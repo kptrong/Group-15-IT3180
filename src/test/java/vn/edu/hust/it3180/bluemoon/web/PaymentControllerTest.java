@@ -79,7 +79,7 @@ class PaymentControllerTest {
     @Test
     void anonymousUserIsSentToLogin() throws Exception {
         for (String route : new String[] {"/thu-phi", "/thu-phi/1", "/thu-phi/dong-gop", "/thu-phi/doi-soat",
-                "/thu-phi/dong-gop/thong-ke"}) {
+                "/thu-phi/dong-gop/thong-ke", "/dong-gop"}) {
             mvc.perform(get(route)).andExpect(redirectedUrlPattern("**/dang-nhap"));
         }
         mvc.perform(post("/thu-phi/1/thu").with(csrf()).param("ngayThu", "2026-12-05"))
@@ -121,6 +121,50 @@ class PaymentControllerTest {
                         .with(as(OPERATOR)))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string(containsString("Ngày bắt đầu phải trước")));
+    }
+
+    @Test
+    void mergedContributionsPreserveFiltersAndBatchInformationOnAllThreeUrls() throws Exception {
+        var day = LocalDate.of(2026, 12, 31);
+        var batch = new Contributions.Batch(5, "KH-01", "Hỗ trợ học sinh", "Khuyến học",
+                LocalDate.of(2026, 12, 1), day, new BigDecimal("50000"), true, 1, 1, new BigDecimal("50000"));
+        when(contributions.batches()).thenReturn(List.of(batch));
+        when(contributions.funds()).thenReturn(List.of(new Contributions.Fund("KHUYEN_HOC", "Khuyến học")));
+        when(contributions.stats(any(), any(LocalDate.class))).thenReturn(new Contributions.Stats(
+                new BigDecimal("50000"), 1, 1,
+                List.of(new Contributions.StatEntry("BM-H01", "KH-01", "KHUYEN_HOC", new BigDecimal("50000"), day, "Quản lý")),
+                List.of("BM-H02"), day));
+        for (String route : List.of("/dong-gop", "/thu-phi/dong-gop", "/thu-phi/dong-gop/thong-ke")) {
+            mvc.perform(get(route).with(as(OPERATOR)).param("quy", "khuyen_hoc").param("dot", "5")
+                            .param("tu", "2026-12-01").param("den", "2026-12-31").param("ho", "bm-h01"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("action=\"/dong-gop\"")))
+                    .andExpect(content().string(containsString("href=\"/dong-gop\" aria-current=\"page\"")))
+                    .andExpect(content().string(containsString("Thông tin đợt đóng góp")))
+                    .andExpect(content().string(containsString("Hỗ trợ học sinh")))
+                    .andExpect(content().string(containsString("01/12/2026 – 31/12/2026")))
+                    .andExpect(content().string(containsString("50.000 đồng")))
+                    .andExpect(content().string(containsString("BM-H01")))
+                    .andExpect(content().string(containsString("<details class=\"panel contribution-missing\">")))
+                    .andExpect(content().string(not(containsString("aria-label=\"Thu phí\""))));
+        }
+        verify(contributions, org.mockito.Mockito.times(3)).stats(eq(Contributions.StatsFilter.parse(
+                "KHUYEN_HOC", List.of(5L), LocalDate.of(2026, 12, 1), day, "BM-H01")), any(LocalDate.class));
+    }
+
+    @Test
+    void mergedContributionsKeepAdminReadOnlyAndDenyResidentAndTechnician() throws Exception {
+        when(contributions.stats(any(), any(LocalDate.class))).thenReturn(new Contributions.Stats(
+                BigDecimal.ZERO, 0, 0, List.of(), List.of(), LocalDate.of(2026, 12, 31)));
+        mvc.perform(get("/dong-gop").with(as(ADMIN)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Không có khoản góp trong phạm vi đã chọn.")))
+                .andExpect(content().string(not(containsString("Thiết lập quỹ / Mở đợt"))))
+                .andExpect(content().string(not(containsString("Duyệt yêu cầu góp tiền"))));
+        for (var role : List.of(AccountIdentity.Role.RESIDENT, AccountIdentity.Role.KY_THUAT_VIEN)) {
+            mvc.perform(get("/dong-gop").with(as(new AccountIdentity(9, "other", "Khác", role))))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     @Test

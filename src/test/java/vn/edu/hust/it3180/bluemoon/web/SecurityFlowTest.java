@@ -202,7 +202,7 @@ class SecurityFlowTest {
                 .andExpect(content().string(not(containsString("href=\"/cu-tru"))))
                 .andExpect(content().string(not(containsString("href=\"/khoan-thu\""))));
         mvc.perform(get("/thong-ke").session(session)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Thống kê đóng góp")));
+                .andExpect(content().string(containsString("Đóng góp tự nguyện")));
         for (String path : List.of("/cu-tru", "/api/cu-tru/nhan-khau", "/cu-tru/tai-khoan-cu-dan",
                 "/khoan-thu", "/khoan-thu/thiet-lap", "/thu-phi/nop-tien", "/thu-phi/dong-gop")) {
             mvc.perform(get(path).session(session)).andExpect(status().isForbidden());
@@ -257,7 +257,7 @@ class SecurityFlowTest {
     }
 
     @Test
-    void reportingRendersSelectedMonthAndTotals() throws Exception {
+    void overviewRendersSelectedMonthAndTotalsWithoutModuleCards() throws Exception {
         var session = loginAsOperator();
         var month = YearMonth.of(2026, 12);
         when(slips.populationAt(month.atDay(1))).thenReturn(new PaymentSlips.Population(8, 13));
@@ -267,8 +267,11 @@ class SecurityFlowTest {
                         BigDecimal.ZERO, BigDecimal.ZERO,
                         1, 1, 0, 1, 0, 0));
 
-        mvc.perform(get("/thong-ke").session(session).param("ky", "2026-12")).andExpect(status().isOk())
-                .andExpect(content().string(containsString("value=\"2026-12\"")))
+        mvc.perform(get("/").session(session).param("ky", "2026-12")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("class=\"report-toolbar\""))))
+                .andExpect(content().string(not(containsString("Xem tổng quan"))))
+                .andExpect(content().string(not(containsString("class=\"overview-grid\""))))
+                .andExpect(content().string(not(containsString("id=\"report-month\""))))
                 .andExpect(content().string(containsString("Tổng đã thu")))
                 .andExpect(content().string(containsString("1 phiếu chưa thu đủ")))
                 .andExpect(content().string(containsString("41%")))
@@ -291,7 +294,7 @@ class SecurityFlowTest {
         when(slips.reconcile(eq(month), any(LocalDate.class))).thenReturn(new PaymentSlips.Reconciliation(month,
                 4, new BigDecimal("450000"), new BigDecimal("1340000"), zero, new BigDecimal("320000"),
                 new BigDecimal("450000"), new BigDecimal("1340000"), 1, 3, 0, 0, 0, 0));
-        mvc.perform(get("/thong-ke").session(session).param("ky", "2026-12")).andExpect(status().isOk())
+        mvc.perform(get("/").session(session).param("ky", "2026-12")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("21%")))
                 .andExpect(content().string(containsString("2.110.000 đồng phải thu")))
                 .andExpect(content().string(containsString("1.660.000 đồng")))
@@ -300,18 +303,41 @@ class SecurityFlowTest {
         var empty = month.plusMonths(1);
         when(slips.reconcile(eq(empty), any(LocalDate.class))).thenReturn(new PaymentSlips.Reconciliation(empty,
                 0, zero, zero, zero, zero, zero, zero, 0, 0, 0, 0, 0, 0));
-        mvc.perform(get("/thong-ke").session(session).param("ky", "2027-01")).andExpect(status().isOk())
+        mvc.perform(get("/").session(session).param("ky", "2027-01")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Chưa phát sinh phí")));
     }
 
     @Test
     void reportingRejectsInvalidMonthsWithoutQueryingData() throws Exception {
         var session = loginAsOperator();
-        for (String month : new String[] {"", "2026-13", "0999-12", "+02026-12"}) {
-            mvc.perform(get("/thong-ke").session(session).param("ky", month)).andExpect(status().isBadRequest())
+        for (String route : new String[] {"/", "/thong-ke"}) {
+            for (String month : new String[] {"", "2026-13", "0999-12", "+02026-12"}) {
+                mvc.perform(get(route).session(session).param("ky", month)).andExpect(status().isBadRequest())
                     .andExpect(content().string(containsString("Chọn kỳ phí theo định dạng YYYY-MM.")));
+            }
         }
         verifyNoInteractions(slips);
+    }
+
+    @Test
+    void overviewDefaultsToCurrentMonthAndStatisticsRetainsDetailedReport() throws Exception {
+        var session = loginAsOperator();
+        var month = YearMonth.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        var zero = BigDecimal.ZERO;
+        when(slips.reconcile(eq(month), any(LocalDate.class))).thenReturn(new PaymentSlips.Reconciliation(month,
+                2, new BigDecimal("525000"), new BigDecimal("750000"), zero, zero, zero, zero, 1, 1, 0, 0, 0, 0));
+        when(slips.populationAt(month.atDay(1))).thenReturn(new PaymentSlips.Population(1, 3));
+        mvc.perform(get("/").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/thu-phi?ky=" + month + "&amp;trangThai=CO_TIEN_THU")))
+                .andExpect(content().string(containsString("class=\"report-metrics\"")))
+                .andExpect(content().string(containsString("525.000 đồng")));
+        mvc.perform(get("/thong-ke").session(session).param("ky", month.toString())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Báo cáo thu phí theo kỳ")))
+                .andExpect(content().string(containsString("525.000 đồng")))
+                .andExpect(content().string(containsString("750.000 đồng")))
+                .andExpect(content().string(containsString("/?ky=" + month)))
+                .andExpect(content().string(not(containsString("aria-label=\"Báo cáo\""))))
+                .andExpect(content().string(not(containsString("class=\"report-metrics\""))));
     }
 
     @Test

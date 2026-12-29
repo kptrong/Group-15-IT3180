@@ -64,6 +64,8 @@ class HouseholdControllerTest {
                 List.of(occupancy), List.of(head, member), billing));
 
         mvc.perform(get(HOUSEHOLDS).with(operator())).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/cu-tru/ho-khau/them\"")));
+        mvc.perform(get(HOUSEHOLDS + "/them").with(operator())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("name=\"headId\"")))
                 .andExpect(content().string(containsString("data-url=\"/api/cu-tru/nhan-khau\"")));
         mvc.perform(get(APARTMENTS).with(operator())).andExpect(status().isOk())
@@ -128,7 +130,7 @@ class HouseholdControllerTest {
         mvc.perform(post(HOUSEHOLDS).with(operator())).andExpect(status().isForbidden());
         mvc.perform(post(HOUSEHOLDS).with(operator()).with(csrf()).param("code", "BM-H01")
                         .param("apartmentId", "2").param("start", DATE.toString()))
-                .andExpect(redirectedUrl(HOUSEHOLDS)).andExpect(flash().attribute("error", "Hãy chọn chủ hộ."));
+                .andExpect(redirectedUrl(HOUSEHOLDS + "/them")).andExpect(flash().attribute("error", "Hãy chọn chủ hộ."));
         mvc.perform(post(HOUSEHOLDS).with(operator()).with(csrf()).param("code", "BM-H01")
                         .param("apartmentId", "2").param("headId", "5").param("start", DATE.toString()))
                 .andExpect(redirectedUrl(HOUSEHOLDS + "/1?asOf=2026-12-01"));

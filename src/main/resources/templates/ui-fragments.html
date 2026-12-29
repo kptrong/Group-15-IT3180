@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
+<svg th:fragment="icon(name)" class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <use th:href="@{/css/workspace-icons.svg} + '#' + ${name}"></use>
+</svg>
+<a th:fragment="brand(home)" class="brand" th:href="${home}" aria-label="BlueMoon, về trang chính">
+    <span class="brand-mark"><svg th:replace="~{ui-fragments :: icon('moon')}"></svg></span>
+    <span class="brand-copy"><strong>BLUE<span>MOON</span></strong><small>QUẢN LÝ CHUNG CƯ</small></span>
+</a>
+<footer th:fragment="sidebarFooter" class="sidebar-footer"><span>BlueMoon</span><span>IT3180 · Nhóm 15</span></footer>
+<header th:fragment="staffTopbar"
+        th:replace="~{ui-fragments :: topbar(${profile == null ? account.displayName : profile.displayName}, ${account.role.label()}, ${pageTitle ?: 'BlueMoon'}, ${account.role.name() == 'KY_THUAT_VIEN' ? '/ky-thuat/cong-viec' : '/'}, ${account.role.name() == 'NGHIEP_VU' ? '/thong-bao' : null}, ${managerNotificationCounts == null ? 0 : managerNotificationCounts.total()})}"></header>
+<header th:fragment="topbar(name, role, title, home, noticesPath, count)" class="topbar">
+    <div class="topbar-leading">
+        <button class="ui-icon-button sidebar-toggle" type="button" data-sidebar-toggle aria-label="Mở menu điều hướng" aria-controls="workspace-sidebar" aria-expanded="false" hidden><svg th:replace="~{ui-fragments :: icon('menu')}"></svg></button>
+        <nav class="workspace-breadcrumb" aria-label="Vị trí hiện tại"><a th:href="${home}" th:text="${role}"></a><svg th:replace="~{ui-fragments :: icon('chevron')}"></svg><span data-current-page th:text="${title}"></span></nav>
+        <div class="workspace-search" data-navigation-search hidden>
+            <label class="sr-only" for="navigation-search">Tìm chức năng trong menu</label>
+            <svg th:replace="~{ui-fragments :: icon('search')}"></svg>
+            <input id="navigation-search" type="search" placeholder="Tìm chức năng..." autocomplete="off" maxlength="80" aria-controls="navigation-results" aria-expanded="false">
+            <div class="navigation-results" id="navigation-results" aria-label="Kết quả tìm chức năng" hidden></div>
+        </div>
+    </div>
+    <div class="topbar-actions">
+        <a th:if="${noticesPath != null}" class="ui-icon-button topbar-notifications" th:href="${noticesPath}" aria-label="Mở thông báo">
+            <svg th:replace="~{ui-fragments :: icon('bell')}"></svg>
+            <span class="notification-count" th:if="${count != null and count > 0}" th:text="${count}" aria-label="Thông báo cần xem"></span>
+        </a>
+        <div class="account-summary"><span class="account-avatar" aria-hidden="true" data-account-avatar th:text="${#strings.isEmpty(name) ? 'BM' : #strings.substring(name,0,1)}">BM</span><div><span class="user-name" th:text="${name}"></span><small th:text="${role}"></small></div></div>
+        <form th:action="@{/dang-xuat}" method="post"><button class="button outline logout-button" type="submit" aria-label="Đăng xuất"><svg th:replace="~{ui-fragments :: icon('logout')}"></svg><span>Đăng xuất</span></button></form>
+    </div>
+</header>
+</body></html>

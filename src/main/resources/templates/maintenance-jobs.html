@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title th:text="|${pageTitle} · BlueMoon|"></title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">    <script th:src="@{/js/workspace.js}" defer></script>
+</head>
 <body class="workspace"><aside th:replace="~{maintenance-fragments :: sidebar}"></aside><div class="workspace-body"><header th:replace="~{maintenance-fragments :: topbar}"></header>
-<main class="workspace-content maintenance-content"><h1 th:text="${pageTitle}"></h1><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
-<section class="panel"><div class="maintenance-heading"><h2>Tra cứu công việc</h2><a th:if="${manager}" class="button primary" th:href="@{/thiet-bi/cong-viec/them}">Tạo lịch bảo trì</a></div>
+<main class="workspace-content maintenance-content"><div class="page-heading"><h1 th:text="${pageTitle}"></h1><a th:if="${manager}" class="button primary" th:href="@{/thiet-bi/cong-viec/them}">+ Tạo lịch bảo trì</a></div><nav th:replace="~{maintenance-fragments :: tabs}"></nav><div th:replace="~{maintenance-fragments :: messages}"></div>
+<section class="panel"><h2>Tra cứu công việc</h2>
 <p class="form-hint">Lịch và thời gian thực tế hiển thị theo giờ Việt Nam (UTC+7). Công việc quá giờ kết thúc dự kiến, chưa hoàn thành hoặc hủy, được đánh dấu quá hạn.</p>
 <form class="report-filter" method="get" th:action="${listPath}">
     <div><label for="job-from">Từ ngày</label><input id="job-from" type="date" name="from" th:value="${from}"></div><div><label for="job-to">Đến ngày</label><input id="job-to" type="date" name="to" th:value="${to}"></div>

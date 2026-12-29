@@ -4,6 +4,8 @@
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|${pageTitle} · BlueMoon|">Thu phí</title>
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
 <aside th:replace="~{payment-fragments :: sidebar}"></aside>
@@ -30,9 +32,9 @@
                     <tbody><tr th:each="home : ${homes}">
                         <td><a class="button outline" th:href="@{/thu-phi(ho=${home.code},ky=${ky})}" th:text="${home.code}"></a></td>
                         <td th:text="${home.apartment ?: '—'}"></td>
-                        <td th:text="|${#numbers.formatDecimal(home.due,1,'POINT',0,'COMMA')} đ|"></td>
-                        <td th:text="|${#numbers.formatDecimal(home.received,1,'POINT',0,'COMMA')} đ|"></td>
-                        <td th:text="|${#numbers.formatDecimal(home.due - home.received,1,'POINT',0,'COMMA')} đ|"></td>
+                        <td class="numeric" th:text="|${#numbers.formatDecimal(home.due,1,'POINT',0,'COMMA')} đ|"></td>
+                        <td class="numeric" th:text="|${#numbers.formatDecimal(home.received,1,'POINT',0,'COMMA')} đ|"></td>
+                        <td class="numeric" th:text="|${#numbers.formatDecimal(home.due - home.received,1,'POINT',0,'COMMA')} đ|"></td>
                         <td th:with="pct=${home.percent()}">
                             <span class="form-hint" th:if="${pct == null}">Chưa phát sinh</span>
                             <div class="fee-progress" th:unless="${pct == null}" th:classappend="${home.progressClass()}">

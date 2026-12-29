@@ -1,10 +1,7 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
 <th:block th:fragment="sidebar"><aside th:replace="~{staff-sidebar :: sidebar('thiet-bi')}"></aside></th:block>
-<header class="topbar" th:fragment="topbar">
-    <span class="user-name" th:text="${account.displayName}"></span>
-    <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form>
-</header>
+<header th:fragment="topbar" th:replace="~{ui-fragments :: staffTopbar}"></header>
 <nav class="sub-nav" th:if="${manager}" th:fragment="tabs" aria-label="Thiết bị và bảo trì">
     <a th:href="@{/thiet-bi}" th:aria-current="${section == 'devices' ? 'page' : null}">Thiết bị</a>
     <a th:href="@{/thiet-bi/lich-bao-tri}" th:aria-current="${section == 'schedule' ? 'page' : null}">Lịch bảo trì</a>
@@ -28,7 +25,7 @@
             <td><span th:text="${#temporals.format(item.start, 'dd/MM/yyyy HH:mm')}"></span><br><span th:text="${#temporals.format(item.end, 'dd/MM/yyyy HH:mm')}"></span></td>
             <td th:if="${manager}" th:text="${item.technicianName ?: 'Chưa phân công'}"></td>
             <td>
-                <span class="status-tag" th:text="${item.status.label()}"></span>
+                <span class="status-tag" th:classappend="${'status-' + item.status.name()}" th:text="${item.status.label()}"></span>
                 <strong th:if="${item.overdue(now)}" class="maintenance-late">Quá hạn</strong>
                 <small class="maintenance-progress" th:if="${manager and item.actualStart != null}"
                        th:text="|Bắt đầu ${#temporals.format(item.actualStart, 'dd/MM/yyyy HH:mm')}|"></small>

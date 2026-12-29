@@ -41,17 +41,18 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain webSecurity(HttpSecurity http, SessionRegistry sessions) throws Exception {
         return http.authorizeHttpRequests(rules -> rules
-                        .requestMatchers("/css/**", "/dang-nhap", "/dang-ky", "/kich-hoat", "/error").permitAll()
+                        .requestMatchers("/css/**", "/js/workspace.js", "/dang-nhap", "/dang-ky", "/kich-hoat", "/error").permitAll()
                         .requestMatchers("/tai-khoan", "/tai-khoan/**", "/cau-hinh").hasRole("CAP_TAI_KHOAN")
                         .requestMatchers("/ky-thuat", "/ky-thuat/**").hasRole("KY_THUAT_VIEN")
                         .requestMatchers("/ca-nhan", "/ca-nhan/**").hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU", "KY_THUAT_VIEN")
                         // Chỉ chia sẻ các báo cáo và đường dẫn đọc chi tiết của báo cáo.
-                        .requestMatchers(HttpMethod.GET, "/", "/thong-ke", "/thu-phi", "/thu-phi/doi-soat",
+                        .requestMatchers(HttpMethod.GET, "/", "/thong-ke", "/dong-gop", "/thu-phi", "/thu-phi/doi-soat",
                                 "/thu-phi/dong-gop/thong-ke", "/thu-phi/{id:\\d+}", "/thu-phi/{id:\\d+}/bien-lai/{reference}",
                                 "/khoan-thu/lich-su-sinh-phieu", "/khoan-thu/lich-su-sinh-phieu/{id:\\d+}")
                         .hasAnyRole("CAP_TAI_KHOAN", "NGHIEP_VU")
                         .requestMatchers(HttpMethod.POST, "/thu-phi/*/thu", "/thu-phi/dong-gop").denyAll()
-                        .requestMatchers("/cu-tru", "/cu-tru/**", "/api/cu-tru/**", "/js/resident-picker.js",
+                        .requestMatchers("/dong-gop/**", "/thong-bao", "/thong-bao/**",
+                                "/cu-tru", "/cu-tru/**", "/api/cu-tru/**", "/js/resident-picker.js",
                                 "/thiet-bi", "/thiet-bi/**", "/khoan-thu", "/khoan-thu/**", "/thu-phi", "/thu-phi/**")
                         .hasRole("NGHIEP_VU")
                         .requestMatchers(HttpMethod.GET, "/cu-dan", "/cu-dan/**", "/js/resident-payment.js").hasRole("RESIDENT")

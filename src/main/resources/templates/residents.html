@@ -4,23 +4,29 @@
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|${pageTitle} · BlueMoon|">Nhân khẩu</title>
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
 <aside th:replace="~{staff-sidebar :: sidebar('cu-tru')}"></aside>
 <div class="workspace-body">
     <header th:replace="~{residence-fragments :: topbar}"></header>
     <main class="workspace-content">
-        <h1>Nhân khẩu và hồ sơ cư trú</h1>
+        <div class="page-heading">
+            <div><h1 th:text="${creating ? 'Thêm nhân khẩu' : 'Nhân khẩu'}"></h1>
+                <p th:if="${!creating}">Tra cứu và quản lý hồ sơ cư dân trong chung cư.</p>
+                <p th:if="${creating}">Thông tin có dấu * là bắt buộc. Bạn có thể bổ sung thông tin khác sau.</p></div>
+            <a th:unless="${creating}" class="button primary" th:href="@{/cu-tru/nhan-khau/them}">+ Thêm nhân khẩu</a>
+            <a th:if="${creating}" class="button outline" th:href="@{/cu-tru/nhan-khau}">Về danh sách</a>
+        </div>
         <nav th:replace="~{residence-fragments :: tabs('residents')}"></nav>
-        <p class="intro">Tra cứu theo ID, họ tên, số định danh hoặc số điện thoại. Số định danh được chuẩn hóa chữ hoa và không được trùng.</p>
         <p class="notice success" role="status" th:if="${createdId != null}">
             Đã tạo hồ sơ nhân khẩu <strong th:text="|#${createdId}|"></strong>.
             <a th:href="@{/cu-tru/nhan-khau/{id}(id=${createdId})}">Mở hồ sơ chi tiết</a>
         </p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-        <div class="resident-layout">
-            <section class="panel">
-                <h2>Thêm nhân khẩu</h2>
+            <section class="panel management-form" th:if="${creating}">
+                <h2>Thông tin nhân khẩu</h2>
                 <form class="fields" method="post" th:action="@{/cu-tru/nhan-khau}">
                     <label for="name">Họ và tên <span aria-hidden="true">*</span></label>
                     <input id="name" name="name" maxlength="120" required th:value="${formName}"
@@ -58,17 +64,21 @@
                     <p id="note-error" class="field-error" role="alert"
                        th:if="${fieldErrors['note'] != null}" th:text="${fieldErrors['note']}"></p>
 
-                    <button class="button primary" type="submit">Tạo hồ sơ</button>
+                    <div class="form-actions"><button class="button primary" type="submit">Tạo hồ sơ</button>
+                        <a class="button outline" th:href="@{/cu-tru/nhan-khau}">Hủy</a></div>
                 </form>
             </section>
-            <section class="panel">
-                <h2>Danh sách nhân khẩu</h2>
-                <form class="search-form" method="get" th:action="@{/cu-tru/nhan-khau}">
-                    <label for="q">Tìm theo ID, họ tên, số định danh hoặc điện thoại</label>
-                    <div class="search-row"><input id="q" name="q" th:value="${query}" maxlength="120">
-                        <button class="button primary" type="submit">Tìm</button></div>
+            <section class="panel list-filter" th:unless="${creating}">
+                <form class="filter-form" method="get" th:action="@{/cu-tru/nhan-khau}">
+                    <div><label for="q">Tìm nhân khẩu</label><input id="q" name="q" th:value="${query}" maxlength="120"
+                        placeholder="ID, họ tên, số định danh hoặc điện thoại" type="search"></div>
+                    <div class="filter-actions"><button class="button primary" type="submit">Tìm kiếm</button>
+                        <a class="button outline" th:href="@{/cu-tru/nhan-khau}">Bỏ lọc</a></div>
                 </form>
-                <p class="form-hint" th:if="${#lists.isEmpty(residents)}">Chưa có kết quả phù hợp.</p>
+            </section>
+            <section class="panel list-results" th:unless="${creating}">
+                <div class="list-heading"><h2>Danh sách nhân khẩu</h2><span class="result-count" th:text="|${#lists.size(residents)} kết quả|"></span></div>
+                <div class="empty-state" th:if="${#lists.isEmpty(residents)}"><strong>Chưa có nhân khẩu phù hợp</strong><p>Thử đổi từ khóa hoặc thêm hồ sơ nhân khẩu mới.</p></div>
                 <div class="table-wrap" th:unless="${#lists.isEmpty(residents)}">
                     <table class="resident-table">
                         <thead><tr><th>ID</th><th>Họ tên</th><th>Số định danh</th><th>Ngày sinh</th><th>Thao tác</th></tr></thead>
@@ -76,7 +86,7 @@
                             <td th:text="${resident.id}"></td>
                             <td class="resident-name" th:text="${resident.name}"></td>
                             <td class="resident-identity" th:text="${resident.identityNumber ?: '—'}"></td>
-                            <td th:text="${resident.birthDate ?: '—'}"></td>
+                            <td th:text="${resident.birthDate == null ? '—' : #temporals.format(resident.birthDate,'dd/MM/yyyy')}"></td>
                             <td>
                                 <a class="button outline" th:href="@{/cu-tru/nhan-khau/{id}(id=${resident.id})}"
                                    th:aria-label="|Mở hồ sơ của ${resident.name}|">Mở hồ sơ</a>
@@ -85,7 +95,6 @@
                     </table>
                 </div>
             </section>
-        </div>
     </main>
 </div>
 </body></html>

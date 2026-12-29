@@ -8,7 +8,7 @@ BlueMoon giúp Ban quản lý theo dõi cư trú, lập phiếu phí, đối so�
 
 ![Thống kê tháng 12/2026 của Ban quản lý với một hộ, đã thu 525.000 đồng, đạt 41% và còn 750.000 đồng](docs/evidence/thong-ke-bluemoon.png)
 
-*Ảnh chụp từ [kịch bản căn 302](#demo). Chọn **Tổng đã thu** hoặc **Còn phải thu** để mở danh sách phiếu tương ứng trong cùng kỳ.*
+*Ảnh chụp từ [kịch bản căn 302](#demo). Bốn chỉ số hiện nằm tại **Tổng quan**. Chọn **Tổng đã thu** hoặc **Còn phải thu** để mở danh sách phiếu tương ứng trong cùng kỳ.*
 
 > [!NOTE]
 > BlueMoon mô phỏng chuyển khoản bằng QR. Mã chỉ chứa thông tin minh họa. Hãy dùng dữ liệu giả khi trình diễn và không chuyển tiền thật.
@@ -156,7 +156,7 @@ Cả hai nhóm cần khai **số định danh** gồm 6–20 ký tự chữ cái
 <a id="demo"></a>
 ## 4. Demo căn 302 từ lập hộ đến đối soát
 
-Dùng database mới để số liệu khớp ảnh đầu trang. Nếu đã có dữ liệu riêng, hãy chọn mã hộ và mã căn chưa sử dụng. Các thẻ **Thống kê** tính trên toàn bộ chung cư trong tháng đã chọn.
+Dùng database mới để số liệu khớp ảnh đầu trang. Nếu đã có dữ liệu riêng, hãy chọn mã hộ và mã căn chưa sử dụng. **Tổng quan** hiển thị bốn thẻ chỉ số, mặc định theo tháng hiện tại. Bên dưới, ban quản lý có khối **Việc cần xử lý** với số lượng và liên kết tới năm danh sách: duyệt gửi xe, duyệt tài khoản, duyệt nộp tiền (gồm góp quỹ), phản hồi kỹ thuật viên chưa đọc và phản ánh chưa xử lý xong. Số lượng dùng chung với mục **Thông báo**, tính các yêu cầu hiện tại trên toàn hệ thống và không phụ thuộc kỳ phí. Mục có số lượng bằng 0 được ẩn; khi không có yêu cầu, hiển thị thông báo trống. Trang **Thống kê** có bộ chọn kỳ và bảng chi tiết; chọn **Xem các chỉ số tại Tổng quan** để xem bốn thẻ cho kỳ đó.
 
 ### Lập hộ và sinh hai phiếu
 
@@ -177,9 +177,9 @@ Dùng database mới để số liệu khớp ảnh đầu trang. Nếu đã có
 
 1. Đăng ký tài khoản **Cư dân** với số định danh `990000000001`. Ban quản lý đối chiếu hộ `BM-H01`, cấp tên `cd302` và chuyển mã kích hoạt.
 2. Sau khi kích hoạt, cư dân vào **Phiếu phí của tôi**, mở phiếu quản lý và gửi yêu cầu nộp **30.000 đồng** bằng tiền mặt.
-3. Ban quản lý vào **Thu phí → Duyệt nộp tiền**, kiểm tra yêu cầu rồi bấm **Duyệt**. Phiếu quản lý còn **495.000 đồng**.
+3. Ban quản lý vào **Thông báo → Duyệt nộp tiền**, kiểm tra yêu cầu rồi bấm **Duyệt**. Phiếu quản lý còn **495.000 đồng**.
 4. Cư dân gửi tiếp **495.000 đồng**. Sau khi Ban quản lý duyệt, phiếu quản lý đã thu đủ. Mở **Biên lai** để xem từng lần thu và chọn **In / Lưu PDF**.
-5. Ban quản lý vào **Thống kê**, chọn kỳ **12/2026** và bấm **Xem thống kê**. Đối chiếu với bảng dưới đây.
+5. Ban quản lý vào **Thống kê**, chọn kỳ **12/2026**, bấm **Xem thống kê** rồi **Xem các chỉ số tại Tổng quan**. Đối chiếu với bảng dưới đây.
 
 | Mốc | Tổng đã thu | Tỷ lệ thu | Còn phải thu |
 | --- | ---: | ---: | ---: |
@@ -194,8 +194,7 @@ Dùng database mới để số liệu khớp ảnh đầu trang. Nếu đã có
 
 - **Chuyển khoản.** Trên phiếu còn dư, chọn **Chuyển khoản**, nhập số tiền và bấm **Tạo mã QR**. Nhập nội dung rồi gửi. Ban quản lý đối chiếu mã tham chiếu và nội dung ở **Duyệt nộp tiền**. Chỉ thao tác duyệt mới làm giảm số dư.
 - **Yêu cầu chờ duyệt.** Mỗi phiếu có tối đa một yêu cầu đang chờ. Cư dân có thể hủy yêu cầu của mình hoặc nộp cho phiếu khác. Khi bị từ chối, xem lý do trong lịch sử. Duyệt lại cùng yêu cầu không ghi thêm tiền.
-- **Góp quỹ.** Ban quản lý vào **Khoản thu → Thiết lập khoản thu**. Tạo quỹ `KHUYEN_HOC` (Khuyến học), mở đợt `KH-01` (Hỗ trợ học sinh) với khoảng ngày chứa ngày thử. Cư dân vào **Góp quỹ** và gửi 50.000 đồng. Sau khi duyệt, **Thống kê đóng góp** có một khoản thực góp. Hộ chưa góp không phát sinh nợ. Mỗi hộ góp tối đa một lần mỗi đợt.
-- **Quản lý phiếu.** Ban quản lý vào **Thu phí → Quản lý phiếu** để sửa hoặc hủy kèm lý do. Khi có yêu cầu chờ duyệt, cả hai thao tác bị khóa. Phiếu đã thu một phần không thể hủy và số tiền sau điều chỉnh phải lớn hơn số đã nhận. Phiếu đã thu đủ chỉ cho ghi sai lệch để đối soát.
+- **Góp quỹ.** Ban quản lý vào **Đóng góp tự nguyện → Quỹ & đợt đóng góp** (`/dong-gop/thiet-lap`), bấm **Mở đợt đóng góp**. Chọn quỹ đã có hoặc **Tạo quỹ mới** để nhập mã `KHUYEN_HOC` và tên Khuyến học; mở đợt `KH-01` (Hỗ trợ học sinh) với khoảng ngày chứa ngày thử và mức gợi ý 50.000 đồng. Bấm **Lưu và mở đợt** để lưu quỹ mới cùng đợt trong một transaction. Phần quỹ/đợt đã tách khỏi **Khoản thu → Thiết lập khoản thu**. Cư dân vào **Góp quỹ** và gửi 50.000 đồng. Duyệt tại **Thông báo → Duyệt nộp tiền**, sau đó vào tab **Theo dõi đóng góp** (`/dong-gop`) để xem tổng thực nhận, số lượt, số hộ và chi tiết. Lọc theo quỹ, một hoặc nhiều đợt, ngày thu và mã hộ; chọn đợt để xem thời gian, mức gợi ý, trạng thái. Phần **Hộ chưa tham gia** có thể mở rộng và không phải công nợ. Mỗi hộ góp tối đa một lần mỗi đợt. Hai đường dẫn cũ `/thu-phi/dong-gop` và `/thu-phi/dong-gop/thong-ke` vẫn mở trang theo dõi và giữ bộ lọc. Quản trị viên chỉ xem báo cáo, không được mở đợt; kỹ thuật viên và cư dân không truy cập dữ liệu tổng hợp toàn chung cư.
 
 </details>
 
@@ -204,7 +203,7 @@ Dùng database mới để số liệu khớp ảnh đầu trang. Nếu đã có
 
 Khởi động với `demo` ít nhất một lần trên database đang dùng. Thực hiện sau khi đối chiếu bảng trên vì các phiếu mới sẽ thay đổi tổng tháng.
 
-- **Gửi xe.** Cư dân gửi yêu cầu, Ban quản lý vào **Cư trú → Yêu cầu gửi xe** để duyệt ngày bắt đầu thực tế. Có thể đăng ký trực tiếp ở **Cư trú → Gửi xe**. Tại đây cũng có thể cấp, khóa, cấp lại thẻ và ngừng gửi.
+- **Gửi xe.** Cư dân gửi yêu cầu, Ban quản lý vào **Thông báo → Duyệt gửi xe** để duyệt ngày bắt đầu thực tế. Có thể đăng ký trực tiếp ở mục **Gửi xe** trên thanh menu bên trái. Tại đây cũng có thể cấp, khóa, cấp lại thẻ và ngừng gửi. Mục **Cư trú** chỉ gồm **Nhân khẩu**, **Căn hộ**, **Hộ khẩu**.
 - **Tính tiền.** Sinh mã `XE` kỳ 12/2026 cho hộ có hai xe máy và một ô tô đang gửi. Với giá mẫu, một phiếu có giá trị **2 × 70.000 + 1.200.000 = 1.340.000 đồng**. Xe có hiệu lực ít nhất một ngày trong tháng được tính đủ tháng theo đơn giá ngày 01. Xe có ngày cuối còn gửi là 30/11 được loại khỏi tháng 12.
 - **Thu hộ.** Tại **Khoản thu → Thiết lập khoản thu**, nhập các thông báo dưới đây cho hộ `BM-H01`, kỳ 12/2026. Mỗi số tiền lấy từ thông báo của nhà cung cấp theo hộ và kỳ.
 
@@ -214,7 +213,7 @@ Khởi động với `demo` ít nhất một lần trên database đang dùng. T
 | `B4-NCC-NUOC` | `NUOC` | `N-302-1226` | 120.000 đồng |
 | `B4-NCC-NET` | `NET` | `I-302-1226` | 200.000 đồng |
 
-Để thử sinh bù, nhập mã hộ chưa khớp cho dòng điện. Sinh phiếu tháng với ô mã phí để trống. Nước và internet được lập trước. Đối chiếu dòng điện với đúng hộ rồi sinh lại. Chỉ phát sinh thêm phiếu điện. Sau khi duyệt đủ tiền điện, **Đối soát** hiển thị thu hộ đã nhận **450.000 đồng** và thu hộ còn lại **320.000 đồng**.
+Để thử sinh bù, nhập mã hộ chưa khớp cho dòng điện. Sinh phiếu tháng với ô mã phí để trống. Nước và internet được lập trước. Đối chiếu dòng điện với đúng hộ rồi sinh lại. Chỉ phát sinh thêm phiếu điện. Sau khi duyệt đủ tiền điện, mở mục **Đối soát** trên thanh bên trái để xem thu hộ đã nhận **450.000 đồng** và thu hộ còn lại **320.000 đồng**. Trang **Thống kê** chỉ giữ báo cáo chi tiết, không lặp lại liên kết Đóng góp tự nguyện trong vùng nội dung.
 
 </details>
 
@@ -222,10 +221,20 @@ Khởi động với `demo` ít nhất một lần trên database đang dùng. T
 <summary>Thử phản ánh, bảo trì và thông báo</summary>
 
 1. Cấp và kích hoạt một tài khoản kỹ thuật viên, ví dụ `kt01`.
-2. Cư dân tạo phản ánh về vòi nước rò ở căn 302. Ban quản lý mở **Cư trú → Phản ánh**, phân loại và chọn **Giao việc**.
+2. Cư dân tạo phản ánh về vòi nước rò ở căn 302. Ban quản lý mở **Thông báo → Phản ánh**, phân loại và chọn **Giao việc**.
 3. Nhập lịch và chọn kỹ thuật viên. Với bảo trì định kỳ, Ban quản lý có thể lập công việc cho thiết bị tại **Thiết bị & bảo trì**.
 4. Kỹ thuật viên mở **Công việc của tôi**, bấm **Xác nhận đang làm việc**, nhập kết quả rồi **Xác nhận hoàn thành**.
-5. Ban quản lý kiểm tra nhật ký, phản hồi cho cư dân và đóng phản ánh. Cư dân xem kết quả trong **Phản ánh** và **Thông báo**.
+5. Ban quản lý vào **Thông báo → Phản hồi kỹ thuật viên** để xem xác nhận bắt đầu và kết quả hoàn thành, mở chi tiết công việc để kiểm tra nhật ký, rồi phản hồi cho cư dân và đóng phản ánh. Cư dân xem kết quả trong **Phản ánh** và **Thông báo**.
+
+Mục **Thông báo** (`/thong-bao`) mở thẳng **Duyệt gửi xe**; hàng nút phía trên cho chuyển giữa năm nhóm. Mỗi nhóm có số lượng, cạnh mục **Thông báo** trên menu là tổng của năm nhóm:
+
+- **Duyệt gửi xe:** yêu cầu đang chờ duyệt.
+- **Duyệt tài khoản:** đơn cư dân và kỹ thuật viên đang chờ; không tính đơn Ban quản lý do quản trị viên duyệt.
+- **Duyệt nộp tiền:** tổng yêu cầu nộp phí và góp quỹ đang chờ, không tính bản nháp/đã hủy/đã xử lý. Đếm toàn bộ dù danh sách phiếu phí chỉ tải 100 yêu cầu mỗi lần.
+- **Phản hồi kỹ thuật viên:** các xác nhận bắt đầu và kết quả hoàn thành chưa được tài khoản quản lý hiện tại đánh dấu đã đọc. Mỗi sự kiện tính một thông báo. Bấm **Đánh dấu đã đọc** để giảm số; vẫn xem được nội dung và lịch sử, không ảnh hưởng quản lý khác. Phản hồi cũ cũng được tính chưa đọc nếu chưa có dấu đọc.
+- **Phản ánh:** mục mới và đang xử lý; kết thúc xử lý mới giảm số.
+
+Số lượng cập nhật khi tải trang hoặc sau khi xử lý rồi chuyển về danh sách, chưa tự đẩy theo thời gian thực. Flyway tự chạy migration **V16** để lưu dấu đọc phản hồi kỹ thuật viên. Quản trị viên vẫn duyệt Ban quản lý tại **Quản lý tài khoản**.
 
 </details>
 
@@ -332,6 +341,14 @@ BlueMoon dựng HTML phía máy chủ bằng Thymeleaf. Ví dụ, khi người d
 | [Cấu hình](src/main/resources/application.properties) · [Biến môi trường](.env.example) | Cổng HTTP, phiên đăng nhập, kết nối MySQL và lịch sinh phiếu. |
 | [Migration](src/main/resources/db/migration) | Khi thay đổi schema, thêm phiên bản Flyway mới và giữ nguyên các tệp đã áp dụng. |
 | [Kiểm thử](src/test/java/vn/edu/hust/it3180/bluemoon) | JUnit, MockMvc và kiểm thử tích hợp MySQL. |
+
+Giao diện sau đăng nhập dùng chung [workspace.css](src/main/resources/static/css/workspace.css), [ui-fragments.html](src/main/resources/templates/ui-fragments.html) và [workspace.js](src/main/resources/static/js/workspace.js). Menu chia nhóm, biểu tượng và trạng thái đang chọn thống nhất cho quản trị viên, ban quản lý, kỹ thuật viên và cư dân; mỗi vai trò giữ đúng các đường dẫn được phép. Thanh trên lấy tên và vai trò thực của tài khoản; chuông thông báo dẫn đến danh sách tương ứng. Ô **Tìm chức năng** tìm trong menu hiện tại, hỗ trợ gõ không dấu; không phải tra cứu dữ liệu cư dân hoặc tìm kiếm toàn database.
+
+Các danh sách **Nhân khẩu**, **Căn hộ**, **Hộ khẩu** và **Gửi xe** hiển thị trên toàn chiều ngang, có nút thêm mới ở đầu trang, bộ lọc và vùng kết quả riêng. Form thêm mới nằm tại `/cu-tru/nhan-khau/them`, `/cu-tru/can-ho/them`, `/cu-tru/ho-khau/them` và `/cu-tru/phuong-tien/them`. Tab **Quỹ & đợt đóng góp** có danh sách đợt và nút mở form riêng tại `/dong-gop/thiet-lap/them`. Khi nhập sai, form giữ dữ liệu đã nhập; khi lưu thành công, ứng dụng trở về danh sách hoặc chi tiết theo luồng nghiệp vụ. Đường POST lưu dữ liệu, CSRF và quyền ban quản lý được giữ nguyên. Ngày hiển thị theo `dd/MM/yyyy`; bảng tiền có cột căn phải. CSS dùng chung các trạng thái thành công, chờ xử lý, đang thực hiện và ngừng hoạt động, đồng thời giữ viền đỏ cho ô nhập có lỗi.
+
+Trên màn hình nhỏ, bấm nút menu để mở thanh bên và nhấn **Esc** hoặc vùng nền để đóng. Bộ chọn đợt đóng góp cho phép đánh dấu nhiều đợt rồi áp dụng bộ lọc. CSS, JavaScript và biểu tượng đều lưu trong repo, không phụ thuộc CDN. Các trang đăng nhập/cấp tài khoản/kích hoạt vẫn dùng bộ giao diện công khai đã có; biên lai giữ chức năng in/PDF. Khi thay giao diện, dừng ứng dụng, chạy lại `mvn spring-boot:run` rồi **Ctrl+F5** để tránh template/CSS cũ.
+
+Kiểm thử giao diện riêng: `mvn "-Dtest=WorkspacePresentationTest" test`. Có thể thêm `"-Dbluemoon.ui.preview=true"` để xuất các bản HTML dùng dữ liệu kiểm thử vào `target/ui-preview`, gồm bốn vai trò, đóng góp và danh sách/form Nhân khẩu, Gửi xe. Các trang thử chỉ có trong bộ kiểm thử, không tạo route hoặc dữ liệu demo trên ứng dụng thật. Kiểm thử giao diện này không thay thế nghiệm thu các luồng trên MySQL.
 
 <details>
 <summary>Cấu hình bổ sung và nâng cấp từ bản cũ</summary>

@@ -3,20 +3,24 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Hộ khẩu · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
     <script th:src="@{/js/resident-picker.js}" defer></script>
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
 <aside th:replace="~{residence-fragments :: sidebar}"></aside>
 <div class="workspace-body">
     <header th:replace="~{residence-fragments :: topbar}"></header>
     <main class="workspace-content">
-        <h1>Hộ khẩu</h1>
+        <div class="page-heading"><div><h1 th:text="${creating ? 'Thêm hộ khẩu' : 'Hộ khẩu'}"></h1>
+            <p th:text="${creating ? 'Chọn căn hộ và nhân khẩu làm chủ hộ để bắt đầu hồ sơ cư trú.' : 'Quản lý hộ gia đình và tra cứu cư trú theo thời điểm.'}"></p></div>
+            <a th:unless="${creating}" class="button primary" th:href="@{/cu-tru/ho-khau/them}">+ Thêm hộ khẩu</a>
+            <a th:if="${creating}" class="button outline" th:href="@{/cu-tru/ho-khau}">Về danh sách</a></div>
         <nav th:replace="~{residence-fragments :: tabs('households')}"></nav>
         <div th:replace="~{residence-fragments :: messages}"></div>
-        <div class="resident-layout">
-            <section class="panel">
-                <h2>Thêm hộ khẩu</h2>
-                <p th:if="${#lists.isEmpty(apartments)}"><a th:href="@{/cu-tru/can-ho}">Thêm căn hộ</a> để tạo hộ khẩu.</p>
+            <section class="panel management-form" th:if="${creating}">
+                <h2>Thông tin hộ khẩu</h2>
+                <p th:if="${#lists.isEmpty(apartments)}"><a th:href="@{/cu-tru/can-ho/them}">Thêm căn hộ</a> để tạo hộ khẩu.</p>
                 <form class="fields" method="post" th:action="@{/cu-tru/ho-khau}" th:unless="${#lists.isEmpty(apartments)}">
                     <label for="code">Mã hộ</label><input id="code" name="code" maxlength="32" required th:value="${form?.code}">
                     <label for="apartmentId">Căn hộ</label>
@@ -29,32 +33,33 @@
                     <label for="start">Ngày bắt đầu cư trú</label>
                     <input id="start" name="start" type="date" required th:value="${form?.start ?: today}">
                     <label for="note">Ghi chú</label><input id="note" name="note" maxlength="255" th:value="${form?.note}">
-                    <button class="button primary" type="submit">Tạo hộ khẩu</button>
+                    <div class="form-actions"><button class="button primary" type="submit">Tạo hộ khẩu</button>
+                        <a class="button outline" th:href="@{/cu-tru/ho-khau}">Hủy</a></div>
                 </form>
             </section>
-            <section class="panel">
-                <h2>Danh sách hộ khẩu</h2>
-                <form class="search-form" method="get" th:action="@{/cu-tru/ho-khau}">
-                    <label for="lookupCode">Tra theo mã hộ</label>
-                    <input id="lookupCode" name="maHo" maxlength="32" required th:value="${lookupCode}">
-                    <label for="lookupDate">Ngày tra cứu</label>
-                    <div class="search-row">
-                        <input id="lookupDate" name="asOf" type="date" required th:value="${lookupDate}">
-                        <button class="button outline" type="submit">Tra cứu</button>
-                    </div>
-                    <p class="form-hint" role="alert" th:if="${lookupError != null}" th:text="${lookupError}"></p>
+            <section class="panel list-filter" th:unless="${creating}">
+                <form class="filter-form lookup-filter" method="get" th:action="@{/cu-tru/ho-khau}">
+                    <div><label for="lookupCode">Tra theo mã hộ</label>
+                        <input id="lookupCode" name="maHo" maxlength="32" required th:value="${lookupCode}" placeholder="Ví dụ: BM-H01"></div>
+                    <div><label for="lookupDate">Ngày tra cứu</label>
+                        <input id="lookupDate" name="asOf" type="date" required th:value="${lookupDate}"></div>
+                    <div class="filter-actions"><button class="button primary" type="submit">Tra cứu</button>
+                        <a class="button outline" th:href="@{/cu-tru/ho-khau}">Tất cả hộ</a></div>
                 </form>
-                <p class="form-hint" th:if="${#lists.isEmpty(households)}">Chưa có hộ khẩu.</p>
+                <p class="notice error" role="alert" th:if="${lookupError != null}" th:text="${lookupError}"></p>
+            </section>
+            <section class="panel list-results" th:unless="${creating}">
+                <div class="list-heading"><h2>Danh sách hộ khẩu</h2><span class="result-count" th:text="|${#lists.size(households)} kết quả|"></span></div>
+                <div class="empty-state" th:if="${#lists.isEmpty(households)}"><strong>Chưa có hộ khẩu</strong><p>Thêm hộ khẩu để liên kết chủ hộ với căn hộ.</p></div>
                 <div class="table-wrap" th:unless="${#lists.isEmpty(households)}">
                     <table><thead><tr><th>Mã hộ</th><th>Ghi chú</th></tr></thead>
                         <tbody><tr th:each="household : ${households}">
                             <td><a th:href="@{/cu-tru/ho-khau/{id}(id=${household.id})}" th:text="${household.code}"></a></td>
-                            <td th:text="${household.note ?: '—'}"></td>
+                            <td class="wrap" th:text="${household.note ?: '—'}"></td>
                         </tr></tbody>
                     </table>
                 </div>
             </section>
-        </div>
     </main>
 </div>
 </body></html>

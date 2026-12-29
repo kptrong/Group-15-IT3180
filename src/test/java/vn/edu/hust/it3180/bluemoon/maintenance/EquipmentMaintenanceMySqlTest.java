@@ -95,6 +95,9 @@ class EquipmentMaintenanceMySqlTest {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/ky-thuat/cong-viec").with(as(second))).andExpect(status().isOk())
                 .andExpect(content().string(containsString("TB-TM-01")));
+        var notifications = new vn.edu.hust.it3180.bluemoon.notification.ManagerNotifications(source);
+        long unreadBefore = notifications.counts(manager).technicians();
+        long otherUnreadBefore = notifications.counts(operator).technicians();
         mvc.perform(post("/ky-thuat/cong-viec/"+id+"/bat-dau").with(as(second)).with(csrf()).param("version","1"))
                 .andExpect(flash().attributeExists("success"));
         assertThat(service.deviceDetail(manager,lift).device().status()).isEqualTo(DeviceStatus.DANG_BAO_TRI);
@@ -108,6 +111,26 @@ class EquipmentMaintenanceMySqlTest {
         assertThat(detail.job().actualEnd()).isEqualTo(eight);
         assertThat(detail.events()).extracting(Event::action).containsExactly("TAO_LICH","DOI_LICH_PHAN_CONG","BAT_DAU","HOAN_THANH");
         assertThat(detail.events().get(1).detail()).contains("KT01","KT02");
+        var responses = service.technicianResponses(manager).stream().filter(item -> item.jobId() == id).toList();
+        assertThat(responses).extracting(TechnicianResponse::action).containsExactly("HOAN_THANH", "BAT_DAU");
+        assertThat(responses.get(0).detail()).isEqualTo(result);
+        assertThat(responses.get(0).at()).isEqualTo(eight);
+        assertThat(responses.get(0).technician()).isEqualTo(second.displayName());
+        assertThatThrownBy(() -> service.technicianResponses(second)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> service.technicianResponses(admin)).isInstanceOf(SecurityException.class);
+        assertThat(notifications.counts(manager).technicians()).isEqualTo(unreadBefore + 2);
+        for (var response : responses) {
+            notifications.markResponseRead(manager, response.eventId());
+            notifications.markResponseRead(manager, response.eventId());
+        }
+        assertThat(notifications.counts(manager).technicians()).isEqualTo(unreadBefore);
+        assertThat(notifications.counts(operator).technicians()).isEqualTo(otherUnreadBefore + 2);
+        assertThat(notifications.readResponseIds(manager)).containsAll(responses.stream().map(TechnicianResponse::eventId).toList());
+        assertThat(service.technicianResponses(manager).stream().filter(item -> item.jobId() == id).count()).isEqualTo(2);
+        assertThatThrownBy(() -> notifications.markResponseRead(second, responses.get(0).eventId()))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> notifications.markResponseRead(manager, detail.events().get(0).id()))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(service.deviceDetail(manager,lift).device().status()).isEqualTo(DeviceStatus.DANG_HOAT_DONG);
         mvc.perform(get("/thiet-bi/cong-viec/"+id).with(as(manager))).andExpect(status().isOk())
                 .andExpect(content().string(containsString(result))).andExpect(content().string(containsString("28/12/2026 08:00:00")));

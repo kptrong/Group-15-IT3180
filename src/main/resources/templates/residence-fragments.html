@@ -1,18 +1,11 @@
 <!doctype html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
 <th:block th:fragment="sidebar"><aside th:replace="~{staff-sidebar :: sidebar('cu-tru')}"></aside></th:block>
-<header class="topbar" th:fragment="topbar">
-    <span class="user-name" th:text="${account.displayName}">Ban quản trị</span>
-    <a class="button outline" th:href="@{/ca-nhan}">Hồ sơ cá nhân</a>
-    <form th:action="@{/dang-xuat}" method="post"><button class="button outline" type="submit">Đăng xuất</button></form>
-</header>
+<header th:fragment="topbar" th:replace="~{ui-fragments :: staffTopbar}"></header>
 <nav class="sub-nav" aria-label="Điều hướng cư trú" th:fragment="tabs(current)">
     <a th:href="@{/cu-tru/nhan-khau}" th:attr="aria-current=${current == 'residents' ? 'page' : null}">Nhân khẩu</a>
     <a th:href="@{/cu-tru/can-ho}" th:attr="aria-current=${current == 'apartments' ? 'page' : null}">Căn hộ</a>
     <a th:href="@{/cu-tru/ho-khau}" th:attr="aria-current=${current == 'households' ? 'page' : null}">Hộ khẩu</a>
-    <a th:href="@{/cu-tru/phuong-tien}" th:attr="aria-current=${current == 'parking' ? 'page' : null}">Gửi xe</a>
-    <a th:href="@{/cu-tru/yeu-cau-gui-xe}" th:attr="aria-current=${current == 'parking-requests' ? 'page' : null}">Yêu cầu gửi xe</a>
-    <a th:href="@{/cu-tru/phan-anh}" th:attr="aria-current=${current == 'feedback' ? 'page' : null}">Phản ánh</a>
 </nav>
 <div th:fragment="messages">
     <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
@@ -34,7 +27,7 @@
     </form>
 </details>
 <div th:fragment="residentPicker(field, household, caption)" data-resident-picker
-     th:attr="data-url=@{/api/cu-tru/nhan-khau},data-household-id=${household}">
+     th:attr="data-url=@{/api/cu-tru/nhan-khau},data-household-id=${household},data-selected-id=${field == 'headId' ? form?.headId : null}">
     <div class="fields">
         <label th:for="${field + '-query'}">Tìm theo tên, số định danh hoặc điện thoại</label>
         <div class="search-row">

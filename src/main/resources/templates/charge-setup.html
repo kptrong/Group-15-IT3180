@@ -24,7 +24,7 @@
             </div>
             <button type="submit" class="button primary">Lưu đơn giá</button>
         </form>
-        <p class="form-hint">TV05 áp dụng đơn giá có hiệu lực vào ngày đầu tháng. Ngày hết hiệu lực là ngày đầu tiên ngừng áp dụng.</p>
+        <p class="form-hint">Áp dụng đơn giá có hiệu lực tại ngày đầu kỳ. Ngày hết hiệu lực là ngày đầu tiên ngừng áp dụng.</p>
         <ul class="request-list">
             <li th:each="option : ${rateOptions}">
                 <div class="request-details">
@@ -36,8 +36,8 @@
                             <tbody>
                             <tr th:each="rate : ${option.history}">
                                 <td th:text="${#numbers.formatDecimal(rate.amount, 1, 'POINT', 4, 'COMMA')}"></td>
-                                <td th:text="${rate.start}"></td>
-                                <td th:text="${rate.end ?: 'Chưa xác định'}"></td>
+                                <td th:text="${#temporals.format(rate.start,'dd/MM/yyyy')}"></td>
+                                <td th:text="${rate.end == null ? 'Chưa xác định' : #temporals.format(rate.end,'dd/MM/yyyy')}"></td>
                             </tr>
                             </tbody>
                         </table>
@@ -74,8 +74,8 @@
                 <thead><tr><th scope="col">Kỳ tháng</th><th scope="col">Hạn nộp mặc định</th><th scope="col">Thao tác</th></tr></thead>
                 <tbody>
                 <tr th:each="period : ${periods}">
-                    <td th:text="${period.month}"></td>
-                    <td th:text="${period.dueDate()}"></td>
+                    <td th:text="${#temporals.format(period.month,'MM/yyyy')}"></td>
+                    <td th:text="${#temporals.format(period.dueDate(),'dd/MM/yyyy')}"></td>
                     <td><a th:href="@{/khoan-thu(month=${period.month.toString()})}">Chọn kỳ để sinh phiếu</a></td>
                 </tr>
                 </tbody>
@@ -83,52 +83,6 @@
         </div>
     </section>
 
-    <section id="dot-dong-gop" class="panel">
-        <h2>Đợt đóng góp tự nguyện</h2>
-        <p class="notice success" role="status" th:if="${campaignSuccess != null}" th:text="${campaignSuccess}"></p>
-        <p class="notice error" role="alert" th:if="${campaignError != null}" th:text="${campaignError}"></p>
-        <form class="fields" method="post" th:action="@{/khoan-thu/thiet-lap/dot-dong-gop}">
-            <label for="fund-code">Mã quỹ</label>
-            <input id="fund-code" name="fundCode" list="fund-options" maxlength="32" required th:value="${campaignForm?.fundCode}">
-            <datalist id="fund-options">
-                <option th:each="fund : ${funds}" th:value="${fund.code}" th:label="${fund.name}"></option>
-            </datalist>
-            <label for="fund-name">Tên quỹ (nếu tạo quỹ mới)</label>
-            <input id="fund-name" name="fundName" maxlength="120" th:value="${campaignForm?.fundName}">
-            <label for="batch-code">Mã đợt</label>
-            <input id="batch-code" name="batchCode" maxlength="40" required th:value="${campaignForm?.batchCode}">
-            <label for="batch-name">Tên đợt</label>
-            <input id="batch-name" name="batchName" maxlength="120" required th:value="${campaignForm?.batchName}">
-            <label for="batch-purpose">Mục đích (tùy chọn)</label>
-            <input id="batch-purpose" name="purpose" maxlength="255" th:value="${campaignForm?.purpose}">
-            <label for="batch-start">Ngày mở</label>
-            <input id="batch-start" name="start" type="date" min="1000-01-01" max="9999-12-31" required
-                   th:value="${campaignForm?.start}">
-            <label for="batch-end">Ngày kết thúc</label>
-            <input id="batch-end" name="end" type="date" min="1000-01-01" max="9999-12-31" required
-                   th:value="${campaignForm?.end}">
-            <label for="batch-suggested">Mức gợi ý (đồng, tùy chọn)</label>
-            <input id="batch-suggested" name="suggested" inputmode="numeric" maxlength="16" th:value="${campaignForm?.suggested}">
-            <button type="submit" class="button primary">Mở đợt đóng góp</button>
-        </form>
-        <p th:if="${#lists.isEmpty(campaigns)}">Chưa có đợt đóng góp.</p>
-        <div class="table-wrap" th:unless="${#lists.isEmpty(campaigns)}">
-            <table>
-                <thead><tr><th scope="col">Đợt</th><th scope="col">Quỹ</th><th scope="col">Mục đích</th>
-                    <th scope="col">Thời gian</th><th scope="col">Mức gợi ý</th><th scope="col">Trạng thái</th></tr></thead>
-                <tbody>
-                <tr th:each="campaign : ${campaigns}">
-                    <td th:text="|${campaign.name} (${campaign.code})|"></td>
-                    <td th:text="${campaign.fund}"></td>
-                    <td th:text="${campaign.purpose ?: '—'}"></td>
-                    <td th:text="|${campaign.start} – ${campaign.end}|"></td>
-                    <td th:text="${campaign.suggested == null ? '—' : #numbers.formatInteger(campaign.suggested, 1, 'POINT')}"></td>
-                    <td th:text="${campaign.open ? 'Mở' : 'Đóng'}"></td>
-                </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
     <section id="thong-bao" class="panel">
         <h2>Nhập thông báo nhà cung cấp</h2>
 
@@ -176,13 +130,13 @@
                     min="0" step="1" placeholder="450000" required>
             </div>
 
-            <button type="submit">Lưu thông báo</button>
+            <button type="submit" class="button primary">Lưu thông báo</button>
         </form>
         <h3>Thông báo nhà cung cấp đã lưu</h3>
 
         <p th:if="${#lists.isEmpty(providerNotices)}">Chưa có thông báo.</p>
 
-        <div th:unless="${#lists.isEmpty(providerNotices)}" style="overflow-x: auto">
+        <div th:unless="${#lists.isEmpty(providerNotices)}" class="table-wrap">
             <table>
                 <thead>
                     <tr>
@@ -208,7 +162,8 @@
                         <td th:text="${n.referenceCode}"></td>
                         <td th:text="${n.householdCode ?: '—'}"></td>
                         <td th:text="${n.amount == null ? '—' : #numbers.formatInteger(n.amount, 1, 'POINT')}"></td>
-                        <td th:text="${n.status}"></td>
+                        <td><span class="status-tag" th:classappend="${n.status == 'CHO_DOI_CHIEU' ? 'status-pending' : (n.status == 'DA_CHON' ? 'status-success' : 'status-muted')}"
+                                  th:text="${n.status == 'CHO_DOI_CHIEU' ? 'Chờ đối chiếu' : (n.status == 'DA_CHON' ? 'Đã chọn' : (n.status == 'KHONG_CHON' ? 'Không chọn' : n.status))}"></span></td>
                         <td><a th:if="${n.status == 'CHO_DOI_CHIEU'}"
                                th:href="@{/khoan-thu/thiet-lap/thong-bao/{id}/doi-chieu(id=${n.lineId})}">Đối chiếu hộ</a></td>
                     </tr>

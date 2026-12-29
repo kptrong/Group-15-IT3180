@@ -3,20 +3,24 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Gửi xe · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
-<aside th:replace="~{residence-fragments :: sidebar}"></aside>
+<aside th:replace="~{staff-sidebar :: sidebar('gui-xe')}"></aside>
 <div class="workspace-body">
     <header th:replace="~{residence-fragments :: topbar}"></header>
     <main class="workspace-content">
-        <h1>Gửi xe</h1>
-        <nav th:replace="~{residence-fragments :: tabs('parking')}"></nav>
+        <div class="page-heading"><div><h1 th:text="${creating ? 'Đăng ký gửi xe' : 'Gửi xe'}"></h1>
+            <p th:text="${creating ? 'Liên kết phương tiện với hộ và ghi thời gian gửi xe.' : 'Tra cứu đăng ký, lịch sử và trạng thái thẻ gửi xe.'}"></p></div>
+            <a th:unless="${creating}" class="button primary" th:href="@{/cu-tru/phuong-tien/them}">+ Đăng ký gửi xe</a>
+            <a th:if="${creating}" class="button outline" th:href="@{/cu-tru/phuong-tien}">Về danh sách</a></div>
         <div th:replace="~{residence-fragments :: messages}"></div>
-        <section class="panel">
-            <h2>Đăng ký gửi xe</h2>
+        <section class="panel management-form" th:if="${creating}">
+            <h2>Thông tin đăng ký</h2>
             <p class="form-hint parking-registration-hint">Kết thúc đăng ký cũ trước khi đổi hộ hoặc loại xe. Nếu đổi trong tháng, cần đối chiếu khi sinh phiếu.</p>
             <p class="notice error" th:if="${#lists.isEmpty(types)}">Chưa có danh mục loại xe.</p>
-            <form class="filter-form parking-registration" method="post" th:action="@{/cu-tru/phuong-tien}">
+            <form class="creation-grid" method="post" th:action="@{/cu-tru/phuong-tien}">
                 <div><label for="plate">Biển số</label>
                     <input id="plate" name="plate" maxlength="24" required th:value="${form?.plate}"></div>
                 <div><label for="householdId">Hộ đăng ký</label>
@@ -36,12 +40,12 @@
                 <div><label for="end">Ngày cuối còn gửi</label>
                     <input id="end" name="end" type="date" aria-describedby="end-hint" th:value="${form?.end}">
                     <small class="form-hint" id="end-hint">Để trống nếu xe vẫn gửi.</small></div>
-                <div class="filter-actions parking-registration-actions"><button type="submit" class="button primary"
-                     th:disabled="${#lists.isEmpty(types) or #lists.isEmpty(households)}">Lưu đăng ký</button></div>
+                <div class="form-actions creation-full"><button type="submit" class="button primary"
+                     th:disabled="${#lists.isEmpty(types) or #lists.isEmpty(households)}">Lưu đăng ký</button>
+                    <a class="button outline" th:href="@{/cu-tru/phuong-tien}">Hủy</a></div>
             </form>
         </section>
-        <section class="panel">
-            <h2>Tra cứu lịch sử gửi xe</h2>
+        <section class="panel list-filter" th:unless="${creating}">
             <form class="filter-form parking-search" method="get" th:action="@{/cu-tru/phuong-tien}">
                 <div><label for="bienSo">Biển số</label>
                     <input id="bienSo" name="bienSo" type="search" maxlength="24" th:value="${bienSo}"></div>
@@ -56,9 +60,13 @@
                                 th:selected="${t.id == loai}"></option>
                     </select></div>
                 <div><label for="ky">Kỳ gửi</label><input id="ky" name="ky" type="month" th:value="${ky}"></div>
-                <div class="filter-actions"><button type="submit" class="button outline">Tra cứu</button></div>
+                <div class="filter-actions"><button type="submit" class="button primary">Tra cứu</button>
+                    <a class="button outline" th:href="@{/cu-tru/phuong-tien}">Bỏ lọc</a></div>
             </form>
             <p class="notice error" role="alert" th:if="${searchError != null}" th:text="${searchError}"></p>
+        </section>
+        <section class="panel list-results" th:unless="${creating}">
+            <div class="list-heading"><h2>Lịch sử gửi xe</h2><span class="result-count" th:text="|${#lists.size(registrations)} kết quả|"></span></div>
             <p class="form-hint" th:if="${searchError == null and #lists.isEmpty(registrations)}">Không có đăng ký phù hợp.</p>
             <div class="table-wrap" th:unless="${#lists.isEmpty(registrations)}">
                 <table>

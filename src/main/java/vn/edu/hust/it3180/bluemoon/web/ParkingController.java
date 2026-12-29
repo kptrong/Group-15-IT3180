@@ -38,6 +38,8 @@ public class ParkingController {
     String page(@RequestParam(defaultValue = "") String bienSo, @RequestParam(required = false) Long ho,
                 @RequestParam(required = false) Long loai, @RequestParam(defaultValue = "") String ky,
                 @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+        model.addAttribute("creating", false);
+        model.addAttribute("pageTitle", "Gửi xe");
         model.addAttribute("account", account);
         model.addAttribute("today", HouseholdService.today());
         model.addAttribute("households", households.households());
@@ -59,6 +61,17 @@ public class ParkingController {
         return "parking";
     }
 
+    @GetMapping("/them")
+    String createForm(@AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+        model.addAttribute("account", account);
+        model.addAttribute("creating", true);
+        model.addAttribute("pageTitle", "Đăng ký gửi xe");
+        model.addAttribute("today", HouseholdService.today());
+        model.addAttribute("households", households.households());
+        model.addAttribute("types", parking.types());
+        return "parking";
+    }
+
     @PostMapping
     String register(@ModelAttribute Form form, RedirectAttributes redirect) throws SQLException {
         try {
@@ -69,6 +82,7 @@ public class ParkingController {
         } catch (IllegalArgumentException invalid) {
             redirect.addFlashAttribute("error", invalid.getMessage());
             redirect.addFlashAttribute("form", form);
+            return REDIRECT + "/them";
         }
         return REDIRECT;
     }

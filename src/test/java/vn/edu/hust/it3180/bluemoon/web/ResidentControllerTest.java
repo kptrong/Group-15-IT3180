@@ -63,6 +63,21 @@ class ResidentControllerTest {
     }
 
     @Test
+    void listAndCreateAreSeparatePagesAndDatesUseVietnameseFormat() throws Exception {
+        var session = loginAsOperator();
+        when(residents.search("")).thenReturn(List.of(new ResidentService.Resident(10, "Nguyễn Minh An",
+                "990000000001", LocalDate.of(1990, 4, 12), null, null)));
+        mvc.perform(get("/cu-tru/nhan-khau").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/cu-tru/nhan-khau/them\"")))
+                .andExpect(content().string(containsString("12/04/1990")))
+                .andExpect(content().string(not(containsString("name=\"identityNumber\""))));
+        mvc.perform(get("/cu-tru/nhan-khau/them").session(session)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/cu-tru/nhan-khau\"")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")))
+                .andExpect(content().string(not(containsString("class=\"resident-table\""))));
+    }
+
+    @Test
     void createResidentRedirectsAndShowsUpdatedList() throws Exception {
         var session = loginAsOperator();
         var created = new ResidentService.Resident(

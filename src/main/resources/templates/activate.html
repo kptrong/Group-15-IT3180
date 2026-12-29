@@ -1,23 +1,63 @@
 <!doctype html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{guest :: layout('Kích hoạt tài khoản', ~{::section})}">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{guest :: layout('Kích hoạt tài khoản', 'activation', ~{::section}, ~{::story})}">
 <body>
-<section>
-    <h1>Kích hoạt tài khoản</h1>
-    <p class="intro">Dùng mã nhận từ người duyệt để đặt mật khẩu.</p>
+<th:block th:fragment="story">
+    <h2 id="auth-story-title">Hoàn tất thiết lập tài khoản</h2>
+    <p>Đặt mật khẩu riêng để bảo vệ tài khoản và bắt đầu sử dụng BlueMoon.</p>
+    <ul class="auth-security-list">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-3-3 3-3m-6 0 3-3"/></svg><span>Mã kích hoạt dùng một lần và có thời hạn.</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span>Mật khẩu được băm bằng BCrypt để lưu trữ an toàn.</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg><span>Giao diện và quyền truy cập phù hợp với vai trò được cấp.</span></li>
+    </ul>
+</th:block>
+<section class="auth-view" aria-labelledby="activation-title">
+    <header class="login-heading">
+        <h1 id="activation-title">Kích hoạt tài khoản</h1>
+        <p>Dùng mã nhận từ người duyệt để đặt mật khẩu mới.</p>
+    </header>
     <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
-    <form class="fields" th:action="@{/kich-hoat}" method="post">
-        <label for="username">Tên đăng nhập</label>
-        <input id="username" name="username" autocomplete="username" maxlength="64" required>
-        <label for="code">Mã kích hoạt</label>
-        <input id="code" name="code" autocomplete="one-time-code" maxlength="72" required>
-        <label for="password">Mật khẩu mới</label>
-        <input id="password" name="password" type="password" autocomplete="new-password" required aria-describedby="password-hint">
-        <p id="password-hint" class="form-hint">Ít nhất 12 ký tự, tối đa 72 byte UTF-8.</p>
-        <label for="confirmation">Nhập lại mật khẩu</label>
-        <input id="confirmation" name="confirmation" type="password" autocomplete="new-password" required>
-        <button class="button primary" type="submit">Kích hoạt tài khoản</button>
+    <form class="activation-form" th:action="@{/kich-hoat}" method="post">
+        <div class="auth-field-row">
+            <div class="login-field">
+                <label for="username">Tên đăng nhập</label>
+                <div class="login-input-wrap">
+                    <svg class="login-input-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+                    <input id="username" name="username" placeholder="Tên đăng nhập được cấp" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required>
+                </div>
+            </div>
+            <div class="login-field">
+                <label for="code">Mã kích hoạt</label>
+                <div class="login-input-wrap">
+                    <svg class="login-input-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="5"/><path d="m12 12 9 9m-3-3 3-3m-6 0 3-3"/></svg>
+                    <input id="code" name="code" placeholder="Mã từ người duyệt" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="72" required>
+                </div>
+            </div>
+        </div>
+        <div class="login-field">
+            <label for="password">Mật khẩu mới</label>
+            <div class="login-input-wrap">
+                <svg class="login-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>
+                <input id="password" name="password" type="password" placeholder="Ít nhất 12 ký tự" autocomplete="new-password" required aria-describedby="password-hint password-rule-state">
+                <button th:replace="~{guest :: passwordToggle('password')}"></button>
+            </div>
+            <div class="auth-password-rules" id="password-rules" data-state="empty">
+                <div class="auth-password-summary"><strong id="password-rule-state" role="status" aria-live="polite">Chưa nhập</strong><span id="password-byte-count">0 / 72 byte UTF-8</span></div>
+                <div class="auth-password-track" aria-hidden="true"><span id="password-rule-progress"></span></div>
+                <p id="password-hint">Ít nhất 12 ký tự, tối đa 72 byte UTF-8. Không dùng mật khẩu chỉ gồm khoảng trắng.</p>
+            </div>
+        </div>
+        <div class="login-field">
+            <label for="confirmation">Nhập lại mật khẩu</label>
+            <div class="login-input-wrap">
+                <svg class="login-input-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg>
+                <input id="confirmation" name="confirmation" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" required>
+                <button th:replace="~{guest :: passwordToggle('confirmation')}"></button>
+            </div>
+        </div>
+        <button class="button primary login-submit" type="submit"><span>Kích hoạt tài khoản</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
     </form>
-    <a class="back-link" th:href="@{/dang-nhap}">Quay lại đăng nhập</a>
+    <p class="auth-next-step">Chưa có mã kích hoạt? Chọn <strong>Yêu cầu cấp tài khoản</strong> bên dưới.</p>
 </section>
 </body>
 </html>

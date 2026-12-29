@@ -2,55 +2,106 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="|${pageTitle} · BlueMoon|">Đóng góp</title>
+    <title th:text="|${pageTitle} · BlueMoon|">Đóng góp tự nguyện</title>
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
-<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<aside th:replace="~{staff-sidebar :: sidebar('dong-gop')}"></aside>
 <div class="workspace-body">
     <header th:replace="~{payment-fragments :: topbar}"></header>
     <main class="workspace-content">
         <h1>Đóng góp tự nguyện</h1>
-        <nav th:replace="~{payment-fragments :: tabs('dong-gop')}"></nav>
-        <p class="intro">Mỗi hộ góp một lần mỗi đợt. Xử lý yêu cầu tại mục Duyệt nộp tiền. Hộ chưa góp không phát sinh công nợ hay quá hạn.</p>
+        <p class="intro">Theo dõi các đợt góp quỹ và tiền thực nhận. Mỗi hộ góp một lần mỗi đợt;
+            hộ chưa tham gia không phát sinh công nợ hoặc quá hạn.</p>
+        <nav th:replace="~{contribution-fragments :: tabs('tracking')}"></nav>
+        <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 
         <section class="panel">
-            <h2>Các đợt</h2>
-            <p class="form-hint" th:if="${#lists.isEmpty(batches)}">Chưa có đợt đóng góp. Mở đợt ở Khoản thu → Thiết lập khoản thu.</p>
-            <div class="table-wrap" th:unless="${#lists.isEmpty(batches)}">
+            <h2>Lọc đóng góp</h2>
+            <p class="form-hint">Để trống để xem tất cả. Có thể chọn nhiều đợt; số hộ được đếm không trùng giữa các đợt.</p>
+            <p class="form-hint" th:if="${#lists.isEmpty(batches)}">Chưa có đợt đóng góp. Ban quản lý có thể mở đợt tại Đóng góp tự nguyện → Quỹ &amp; đợt đóng góp.</p>
+            <form class="filter-form" method="get" th:action="@{/dong-gop}">
+                <div><label for="quy">Quỹ</label>
+                    <select id="quy" name="quy">
+                        <option value="">Tất cả</option>
+                        <option th:each="f : ${funds}" th:value="${f.code}" th:text="|${f.code} · ${f.name}|"
+                                th:selected="${f.code == quy}"></option>
+                    </select></div>
+                <div>
+                    <span class="filter-label" id="batch-filter-label">Đợt đóng góp</span>
+                    <details class="batch-picker">
+                        <summary th:text="${#lists.isEmpty(dot) ? 'Tất cả các đợt' : #lists.size(dot) + ' đợt đã chọn'}"
+                                 aria-describedby="batch-filter-label">Tất cả các đợt</summary>
+                        <div class="batch-picker-options" role="group" aria-labelledby="batch-filter-label">
+                            <p th:if="${#lists.isEmpty(batches)}">Chưa có đợt đóng góp.</p>
+                            <label th:each="b : ${batches}" th:for="|batch-${b.id}|">
+                                <input type="checkbox" name="dot" th:id="|batch-${b.id}|" th:value="${b.id}"
+                                       th:checked="${#lists.contains(dot, b.id)}">
+                                <span th:text="|${b.code} · ${b.name}|"></span>
+                            </label>
+                            <p class="form-hint">Không chọn đợt nào để xem tất cả. Bấm Áp dụng bộ lọc sau khi chọn.</p>
+                        </div>
+                    </details>
+                </div>
+                <div><label for="tu">Thu từ ngày</label><input id="tu" name="tu" type="date" th:value="${tu}"></div>
+                <div><label for="den">Đến ngày</label><input id="den" name="den" type="date" th:value="${den}"></div>
+                <div><label for="ho">Mã hộ</label><input id="ho" name="ho" maxlength="32" th:value="${ho}" autocomplete="off"></div>
+                <div class="filter-actions"><button class="button primary" type="submit">Áp dụng bộ lọc</button>
+                    <a class="button outline" th:href="@{/dong-gop}">Bỏ lọc</a></div>
+            </form>
+        </section>
+
+        <section class="panel" th:unless="${#lists.isEmpty(selectedBatches)}" aria-labelledby="batch-title">
+            <h2 id="batch-title" th:text="${#lists.size(selectedBatches) == 1 ? 'Thông tin đợt đóng góp' : 'Các đợt đã chọn'}"></h2>
+            <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Mã đợt</th><th>Tên</th><th>Quỹ</th><th>Thời gian</th><th>Trạng thái</th>
-                        <th>Số lượt</th><th>Số hộ</th><th>Tổng thực nhận</th><th></th></tr></thead>
-                    <tbody><tr th:each="b : ${batches}">
-                        <td th:text="${b.code}"></td><td th:text="${b.name}"></td><td th:text="${b.fund}"></td>
+                    <thead><tr><th>Mã đợt / Tên</th><th>Quỹ</th><th>Thời gian</th><th>Mức gợi ý</th><th>Trạng thái</th></tr></thead>
+                    <tbody><tr th:each="b : ${selectedBatches}">
+                        <td><strong th:text="${b.code}"></strong><br><span th:text="${b.name}"></span></td>
+                        <td th:text="${b.fund}"></td>
                         <td th:text="|${#temporals.format(b.opensOn, 'dd/MM/yyyy')} – ${#temporals.format(b.closesOn, 'dd/MM/yyyy')}|"></td>
-                        <td th:text="${b.open ? 'Đang mở' : 'Đã đóng'}"></td>
-                        <td th:text="${b.entries}"></td><td th:text="${b.households}"></td>
-                        <td th:text="${#numbers.formatDecimal(b.total, 1, 'POINT', 0, 'COMMA')}"></td>
-                        <td><a th:href="@{/thu-phi/dong-gop(dot=${b.id})}">Chọn</a></td>
+                        <td th:text="${b.suggested == null ? 'Không quy định' : #numbers.formatDecimal(b.suggested, 1, 'POINT', 0, 'COMMA') + ' đồng'}"></td>
+                        <td th:text="${b.open ? 'Mở' : 'Đóng'}"></td>
                     </tr></tbody>
                 </table>
             </div>
         </section>
 
-        <div th:if="${selected != null}">
-            <section class="panel">
-                <h2 th:text="|Đã góp · ${selected.code}|">Đã góp</h2>
-                <p class="form-hint" th:text="|${selected.entries} lượt · ${selected.households} hộ · tổng ${#numbers.formatDecimal(selected.total, 1, 'POINT', 0, 'COMMA')} đ|"></p>
-                <p class="form-hint" th:if="${#lists.isEmpty(entries)}">Chưa có hộ góp.</p>
-                <div class="table-wrap" th:unless="${#lists.isEmpty(entries)}">
+        <th:block th:if="${stats != null}">
+            <dl class="report-totals">
+                <div class="panel"><dt>Tổng thực nhận</dt>
+                    <dd th:text="|${#numbers.formatDecimal(stats.total, 1, 'POINT', 0, 'COMMA')} đồng|">0 đồng</dd></div>
+                <div class="panel"><dt>Số lượt đóng góp</dt><dd th:text="${stats.entries}">0</dd></div>
+                <div class="panel"><dt>Số hộ đóng góp (không trùng)</dt><dd th:text="${stats.households}">0</dd></div>
+            </dl>
+
+            <section class="panel" aria-labelledby="detail-title">
+                <h2 id="detail-title">Chi tiết thực góp</h2>
+                <p class="form-hint" th:if="${#lists.isEmpty(stats.details)}">Không có khoản góp trong phạm vi đã chọn.</p>
+                <div class="table-wrap" th:unless="${#lists.isEmpty(stats.details)}">
                     <table>
-                        <thead><tr><th>Hộ</th><th>Số tiền</th><th>Ngày nhận</th><th>Người ghi</th></tr></thead>
-                        <tbody><tr th:each="e : ${entries}">
+                        <thead><tr><th>Hộ</th><th>Đợt</th><th>Quỹ</th><th>Số tiền</th><th>Ngày thu</th><th>Người ghi nhận</th></tr></thead>
+                        <tbody><tr th:each="e : ${stats.details}">
                             <td th:text="${e.householdCode}"></td>
-                            <td th:text="${#numbers.formatDecimal(e.amount, 1, 'POINT', 0, 'COMMA')}"></td>
+                            <td th:text="${e.batchCode}"></td>
+                            <td th:text="${e.fundCode}"></td>
+                            <td class="numeric" th:text="${#numbers.formatDecimal(e.amount, 1, 'POINT', 0, 'COMMA')}"></td>
                             <td th:text="${#temporals.format(e.receivedOn, 'dd/MM/yyyy')}"></td>
                             <td th:text="${e.recordedBy}"></td>
                         </tr></tbody>
                     </table>
                 </div>
             </section>
-        </div>
+
+            <details class="panel contribution-missing">
+                <summary>Hộ chưa tham gia <span th:text="|(${#lists.size(stats.notJoined)})|"></span></summary>
+                <p class="form-hint" th:text="|Hộ đang ở ngày ${#temporals.format(stats.asOf, 'dd/MM/yyyy')} chưa có khoản góp trong phạm vi đã chọn. Không phát sinh nợ hay quá hạn.|"></p>
+                <p class="form-hint" th:if="${#lists.isEmpty(stats.notJoined)}">Không có hộ nào.</p>
+                <p th:unless="${#lists.isEmpty(stats.notJoined)}" th:text="${#strings.listJoin(stats.notJoined, ', ')}"></p>
+            </details>
+        </th:block>
     </main>
 </div>
 </body></html>

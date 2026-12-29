@@ -1,18 +1,124 @@
 <!doctype html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, content)">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, page, content, story)">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|${title} · BlueMoon|">BlueMoon</title>
+    <!-- Resolve CSRF before the decorative HTML can flush the servlet response. -->
+    <meta name="_csrf" th:content="${_csrf.token}">
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/login.css}">
+    <link rel="stylesheet" th:href="@{/css/register.css}">
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
 </head>
-<body class="guest">
-    <main class="guest-shell">
-        <aside class="guest-brand">
-            <div class="brand"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</div>
-            <p>Quản lý chung cư</p>
-        </aside>
-        <div class="guest-content" th:insert="${content}"></div>
-    </main>
+<body class="login-page auth-page" th:classappend="|${page}-page|">
+<main class="login-shell">
+    <aside class="login-visual" aria-labelledby="auth-story-title">
+        <div class="login-sky" aria-hidden="true">
+            <span class="login-star login-star-one"></span><span class="login-star login-star-two"></span>
+            <span class="login-star login-star-three"></span><span class="login-star login-star-four"></span>
+            <svg class="login-moon" viewBox="0 0 100 100" fill="none">
+                <defs><linearGradient id="login-moon-gradient" x1="15" y1="10" x2="75" y2="85" gradientUnits="userSpaceOnUse"><stop stop-color="#e0f2fe"/><stop offset="1" stop-color="#7dd3fc"/></linearGradient></defs>
+                <path d="M62 12C45 14 33 28 33 45C33 63 48 78 66 78C72 78 78 76 83 73C75 84 62 91 47 91C22 91 2 71 2 46C2 23 19 4 41 1C49 4 56 7 62 12Z" fill="url(#login-moon-gradient)"/>
+            </svg>
+            <img class="login-buildings" th:src="@{/css/login-buildings.svg}" alt="">
+        </div>
+        <div class="login-story">
+            <div class="login-story-brand">
+                <span class="login-story-logo" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none"><path d="M36 8C23 10 14 20 14 33C14 46 25 57 38 57C43 57 48 55 52 52C46 58 37 61 28 60C13 58 2 45 4 30C6 16 18 6 32 6C33.5 6 34.8 6.8 36 8Z" fill="#38bdf8"/><rect x="26" y="24" width="8" height="24" rx="1.5" fill="#e0f2fe"/><rect x="37" y="16" width="10" height="32" rx="1.5" fill="#93c5fd"/></svg></span>
+                <div><strong>BLUEMOON</strong><span>QUẢN LÝ CHUNG CƯ</span></div>
+            </div>
+            <th:block th:replace="${story}"></th:block>
+        </div>
+    </aside>
+    <div class="login-panel">
+        <div class="login-content">
+            <div class="login-brand" aria-label="BlueMoon, hệ thống quản lý chung cư">
+                <svg viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                    <defs><linearGradient id="login-logo-gradient" x1="10" y1="8" x2="50" y2="56" gradientUnits="userSpaceOnUse"><stop stop-color="#0284c7"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient></defs>
+                    <path d="M36 8C23 10 14 20 14 33C14 46 25 57 38 57C43 57 48 55 52 52C46 58 37 61 28 60C13 58 2 45 4 30C6 16 18 6 32 6C33.5 6 34.8 6.8 36 8Z" fill="url(#login-logo-gradient)"/>
+                    <rect x="25" y="25" width="9" height="23" rx="1.5" fill="#1e40af"/><rect x="37" y="16" width="11" height="32" rx="1.5" fill="#0ea5e9"/>
+                    <path d="M28 29h3v3h-3zm0 6h3v3h-3zm12-14h5v3h-5zm0 6h5v3h-5zm0 6h5v3h-5z" fill="#fff" opacity=".8"/>
+                </svg>
+                <div><strong>BLUE<span>MOON</span></strong><small>HỆ THỐNG QUẢN LÝ CHUNG CƯ</small></div>
+            </div>
+            <section th:replace="${content}"></section>
+            <nav class="auth-navigation" aria-label="Tùy chọn tài khoản">
+                <a th:href="@{/dang-nhap}" th:attr="aria-current=${page == 'sign-in' ? 'page' : null}">Đăng nhập</a>
+                <a th:href="@{/dang-ky}" th:attr="aria-current=${page == 'registration' ? 'page' : null}">Yêu cầu cấp tài khoản</a>
+                <a th:href="@{/kich-hoat}" th:attr="aria-current=${page == 'activation' ? 'page' : null}">Kích hoạt tài khoản</a>
+            </nav>
+        </div>
+        <footer class="login-footer">BlueMoon <span aria-hidden="true">·</span> Nhóm 15 <span aria-hidden="true">·</span> IT3180</footer>
+    </div>
+</main>
+<script th:replace="~{guest :: interactions}"></script>
 </body>
 </html>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="passwordToggle(inputId)">
+    <button class="login-password-toggle" type="button" data-password-toggle
+            aria-label="Hiện mật khẩu" th:attr="aria-controls=${inputId}" aria-pressed="false" hidden>
+        <svg data-eye-open viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg data-eye-closed viewBox="0 0 24 24" aria-hidden="true" hidden><path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A11 11 0 0 1 12 5c7 0 10 7 10 7a17 17 0 0 1-3 4M6 6a18 18 0 0 0-4 6s3 7 10 7a12 12 0 0 0 5-1"/></svg>
+    </button>
+</th:block>
+
+<script xmlns:th="http://www.thymeleaf.org" th:fragment="interactions">
+    (() => {
+        document.querySelectorAll('[data-password-toggle]').forEach(toggle => {
+            const input = document.getElementById(toggle.getAttribute('aria-controls'));
+            toggle.hidden = false;
+            toggle.addEventListener('click', () => {
+                const visible = input.type === 'password';
+                input.type = visible ? 'text' : 'password';
+                toggle.setAttribute('aria-pressed', String(visible));
+                toggle.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+                toggle.querySelector('[data-eye-open]').hidden = visible;
+                toggle.querySelector('[data-eye-closed]').hidden = !visible;
+            });
+        });
+        const request = document.querySelector('.registration-form');
+        if (request) {
+            const identity = document.getElementById('identityNumber');
+            const updateIdentityRequirement = () => {
+                const needsIdentity = request.elements.group.value !== 'BAN_QUAN_LY';
+                identity.required = needsIdentity;
+                document.getElementById('identity-required').hidden = !needsIdentity;
+                document.getElementById('identity-optional').hidden = needsIdentity;
+            };
+            request.querySelectorAll('input[name="group"]').forEach(input => {
+                input.addEventListener('change', updateIdentityRequirement);
+            });
+            updateIdentityRequirement();
+        }
+        const activation = document.querySelector('.activation-form');
+        if (activation) {
+            const password = activation.elements.password;
+            const confirmation = activation.elements.confirmation;
+            const encoder = new TextEncoder();
+            const updatePassword = () => {
+                const value = password.value;
+                const characters = [...value].length;
+                const bytes = encoder.encode(value).length;
+                const valid = characters >= 12 && bytes <= 72 && value.trim().length > 0;
+                let message = '';
+                if (value && bytes > 72) message = 'Mật khẩu vượt quá 72 byte UTF-8.';
+                else if (value && !valid) message = 'Mật khẩu phải có ít nhất 12 ký tự và không chỉ gồm khoảng trắng.';
+                password.setCustomValidity(message);
+                confirmation.setCustomValidity(confirmation.value && confirmation.value !== value
+                    ? 'Hai mật khẩu đã nhập chưa khớp.' : '');
+                document.getElementById('password-byte-count').textContent = bytes + ' / 72 byte UTF-8';
+                document.getElementById('password-rule-state').textContent = !value ? 'Chưa nhập'
+                    : valid ? 'Đạt yêu cầu' : bytes > 72 ? 'Vượt giới hạn byte' : 'Chưa đạt yêu cầu';
+                const rules = document.getElementById('password-rules');
+                rules.dataset.state = !value ? 'empty' : valid ? 'valid' : 'invalid';
+                document.getElementById('password-rule-progress').style.width = !value ? '0%'
+                    : (Math.min(characters / 12, 1) * 100) + '%';
+            };
+            password.addEventListener('input', updatePassword);
+            confirmation.addEventListener('input', updatePassword);
+            updatePassword();
+        }
+    })();
+</script>

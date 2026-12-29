@@ -1,0 +1,20 @@
+<aside class="sidebar" id="workspace-sidebar" xmlns:th="http://www.thymeleaf.org" th:fragment="sidebar">
+<a th:replace="~{ui-fragments :: brand('/cu-dan')}"></a>
+<nav class="sidebar-nav" aria-label="Cổng cư dân">
+<div class="sidebar-group"><p class="sidebar-group-label">Không gian cư dân</p>
+<a th:href="@{/cu-dan}" th:aria-current="${section == 'home' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('dashboard')}"></svg><span class="nav-label">Trang chủ</span></a>
+<a th:href="@{/cu-dan/ho-cua-toi}" th:aria-current="${section == 'household' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('home')}"></svg><span class="nav-label">Hộ của tôi</span></a>
+</div><div class="sidebar-group"><p class="sidebar-group-label">Dịch vụ và tài chính</p>
+<a th:href="@{/cu-dan/phieu-phi}" th:aria-current="${section == 'slips' or section == 'slip' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('receipt')}"></svg><span class="nav-label">Phiếu phí của tôi</span></a>
+<a th:href="@{/cu-dan/dong-gop}" th:aria-current="${section == 'funds' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('heart')}"></svg><span class="nav-label">Góp quỹ</span></a>
+<a th:href="@{/cu-dan/gui-xe}" th:aria-current="${section == 'parking' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('car')}"></svg><span class="nav-label">Gửi xe</span></a>
+</div><div class="sidebar-group"><p class="sidebar-group-label">Kết nối</p>
+<a th:href="@{/cu-dan/phan-anh}" th:aria-current="${section == 'feedback' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('message')}"></svg><span class="nav-label">Phản ánh</span></a>
+<a th:href="@{/cu-dan/thong-bao}" th:aria-current="${section == 'notifications' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('bell')}"></svg><span class="nav-label">Thông báo</span><span class="notification-count" th:if="${unreadCount != null and unreadCount > 0}" th:text="${unreadCount}"></span>
+            </a>
+</div><div class="sidebar-group"><p class="sidebar-group-label">Tài khoản</p>
+<a th:href="@{/cu-dan/ho-so}" th:aria-current="${section == 'profile' ? 'page' : null}"><svg th:replace="~{ui-fragments :: icon('user')}"></svg><span class="nav-label">Hồ sơ cá nhân</span></a>
+</div>
+</nav>
+<footer th:replace="~{ui-fragments :: sidebarFooter}"></footer>
+</aside>

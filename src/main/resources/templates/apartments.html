@@ -3,18 +3,22 @@
 <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Căn hộ · BlueMoon</title><link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
 <aside th:replace="~{residence-fragments :: sidebar}"></aside>
 <div class="workspace-body">
     <header th:replace="~{residence-fragments :: topbar}"></header>
     <main class="workspace-content">
-        <h1>Căn hộ</h1>
+        <div class="page-heading"><div><h1 th:text="${creating ? 'Thêm căn hộ' : 'Căn hộ'}"></h1>
+            <p th:text="${creating ? 'Khai báo căn hộ và diện tích ban đầu.' : 'Tra cứu mã căn, tầng và vị trí trong chung cư.'}"></p></div>
+            <a th:unless="${creating}" class="button primary" th:href="@{/cu-tru/can-ho/them}">+ Thêm căn hộ</a>
+            <a th:if="${creating}" class="button outline" th:href="@{/cu-tru/can-ho}">Về danh sách</a></div>
         <nav th:replace="~{residence-fragments :: tabs('apartments')}"></nav>
         <div th:replace="~{residence-fragments :: messages}"></div>
-        <div class="resident-layout">
-            <section class="panel">
-                <h2>Thêm căn hộ</h2>
+            <section class="panel management-form" th:if="${creating}">
+                <h2>Thông tin căn hộ</h2>
                 <form class="fields" method="post" th:action="@{/cu-tru/can-ho}">
                     <label for="code">Mã căn</label><input id="code" name="code" maxlength="32" required th:value="${form?.code}">
                     <label for="floor">Tầng</label><input id="floor" name="floor" type="number" min="-32768" max="32767" th:value="${form?.floor}">
@@ -23,22 +27,28 @@
                                                                  max="99999999.99" required th:value="${form?.area}">
                     <label for="start">Ngày áp dụng diện tích</label>
                     <input id="start" name="start" type="date" required th:value="${form?.start ?: today}">
-                    <button class="button primary" type="submit">Tạo căn hộ</button>
+                    <div class="form-actions"><button class="button primary" type="submit">Tạo căn hộ</button>
+                        <a class="button outline" th:href="@{/cu-tru/can-ho}">Hủy</a></div>
                 </form>
             </section>
-            <section class="panel">
-                <h2>Danh sách căn hộ</h2>
-                <p class="form-hint" th:if="${#lists.isEmpty(apartments)}">Chưa có căn hộ.</p>
+            <section class="panel list-filter" th:unless="${creating}">
+                <form class="filter-form" method="get" th:action="@{/cu-tru/can-ho}">
+                    <div><label for="apartment-query">Tìm căn hộ</label><input id="apartment-query" name="q" type="search" maxlength="120" th:value="${query}" placeholder="Mã căn hoặc vị trí"></div>
+                    <div class="filter-actions"><button class="button primary">Tìm kiếm</button><a class="button outline" th:href="@{/cu-tru/can-ho}">Bỏ lọc</a></div>
+                </form>
+            </section>
+            <section class="panel list-results" th:unless="${creating}">
+                <div class="list-heading"><h2>Danh sách căn hộ</h2><span class="result-count" th:text="|${#lists.size(apartments)} kết quả|"></span></div>
+                <div class="empty-state" th:if="${#lists.isEmpty(apartments)}"><strong>Chưa có căn hộ phù hợp</strong><p>Thử đổi từ khóa hoặc thêm căn hộ mới.</p></div>
                 <div class="table-wrap" th:unless="${#lists.isEmpty(apartments)}">
                     <table><thead><tr><th>Mã căn</th><th>Tầng</th><th>Vị trí</th></tr></thead>
                         <tbody><tr th:each="apartment : ${apartments}">
                             <td><a th:href="@{/cu-tru/can-ho/{id}(id=${apartment.id})}" th:text="${apartment.code}"></a></td>
-                            <td th:text="${apartment.floor ?: '—'}"></td><td th:text="${apartment.location ?: '—'}"></td>
+                            <td th:text="${apartment.floor ?: '—'}"></td><td class="wrap" th:text="${apartment.location ?: '—'}"></td>
                         </tr></tbody>
                     </table>
                 </div>
             </section>
-        </div>
     </main>
 </div>
 </body></html>

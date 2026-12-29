@@ -3,6 +3,7 @@ package vn.edu.hust.it3180.bluemoon.web;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Locale;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -49,19 +50,46 @@ public class HouseholdController {
             }
         }
         model.addAttribute("account", account);
+        model.addAttribute("creating", false);
+        model.addAttribute("pageTitle", "Hộ khẩu");
         model.addAttribute("today", today);
         model.addAttribute("lookupCode", maHo);
         model.addAttribute("lookupDate", date);
         model.addAttribute("households", households.households());
+        return "households";
+    }
+
+    @GetMapping("/ho-khau/them")
+    String householdForm(@AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+        model.addAttribute("account", account);
+        model.addAttribute("creating", true);
+        model.addAttribute("pageTitle", "Thêm hộ khẩu");
+        model.addAttribute("today", HouseholdService.today());
         model.addAttribute("apartments", households.apartments());
         return "households";
     }
 
     @GetMapping("/can-ho")
-    String apartments(@AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
+    String apartments(@RequestParam(defaultValue = "") String q,
+                      @AuthenticationPrincipal AccountIdentity account, Model model) throws SQLException {
         model.addAttribute("account", account);
+        model.addAttribute("creating", false);
+        model.addAttribute("pageTitle", "Căn hộ");
         model.addAttribute("today", HouseholdService.today());
-        model.addAttribute("apartments", households.apartments());
+        model.addAttribute("query", q);
+        String query = q.strip().toLowerCase(Locale.ROOT);
+        model.addAttribute("apartments", households.apartments().stream().filter(apartment -> query.isEmpty()
+                || apartment.code().toLowerCase(Locale.ROOT).contains(query)
+                || (apartment.location() != null && apartment.location().toLowerCase(Locale.ROOT).contains(query))).toList());
+        return "apartments";
+    }
+
+    @GetMapping("/can-ho/them")
+    String apartmentForm(@AuthenticationPrincipal AccountIdentity account, Model model) {
+        model.addAttribute("account", account);
+        model.addAttribute("creating", true);
+        model.addAttribute("pageTitle", "Thêm căn hộ");
+        model.addAttribute("today", HouseholdService.today());
         return "apartments";
     }
 
@@ -118,8 +146,8 @@ public class HouseholdController {
             return "redirect:" + HOUSEHOLDS + "/" + id;
         } catch (IllegalArgumentException invalid) {
             redirect.addFlashAttribute("error", invalid.getMessage());
-            redirect.addFlashAttribute("form", new HouseholdForm(code, apartmentId, start, note));
-            return "redirect:" + HOUSEHOLDS;
+            redirect.addFlashAttribute("form", new HouseholdForm(code, apartmentId, headId, start, note));
+            return "redirect:" + HOUSEHOLDS + "/them";
         }
     }
 
@@ -134,7 +162,7 @@ public class HouseholdController {
         } catch (IllegalArgumentException invalid) {
             redirect.addFlashAttribute("error", invalid.getMessage());
             redirect.addFlashAttribute("form", new ApartmentForm(code, floor, location, area, start));
-            return "redirect:" + APARTMENTS;
+            return "redirect:" + APARTMENTS + "/them";
         }
     }
 
@@ -212,7 +240,7 @@ public class HouseholdController {
         return "redirect:" + page;
     }
 
-    public record HouseholdForm(String code, long apartmentId, LocalDate start, String note) { }
+    public record HouseholdForm(String code, long apartmentId, Long headId, LocalDate start, String note) { }
     public record ApartmentForm(String code, Short floor, String location, BigDecimal area, LocalDate start) { }
 
     @FunctionalInterface

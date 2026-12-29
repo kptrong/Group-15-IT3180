@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
+<nav th:fragment="tabs(current)" class="sub-nav" aria-label="Điều hướng đóng góp tự nguyện">
+    <a th:href="@{/dong-gop}" th:aria-current="${current == 'tracking' ? 'page' : null}">Theo dõi đóng góp</a>
+    <a th:if="${account.role.name() == 'NGHIEP_VU'}" th:href="@{/dong-gop/thiet-lap}"
+       th:aria-current="${current == 'setup' ? 'page' : null}">Quỹ &amp; đợt đóng góp</a>
+</nav>
+</body></html>

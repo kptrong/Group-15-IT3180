@@ -63,6 +63,8 @@ public class MaintenanceService {
     public record Event(long id, String action, JobStatus before, JobStatus after, String detail, String operator, LocalDateTime at) { }
     public record DeviceDetail(Device device, List<Job> upcoming, List<Job> history) { }
     public record JobDetail(Job job, List<Event> events) { }
+    public record TechnicianResponse(long eventId, long jobId, String technician, String description,
+                                     String action, String detail, LocalDateTime at, JobStatus currentStatus) { }
     public record Filter(LocalDate from, LocalDate to, Long deviceId, Long technicianId, JobStatus status) {
         public Filter {
             if (from != null) requireDay(from);
@@ -160,6 +162,22 @@ public class MaintenanceService {
 
     public List<Job> jobs(AccountIdentity actor, Filter filter) throws SQLException {
         return BillingSql.transaction(source, db -> { requireActor(db, actor, true); return listJobs(db, actor, filter); });
+    }
+
+    /** Read the original work events, including feedback for jobs subsequently cancelled or reassigned. */
+    public List<TechnicianResponse> technicianResponses(AccountIdentity actor) throws SQLException {
+        return BillingSql.transaction(source, db -> {
+            requireActor(db, actor, false);
+            return db.rows("""
+                    SELECT h.id,c.id,a.ho_ten,c.noi_dung,h.hanh_dong,h.chi_tiet,h.thoi_diem,c.trang_thai
+                    FROM lich_su_bao_tri h
+                    JOIN cong_viec_bao_tri c ON c.id=h.cong_viec_id
+                    JOIN tai_khoan a ON a.id=h.nguoi_thao_tac_id
+                    WHERE h.hanh_dong IN ('BAT_DAU','HOAN_THANH')
+                    ORDER BY h.thoi_diem DESC,h.id DESC
+                    """, r -> new TechnicianResponse(r.getLong(1), r.getLong(2), r.getString(3), r.getString(4),
+                    r.getString(5), r.getString(6), r.getObject(7, LocalDateTime.class), JobStatus.valueOf(r.getString(8))));
+        });
     }
     private List<Job> listJobs(BillingSql db, AccountIdentity actor, Filter f) throws SQLException {
         Long tech = manager(actor) ? f.technicianId : Long.valueOf(actor.id());

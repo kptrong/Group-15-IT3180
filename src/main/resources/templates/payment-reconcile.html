@@ -4,14 +4,15 @@
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|${pageTitle} · BlueMoon|">Đối soát</title>
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
-<aside th:replace="~{payment-fragments :: sidebar}"></aside>
+<aside th:replace="~{staff-sidebar :: sidebar('doi-soat')}"></aside>
 <div class="workspace-body">
     <header th:replace="~{payment-fragments :: topbar}"></header>
     <main class="workspace-content">
         <h1>Đối soát thu phí</h1>
-        <nav th:replace="~{payment-fragments :: tabs('doi-soat')}"></nav>
         <p class="intro">Tổng tính trực tiếp từ cơ sở dữ liệu theo cùng quy tắc với Thống kê (TV07), so với tổng cộng từ danh sách phiếu cùng kỳ.</p>
         <p class="notice error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 
@@ -62,7 +63,7 @@
                 <table>
                     <thead><tr><th>Mã đợt</th><th>Quỹ</th><th>Số lượt</th><th>Số hộ</th><th>Tổng thực nhận</th></tr></thead>
                     <tbody><tr th:each="b : ${batches}">
-                        <td><a th:href="@{/thu-phi/dong-gop/thong-ke(dot=${b.id})}" th:text="${b.code}"></a></td>
+                        <td><a th:href="@{/dong-gop(dot=${b.id})}" th:text="${b.code}"></a></td>
                         <td th:text="${b.fund}"></td><td th:text="${b.entries}"></td><td th:text="${b.households}"></td>
                         <td th:text="${#numbers.formatDecimal(b.total, 1, 'POINT', 0, 'COMMA')}"></td>
                     </tr></tbody>

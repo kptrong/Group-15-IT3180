@@ -5,31 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|${pageTitle} · BlueMoon|">Cổng cư dân</title>
     <link rel="stylesheet" th:href="@{/css/bluemoon.css}">
+    <link rel="stylesheet" th:href="@{/css/workspace.css}">
     <script th:if="${section == 'slip'}" th:src="@{/js/resident-payment.js}" defer></script>
+    <script th:src="@{/js/workspace.js}" defer></script>
 </head>
 <body class="workspace">
-    <aside class="sidebar">
-        <a class="brand" th:href="@{/cu-dan/ho-cua-toi}"><span class="brand-mark" aria-hidden="true"></span>BlueMoon</a>
-        <nav class="sidebar-nav" aria-label="Cổng cư dân">
-            <a th:href="@{/cu-dan}" th:aria-current="${section == 'home' ? 'page' : null}">Trang chủ</a>
-            <a th:href="@{/cu-dan/ho-cua-toi}" th:aria-current="${section == 'household' ? 'page' : null}">Hộ của tôi</a>
-            <a th:href="@{/cu-dan/phieu-phi}" th:aria-current="${section == 'slips' or section == 'slip' ? 'page' : null}">Phiếu phí của tôi</a>
-            <a th:href="@{/cu-dan/dong-gop}" th:aria-current="${section == 'funds' ? 'page' : null}">Góp quỹ</a>
-            <a th:href="@{/cu-dan/gui-xe}" th:aria-current="${section == 'parking' ? 'page' : null}">Gửi xe</a>
-            <a th:href="@{/cu-dan/phan-anh}" th:aria-current="${section == 'feedback' ? 'page' : null}">Phản ánh</a>
-            <a th:href="@{/cu-dan/thong-bao}" th:aria-current="${section == 'notifications' ? 'page' : null}">
-                Thông báo <span class="status-tag" th:if="${unreadCount != null and unreadCount > 0}" th:text="${unreadCount}"></span>
-            </a>
-            <a th:href="@{/cu-dan/ho-so}" th:aria-current="${section == 'profile' ? 'page' : null}">Hồ sơ cá nhân</a>
-        </nav>
-    </aside>
+    <aside th:replace="~{resident-sidebar :: sidebar}"></aside>
     <div class="workspace-body">
-        <header class="topbar">
-            <span class="user-name" th:text="${residentName}"></span>
-            <form th:action="@{/dang-xuat}" method="post">
-                <button class="button outline" type="submit">Đăng xuất</button>
-            </form>
-        </header>
+        <header th:replace="~{ui-fragments :: topbar(${residentName}, 'Cư dân', ${pageTitle}, '/cu-dan', '/cu-dan/thong-bao', ${unreadCount ?: 0})}"></header>
         <main class="workspace-content">
             <h1 th:text="${pageTitle}"></h1>
             <div th:replace="~{residence-fragments :: messages}"></div>
