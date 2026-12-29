@@ -1,5 +1,5 @@
 <th:block th:fragment="content" xmlns:th="http://www.thymeleaf.org">
-    <p class="panel" th:if="${slip.pending}">Đang chờ duyệt. Bạn có thể hủy yêu cầu của mình trong lịch sử bên dưới trước khi Ban quản lý xử lý.</p>
+    <p class="panel" th:if="${slip.pending}">Đang chờ Ban quản lý xác nhận. Số dư chưa được cập nhật. Bạn có thể hủy yêu cầu của mình trong lịch sử bên dưới trước khi Ban quản lý xử lý.</p>
     <section class="panel" th:if="${slip.canDeclare() and (transfer == null or transfer.submitted)}">
         <h2>Khai báo nộp tiền</h2>
         <p class="form-hint">Số dư cập nhật sau khi Ban quản lý duyệt khoản nộp.</p>
@@ -40,6 +40,7 @@
              th:with="qrUrl=@{/cu-dan/phieu-phi/{id}/qr-demo/{reference}.png(id=${slip.id},reference=${transfer.reference})}"
              aria-labelledby="transfer-title">
         <h2 id="transfer-title">Chuyển khoản</h2>
+        <p class="form-hint">Mã QR và tài khoản bên dưới chỉ dùng để mô phỏng, không thực hiện chuyển tiền thật.</p>
         <div class="payment-qr-grid">
             <div class="payment-qr-image">
                 <img th:src="${qrUrl}" width="320" height="320" alt="Mã QR mô phỏng, không dùng để thanh toán">
@@ -56,11 +57,11 @@
                     <dd class="payment-actions">
                         <code th:text="${transfer.bankAccount}"></code>
                     </dd>
-                    <dt>Mã chuyển khoản</dt>
+                    <dt>Mã tham chiếu</dt>
                     <dd class="payment-actions">
                         <code id="transfer-reference-value" th:text="${transfer.reference}"></code>
                         <button type="button" class="button outline" data-copy="transfer-reference-value"
-                                aria-label="Sao chép mã chuyển khoản" hidden>Sao chép</button>
+                                aria-label="Sao chép mã tham chiếu" hidden>Sao chép</button>
                     </dd>
                 </dl>
                 <p id="payment-copy-status" class="form-hint" role="status"></p>
@@ -71,13 +72,11 @@
             <input type="hidden" name="method" value="CHUYEN_KHOAN">
             <input type="hidden" name="amount" th:value="${transfer.amount.toPlainString()}">
             <input type="hidden" name="reference" th:value="${transfer.reference}">
-            <label for="transfer-content">Nội dung chuyển khoản</label>
-            <input id="transfer-content" name="transferContent" maxlength="255"
-                   th:value="${paymentTransferContent}" required>
             <label for="transfer-note">Ghi chú (nếu có)</label>
             <input id="transfer-note" name="note" maxlength="255" th:value="${paymentNote}">
+            <p class="form-hint">Mã tham chiếu được tự động gắn với phiếu và số tiền. Gửi yêu cầu để Ban quản lý xác nhận; số dư chỉ thay đổi sau khi được duyệt.</p>
             <div class="payment-actions">
-                <button class="button primary" type="submit">Gửi</button>
+                <button class="button primary" type="submit">Gửi yêu cầu xác nhận</button>
                 <a class="button outline" th:href="@{/cu-dan/phieu-phi/{id}(id=${slip.id})}">Đổi số tiền hoặc phương thức</a>
             </div>
         </form>

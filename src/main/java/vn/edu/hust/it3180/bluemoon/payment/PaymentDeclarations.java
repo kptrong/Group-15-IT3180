@@ -71,9 +71,7 @@ public class PaymentDeclarations {
         }
         String content = transferContent == null || transferContent.isBlank()
                 ? null : transferContent.strip();
-        if (reference != null && content == null) {
-            throw new IllegalArgumentException("Nhập nội dung chuyển khoản.");
-        }
+        // New portal requests are identified by their QR reference; legacy content remains optional.
         if (content != null && content.length() > 255) {
             throw new IllegalArgumentException("Nội dung chuyển khoản tối đa 255 ký tự.");
         }

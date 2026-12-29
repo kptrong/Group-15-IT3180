@@ -370,8 +370,10 @@ class ResidentPortalMySqlTest {
         assertThat(db.rows("SELECT ma_vietqr FROM giao_dich_nop_tien", r -> r.getString(1))).containsExactly(reference);
         long id = db.rows("SELECT id FROM giao_dich_nop_tien WHERE phieu_thu_id = ?", r -> r.getLong(1), bill).get(0);
         mvc.perform(get(detail).session(a)).andExpect(content().string(containsString("NT-" + id)))
-                .andExpect(content().string(containsString(TRANSFER_CONTENT)))
+                .andExpect(content().string(containsString(reference)))
                 .andExpect(content().string(containsString("Chờ duyệt")));
+        assertThat(db.rows("SELECT noi_dung_chuyen_khoan FROM giao_dich_nop_tien WHERE id=?",
+                r -> r.getString(1), id)).containsExactly((String) null);
         mvc.perform(declare(a, utility, "30000")).andExpect(redirectedUrl(BILLS + "/" + utility));
         var slips = new PaymentSlips(dataSource);
         long utilityId = slips.paymentHistory(utility).get(0).id();
@@ -390,6 +392,12 @@ class ResidentPortalMySqlTest {
                 .andExpect(content().string(containsString("NT-" + id)))
                 .andExpect(content().string(containsString("name=\"decision\" value=\"approve\">Duyệt</button>")))
                 .andExpect(content().string(containsString("Mã tham chiếu <code>" + reference + "</code>")))
+                .andExpect(content().string(not(containsString("Nội dung chuyển khoản"))));
+        // Simulate content saved by the previous portal: it remains readable on both sides.
+        db.execute("UPDATE giao_dich_nop_tien SET noi_dung_chuyen_khoan=? WHERE id=?", TRANSFER_CONTENT, id);
+        mvc.perform(get(detail).session(a)).andExpect(status().isOk())
+                .andExpect(content().string(containsString(TRANSFER_CONTENT)));
+        mvc.perform(get(queue).session(operator)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Nội dung chuyển khoản <span class=\"portal-text\">"
                         + TRANSFER_CONTENT + "</span>")));
         mvc.perform(get(detail + "/qr-demo/" + reference + ".png").session(a)).andExpect(status().isNotFound());
@@ -539,7 +547,8 @@ class ResidentPortalMySqlTest {
         mvc.perform(get(detail).session(a).param("qrDemo", reference))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("BLUE-MOON")))
-                .andExpect(content().string(containsString("name=\"transferContent\"")))
+                .andExpect(content().string(not(containsString("name=\"transferContent\""))))
+                .andExpect(content().string(containsString("Gửi yêu cầu xác nhận")))
                 .andExpect(content().string(containsString("30.000 đ")))
                 .andExpect(content().string(containsString(reference)));
         String imagePath = detail + "/qr-demo/" + reference + ".png";
@@ -558,11 +567,6 @@ class ResidentPortalMySqlTest {
         mvc.perform(get(imagePath).session(a)).andExpect(status().isNotFound());
         mvc.perform(declareTransfer(a, bill, "30000", reference)).andExpect(status().isNotFound());
         db.execute("UPDATE yeu_cau_vietqr SET bin_ngan_hang = '000000' WHERE ma_tham_chieu = ?", reference);
-        mvc.perform(post(detail + "/nop-tien").session(a).with(csrf())
-                        .param("method", "CHUYEN_KHOAN").param("amount", "30000")
-                        .param("reference", reference).param("transferContent", "   "))
-                .andExpect(redirectedUrl(location))
-                .andExpect(flash().attribute("error", "Nhập nội dung chuyển khoản."));
         mvc.perform(declareTransfer(a, bill, "29999", reference))
                 .andExpect(redirectedUrl(location));
         mvc.perform(declareTransfer(b, bill, "30000", reference)).andExpect(status().isNotFound());
@@ -607,8 +611,7 @@ class ResidentPortalMySqlTest {
     private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder declareTransfer(
             MockHttpSession session, long bill, String amount, String reference) {
         return post(BILLS + "/" + bill + "/nop-tien").session(session).with(csrf())
-                .param("amount", amount).param("method", "CHUYEN_KHOAN").param("reference", reference)
-                .param("transferContent", TRANSFER_CONTENT);
+                .param("amount", amount).param("method", "CHUYEN_KHOAN").param("reference", reference);
     }
 
     private MockHttpSession verifyResidentProfile(BillingSql db, MockHttpSession a, long resident) throws Exception {

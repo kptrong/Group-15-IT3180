@@ -197,25 +197,21 @@ public class ResidentPortalController {
     String declare(@AuthenticationPrincipal AccountIdentity account, @PathVariable long id,
                    @RequestParam(defaultValue = "") String amount, @RequestParam(defaultValue = "") String method,
                    @RequestParam(defaultValue = "") String note,
-                   @RequestParam(required = false) String reference,
-                   @RequestParam(defaultValue = "") String transferContent, RedirectAttributes redirect) throws SQLException {
+                   @RequestParam(required = false) String reference, RedirectAttributes redirect) throws SQLException {
         try {
             if ("CHUYEN_KHOAN".equals(method) && reference == null) {
                 throw new IllegalArgumentException("Hãy tạo mã QR mô phỏng trước khi gửi khai báo chuyển khoản.");
             }
             long declaration = declarations.submit(account.id(), HouseholdService.today(), id,
-                    parseAmount(amount), method, note, reference, transferContent);
+                    parseAmount(amount), method, note, reference);
             redirect.addFlashAttribute("success", reference == null
                     ? "Đã gửi khai báo NT-" + declaration + " để chờ duyệt."
-                    : "Đã ghi khai báo mô phỏng NT-" + declaration + ". Xem trạng thái trong lịch sử nộp tiền.");
+                    : "Đã gửi yêu cầu NT-" + declaration + " để chờ Ban quản lý xác nhận. Số dư chưa được cập nhật.");
         } catch (PaymentActions.SlipNotFoundException | PaymentDeclarations.TransferNotFoundException missing) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy phiếu.");
         } catch (IllegalArgumentException | IllegalStateException invalid) {
             redirect.addFlashAttribute("error", invalid.getMessage());
             preservePaymentForm(redirect, amount, method, note);
-            if (transferContent.length() <= 255) {
-                redirect.addFlashAttribute("paymentTransferContent", transferContent);
-            }
             if (reference != null) redirect.addAttribute("qrDemo", reference);
         }
         return "redirect:/cu-dan/phieu-phi/" + id;
