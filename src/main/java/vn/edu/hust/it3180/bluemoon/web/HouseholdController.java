@@ -173,6 +173,20 @@ public class HouseholdController {
         return rename(APARTMENTS + "/" + id, asOf, code, redirect, () -> households.renameApartment(id, code));
     }
 
+    @PostMapping("/can-ho/{id}/xoa")
+    String deleteApartment(@PathVariable long id, @RequestParam(required = false) LocalDate asOf,
+                           RedirectAttributes redirect) throws SQLException {
+        try {
+            households.deleteApartment(id);
+            redirect.addFlashAttribute("success", "Đã xóa căn hộ.");
+            return "redirect:" + APARTMENTS;
+        } catch (IllegalArgumentException invalid) {
+            redirect.addFlashAttribute("error", invalid.getMessage());
+            if (asOf != null) redirect.addAttribute("asOf", asOf.toString());
+            return "redirect:" + APARTMENTS + "/" + id;
+        }
+    }
+
     @PostMapping("/ho-khau/{id}/doi-ma")
     String renameHousehold(@PathVariable long id, @RequestParam(defaultValue = "") String code,
                            @RequestParam(required = false) LocalDate asOf, RedirectAttributes redirect)

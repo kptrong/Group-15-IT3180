@@ -35,6 +35,12 @@
                     <dd th:if="${occupant != null}"><a th:href="@{/cu-tru/ho-khau/{id}(id=${occupant.householdId},asOf=${asOf})}"
                                                          th:text="${occupant.householdCode}"></a></dd>
                 </dl>
+                <form th:if="${#lists.isEmpty(detail.occupancy)}" class="fields" method="post"
+                      th:action="@{/cu-tru/can-ho/{id}/xoa(id=${id})}"
+                      onsubmit="return confirm('Xóa căn hộ này?');">
+                    <input type="hidden" name="asOf" th:value="${asOf}">
+                    <button class="button outline" type="submit">Xóa căn hộ</button>
+                </form>
             </section>
             <section class="panel">
                 <h2>Ghi diện tích mới</h2>

@@ -176,6 +176,19 @@ public class HouseholdService {
         });
     }
 
+    /** Deletes an unused apartment along with its area history after verifying no occupancy exists. */
+    public void deleteApartment(long apartmentId) throws SQLException {
+        transaction(connection -> {
+            lockApartment(connection, apartmentId);
+            if (exists(connection, "SELECT id FROM khoang_o WHERE can_ho_id = ? LIMIT 1", apartmentId)) {
+                throw new IllegalArgumentException("Không thể xóa căn hộ đã có lịch sử cư trú.");
+            }
+            update(connection, "DELETE FROM dien_tich_can_ho WHERE can_ho_id = ?", apartmentId);
+            update(connection, "DELETE FROM can_ho WHERE id = ?", apartmentId);
+            return null;
+        });
+    }
+
     public void renameHousehold(long householdId, String newCode) throws SQLException {
         String normalized = code(newCode, "Mã hộ");
         transaction(connection -> {

@@ -164,6 +164,25 @@ class HouseholdControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void deletesUnusedApartmentAndRejectsOccupiedApartment() throws Exception {
+        String apartment = APARTMENTS + "/2";
+        mvc.perform(post(apartment + "/xoa").with(operator()).param("asOf", DATE.toString()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+
+        mvc.perform(post(apartment + "/xoa").with(operator()).with(csrf()).param("asOf", DATE.toString()))
+                .andExpect(redirectedUrl(APARTMENTS))
+                .andExpect(flash().attribute("success", "Đã xóa căn hộ."));
+        verify(service).deleteApartment(2);
+
+        doThrow(new IllegalArgumentException("Không thể xóa căn hộ đã có lịch sử cư trú."))
+                .when(service).deleteApartment(2);
+        mvc.perform(post(apartment + "/xoa").with(operator()).with(csrf()).param("asOf", DATE.toString()))
+                .andExpect(redirectedUrl(apartment + "?asOf=" + DATE))
+                .andExpect(flash().attribute("error", "Không thể xóa căn hộ đã có lịch sử cư trú."));
+    }
+
     private static org.springframework.test.web.servlet.request.RequestPostProcessor operator() {
         var account = new AccountIdentity(10L, "operator", "Nghiệp vụ", AccountIdentity.Role.NGHIEP_VU);
         return authentication(UsernamePasswordAuthenticationToken.authenticated(account, null,
