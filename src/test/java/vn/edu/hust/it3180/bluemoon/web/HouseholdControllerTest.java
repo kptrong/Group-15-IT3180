@@ -183,6 +183,17 @@ class HouseholdControllerTest {
                 .andExpect(flash().attribute("error", "Không thể xóa căn hộ đã có lịch sử cư trú."));
     }
 
+    @Test
+    void rejectsNonPositiveApartmentFloor() throws Exception {
+        doThrow(new IllegalArgumentException("Số tầng phải lớn hơn 0."))
+                .when(service).createApartment("302", (short) 0, null, AREA, DATE);
+        mvc.perform(post(APARTMENTS).with(operator()).with(csrf())
+                        .param("code", "302").param("floor", "0")
+                        .param("area", "75.00").param("start", DATE.toString()))
+                .andExpect(redirectedUrl(APARTMENTS + "/them"))
+                .andExpect(flash().attribute("error", "Số tầng phải lớn hơn 0."));
+    }
+
     private static org.springframework.test.web.servlet.request.RequestPostProcessor operator() {
         var account = new AccountIdentity(10L, "operator", "Nghiệp vụ", AccountIdentity.Role.NGHIEP_VU);
         return authentication(UsernamePasswordAuthenticationToken.authenticated(account, null,

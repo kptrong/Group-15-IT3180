@@ -131,6 +131,9 @@ public class HouseholdService {
     public long createApartment(String code, Short floor, String location, BigDecimal area, LocalDate start)
             throws SQLException {
         String normalized = code(code, "Mã căn");
+        if (floor != null && floor <= 0) {
+            throw new IllegalArgumentException("Số tầng phải lớn hơn 0.");
+        }
         String address = optional(location, 120, "Vị trí");
         BigDecimal size = area(area);
         requireDate(start);
